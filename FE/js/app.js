@@ -367,7 +367,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const incidentCount = activeIncidents.length;
 
     if (valIncidents) valIncidents.textContent = formatNumber(incidentCount);
-    if (sidebarAlertCount) sidebarAlertCount.textContent = String(incidentCount);
+    if (sidebarAlertCount) {
+      sidebarAlertCount.textContent = String(incidentCount);
+      sidebarAlertCount.hidden = false;
+    }
 
     if (notiBadgeDot) {
       notiBadgeDot.style.display = incidentCount > 0 ? 'block' : 'none';
