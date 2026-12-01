@@ -376,12 +376,6 @@ function normalizeSharedNavbar() {
     }
   });
 
-  // Đồng bộ số lượng badge Cảnh báo sự cố trên Sidebar để không nhảy số 12 <-> 18 khi chuyển trang
-  const badgeEl = document.getElementById('sidebarAlertCount');
-  if (badgeEl && !badgeEl.dataset.syncedDynamic) {
-    badgeEl.textContent = '12';
-  }
-
   // Ẩn khối .sidebar-footer hoặc cổng IoT rời rạc ở chân sidebar (nếu trang có trang không) để chiều cao menu cố định
   document.querySelectorAll('.sidebar > .sidebar-footer, .sidebar > .p-4.border-t').forEach(footer => {
     footer.style.display = 'none';
@@ -1114,3 +1108,29 @@ window.syncHeaderUserInfo = syncHeaderUserInfo;
 window.formatRoleName = formatRoleName;
 window.handleLogout = handleLogout;
 window.attachLogoutListeners = attachLogoutListeners;
+
+async function syncSidebarAlertCount() {
+  const currentPage = getCurrentPageFilename();
+  if (currentPage === 'index.html' || currentPage === 'alerts.html') return;
+
+  const badges = document.querySelectorAll(
+    '#sidebarAlertCount, .sidebar-nav a[data-nav="alerts"] .nav-badge, .sidebar-nav a[href*="alerts.html"] .nav-badge'
+  );
+  if (!badges.length) return;
+
+  badges.forEach(badge => { badge.textContent = ''; });
+
+  try {
+    const alerts = await api.get('/CanhBao');
+    if (!Array.isArray(alerts)) {
+      throw new TypeError('Dữ liệu cảnh báo từ máy chủ không hợp lệ.');
+    }
+
+    const activeCount = alerts.filter(alert => Number(alert.trangThaiXuLy) !== 2).length;
+    badges.forEach(badge => { badge.textContent = String(activeCount); });
+  } catch (err) {
+    console.error('[api-config] Lỗi đồng bộ số cảnh báo trên Sidebar:', err);
+  }
+}
+
+syncSidebarAlertCount();

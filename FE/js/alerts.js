@@ -190,6 +190,8 @@ async function loadAlertsFromApi(silent = false) {
   } finally {
     if (spinner) spinner.classList.remove('animate-spin');
     if (syncSpinner) syncSpinner.classList.remove('animate-spin');
+    const sidebarAlertCount = document.getElementById('sidebarAlertCount');
+    if (sidebarAlertCount) sidebarAlertCount.hidden = false;
   }
 }
 
