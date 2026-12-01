@@ -244,7 +244,7 @@
                 <div class="hes-section-label">ĐIỀU KHIỂN ĐÓNG CẮT NGUỒN ĐIỆN:</div>
                 <div class="hes-switch-btn-grid">
                     <!-- Nút BẬT -->
-                    <button type="button" class="hes-btn-power hes-btn-turn-on" onclick="openSafetyModal('BAT', '100%')">
+                    <button type="button" class="hes-btn-power hes-btn-turn-on" id="btnPowerOn" onclick="openSafetyModal('BAT', '100%')">
                         <div class="hes-btn-power-title">
                             <svg viewBox="0 0 24 24">
                                 <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
@@ -255,7 +255,7 @@
                     </button>
 
                     <!-- Nút TẮT -->
-                    <button type="button" class="hes-btn-power hes-btn-turn-off" onclick="openSafetyModal('TAT', '0%')">
+                    <button type="button" class="hes-btn-power hes-btn-turn-off" id="btnPowerOff" onclick="openSafetyModal('TAT', '0%')">
                         <div class="hes-btn-power-title">
                             <svg viewBox="0 0 24 24">
                                 <line x1="1" y1="1" x2="23" y2="23"></line>
@@ -294,11 +294,11 @@
                             <input type="range" class="hes-range-slider" id="dimRangeSlider" min="0" max="100" value="70" style="--dim-level: 70%;" oninput="onDimSliderInput(this.value)" />
                         </div>
                         <div class="hes-slider-ticks">
-                            <span>0%</span>
-                            <span>25%</span>
-                            <span>50%</span>
-                            <span>75%</span>
-                            <span>100%</span>
+                            <button type="button" data-dim-level="0" aria-label="Đặt mức sáng 0%" aria-pressed="false" onclick="onDimNumberChange(0)">0%</button>
+                            <button type="button" data-dim-level="25" aria-label="Đặt mức sáng 25%" aria-pressed="false" onclick="onDimNumberChange(25)">25%</button>
+                            <button type="button" data-dim-level="50" aria-label="Đặt mức sáng 50%" aria-pressed="false" onclick="onDimNumberChange(50)">50%</button>
+                            <button type="button" data-dim-level="75" aria-label="Đặt mức sáng 75%" aria-pressed="false" onclick="onDimNumberChange(75)">75%</button>
+                            <button type="button" data-dim-level="100" aria-label="Đặt mức sáng 100%" aria-pressed="false" onclick="onDimNumberChange(100)">100%</button>
                         </div>
                     </div>
 
