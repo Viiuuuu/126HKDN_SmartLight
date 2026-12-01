@@ -903,12 +903,22 @@
             if (slider) slider.style.setProperty('--dim-level', n + '%');
         }
 
+        function syncDimPresetState(n) {
+            var presets = document.querySelectorAll('.hes-slider-ticks [data-dim-level]');
+            Array.prototype.forEach.call(presets, function (preset) {
+                var isSelected = Number(preset.getAttribute('data-dim-level')) === n;
+                preset.classList.toggle('active', isSelected);
+                preset.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+            });
+        }
+
         function setDimControlValue(val) {
             var n = parseInt(val);
             if (isNaN(n)) n = 0;
             if (n < 0) n = 0;
             if (n > 100) n = 100;
             window.currentDimLevel = n;
+            syncDimPresetState(n);
             var slider = document.getElementById('dimRangeSlider');
             if (slider) {
                 slider.value = n;
@@ -925,6 +935,7 @@
 
         window.onDimSliderInput = function (val) {
             window.currentDimLevel = parseInt(val) || 0;
+            syncDimPresetState(window.currentDimLevel);
             var numInput = document.getElementById('dimNumberInput');
             if (numInput) numInput.value = window.currentDimLevel;
             syncDimSliderVisual(window.currentDimLevel);
@@ -941,6 +952,7 @@
             if (n < 0) n = 0;
             if (n > 100) n = 100;
             window.currentDimLevel = n;
+            syncDimPresetState(n);
             var slider = document.getElementById('dimRangeSlider');
             if (slider) slider.value = n;
             var numInput = document.getElementById('dimNumberInput');
@@ -1006,10 +1018,15 @@
             // Cập nhật nhãn và ngữ cảnh điều khiển theo đối tượng chọn (Tủ / Tuyến / Đèn)
             var btnOn = document.getElementById('btnPowerOnText');
             var btnOff = document.getElementById('btnPowerOffText');
+            var btnOnControl = document.getElementById('btnPowerOn');
+            var btnOffControl = document.getElementById('btnPowerOff');
             var btnDim = document.getElementById('btnSendDimLabel');
             var ctrlNotice = document.getElementById('ctrlTargetNotice');
             var targetSummary = document.getElementById('ctrlTargetLabel');
             var dimLvl = (typeof window.currentDimLevel === 'number') ? window.currentDimLevel : 70;
+
+            if (btnOnControl) btnOnControl.disabled = selected.active;
+            if (btnOffControl) btnOffControl.disabled = !selected.active;
 
             if (targetSummary) {
                 var typeHeader = selected.type === 'TU' ? 'TỦ CHIẾU SÁNG' : (selected.type === 'TUYEN' ? 'TUYẾN CHIẾU SÁNG' : 'ĐIỂM ĐÈN');
