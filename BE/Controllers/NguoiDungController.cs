@@ -174,19 +174,15 @@ public class NguoiDungController : ControllerBase
             .Select(r => r.TenVaiTro)
             .FirstOrDefaultAsync() ?? RbacHelper.GetDefaultRoleName(item.MaVaiTro);
 
-        var permissions = await (
-            from vq in _context.VaiTroQuyenHan.AsNoTracking()
-            join q in _context.QuyenHan.AsNoTracking() on vq.MaQuyenHan equals q.MaQuyenHan
-            where vq.MaVaiTro == item.MaVaiTro && !q.DaXoa
-            select new
-            {
-                maQuyenHan = q.MaQuyenHan,
-                tenQuyenHan = q.TenQuyenHan,
-                moTa = q.MoTa,
-                duocXem = true,
-                duocCapNhat = item.MaVaiTro == RbacHelper.ROLE_ADMIN || vq.DuocCapNhat
-            }
-        ).ToListAsync();
+        var rawPerms = await RbacHelper.GetRolePermissionsAsync(_context, item.MaVaiTro);
+        var permissions = rawPerms.Select(p => new
+        {
+            maQuyenHan = p.MaQuyenHan,
+            tenQuyenHan = p.TenQuyenHan,
+            moTa = p.MoTa,
+            duocXem = p.DuocXem,
+            duocCapNhat = p.DuocCapNhat
+        }).ToList();
 
         return Ok(new
         {
@@ -215,8 +211,8 @@ public class NguoiDungController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<object>> Create([FromBody] CreateNguoiDungRequest request)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN }, "Thêm tài khoản người dùng mới");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_USERS, requireUpdate: true, "Thêm tài khoản người dùng mới");
         if (forbidden != null) return forbidden;
 
         if (!ModelState.IsValid)
@@ -343,8 +339,8 @@ public class NguoiDungController : ControllerBase
     [HttpPut("{id}")]
     public async Task<ActionResult<object>> Update(string id, [FromBody] UpdateNguoiDungRequest request)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN }, "Cập nhật thông tin người dùng");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_USERS, requireUpdate: true, "Cập nhật thông tin người dùng");
         if (forbidden != null) return forbidden;
 
         var cleanId = id.Trim();
@@ -488,8 +484,8 @@ public class NguoiDungController : ControllerBase
     [HttpPatch("{id}/trang-thai")]
     public async Task<ActionResult> UpdateStatus(string id, [FromBody] UpdateTrangThaiRequest request)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN }, "Khóa/Mở khóa tài khoản người dùng");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_USERS, requireUpdate: true, "Khóa/Mở khóa tài khoản người dùng");
         if (forbidden != null) return forbidden;
 
         var cleanId = id.Trim();
@@ -553,8 +549,8 @@ public class NguoiDungController : ControllerBase
     [HttpPut("{id}/vai-tro")]
     public async Task<ActionResult> UpdateRole(string id, [FromBody] UpdateVaiTroRequest request)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN }, "Phân quyền vai trò người dùng");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_USERS, requireUpdate: true, "Phân quyền vai trò người dùng");
         if (forbidden != null) return forbidden;
 
         var cleanId = id.Trim();

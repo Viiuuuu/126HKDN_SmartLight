@@ -87,9 +87,11 @@ namespace SmartLight.HES.WebForms
                         break;
 
                     case "frames":
-                        int.TryParse(context.Request.QueryString["limit"], out var fLimit);
+                        int? fPage = int.TryParse(context.Request.QueryString["page"], out var parsedFPage) && parsedFPage > 0 ? (int?)parsedFPage : null;
+                        int.TryParse(context.Request.QueryString["pageSize"], out var fSize);
                         result = repo.GetCommStreamData(
-                            fLimit <= 0 ? 100 : fLimit,
+                            fPage,
+                            fSize <= 0 ? 10 : fSize,
                             context.Request.QueryString["direction"] ?? "ALL",
                             context.Request.QueryString["type"] ?? "ALL",
                             context.Request.QueryString["maTu"] ?? "");
@@ -122,15 +124,6 @@ namespace SmartLight.HES.WebForms
 
                     case "ackallalerts":
                         result = repo.AckAllOpenAlerts();
-                        break;
-
-                    case "config":
-                        result = repo.GetConfigState();
-                        break;
-
-                    case "saveconfig":
-                        var cfgBody = ReadJsonBody(context);
-                        result = repo.SaveRuntimeConfig(cfgBody);
                         break;
 
                     default:

@@ -420,23 +420,23 @@ SELECT v.ten,v.moTa FROM (VALUES
  (N'Quản lý người dùng',N'Tài khoản và phân quyền'),
  (N'Giám sát và cảnh báo',N'Xem trạng thái, sự cố và cảnh báo'),
  (N'Lịch vận hành',N'Tra cứu và thiết lập lịch'),
- (N'Báo cáo thống kê',N'Xem báo cáo')
+ (N'Báo cáo thống kê',N'Xem báo cáo'),
+ (N'Điều khiển thiết bị',N'Gửi lệnh bật, tắt, điều chỉnh độ sáng (DIM) tức thời tới tủ, tuyến, điểm đèn')
 ) v(ten,moTa)
 WHERE NOT EXISTS (SELECT 1 FROM QuyenHan q WHERE q.tenQuyenHan=v.ten);
 
 -- 7. VAI TRO - QUYEN HAN (1: duoc them/sua du lieu; 0: chi xem)
--- Quyen dieu khien thiet bi can duoc kiem soat RIENG trong Backend.
 INSERT INTO VaiTro_QuyenHan(maVaiTro,maQuyenHan,duocCapNhat)
 SELECT r.maVaiTro,q.maQuyenHan,
  CASE WHEN r.tenVaiTro=N'Quản trị viên' THEN 1
-      WHEN r.tenVaiTro=N'Nhân viên vận hành' AND q.tenQuyenHan IN (N'Quản lý tủ chiếu sáng',N'Quản lý tuyến chiếu sáng',N'Quản lý điểm đèn',N'Giám sát và cảnh báo',N'Lịch vận hành',N'Báo cáo thống kê') THEN 1
+      WHEN r.tenVaiTro=N'Nhân viên vận hành' AND q.tenQuyenHan IN (N'Quản lý tủ chiếu sáng',N'Quản lý tuyến chiếu sáng',N'Quản lý điểm đèn',N'Giám sát và cảnh báo',N'Lịch vận hành',N'Báo cáo thống kê',N'Điều khiển thiết bị') THEN 1
       WHEN r.tenVaiTro=N'Nhân viên kỹ thuật' THEN 0
       ELSE 0 END
 FROM VaiTro r CROSS JOIN QuyenHan q
 WHERE (
  (r.tenVaiTro=N'Quản trị viên')
  OR (r.tenVaiTro=N'Nhân viên vận hành' AND q.tenQuyenHan IN
-  (N'Quản lý tủ chiếu sáng',N'Quản lý tuyến chiếu sáng',N'Quản lý điểm đèn',N'Giám sát và cảnh báo',N'Lịch vận hành',N'Báo cáo thống kê'))
+  (N'Quản lý tủ chiếu sáng',N'Quản lý tuyến chiếu sáng',N'Quản lý điểm đèn',N'Giám sát và cảnh báo',N'Lịch vận hành',N'Báo cáo thống kê',N'Điều khiển thiết bị'))
  OR (r.tenVaiTro=N'Nhân viên kỹ thuật' AND q.tenQuyenHan IN
   (N'Quản lý tủ chiếu sáng',N'Quản lý tuyến chiếu sáng',N'Quản lý điểm đèn',N'Giám sát và cảnh báo'))
 )
@@ -501,7 +501,8 @@ SELECT * FROM LichVanHanh
 SELECT * FROM ChiTietLichVanHanh
 SELECT * FROM CanhBao
 select * from PhienDangNhap
-
+select * from DuLieuGiamSatDen
+select * from DuLieuGiamSatTu
 SELECT 
     t.maTu,
     t.tenTu,

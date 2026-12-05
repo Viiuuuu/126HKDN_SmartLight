@@ -129,7 +129,6 @@
     <Content Include="UcTheoDoiLenh.aspx" />
     <Content Include="UcCanhBao&amp;NhatKy.aspx" />
     <Content Include="UcTruyenNhanDuLieu.aspx" />
-    <Content Include="UcCauHinhHes.aspx" />
     <Content Include="favicon.ico" />
     <Content Include="Global.asax" />
     <Content Include="Scripts\bootstrap.bundle.js" />
@@ -244,13 +243,6 @@
     </Compile>
     <Compile Include="UcTruyenNhanDuLieu.aspx.designer.cs">
       <DependentUpon>UcTruyenNhanDuLieu.aspx</DependentUpon>
-    </Compile>
-    <Compile Include="UcCauHinhHes.aspx.cs">
-      <DependentUpon>UcCauHinhHes.aspx</DependentUpon>
-      <SubType>ASPXCodeBehind</SubType>
-    </Compile>
-    <Compile Include="UcCauHinhHes.aspx.designer.cs">
-      <DependentUpon>UcCauHinhHes.aspx</DependentUpon>
     </Compile>
     <Compile Include="Data\HesWebRepository.cs" />
     <Compile Include="HesApi.ashx.cs">

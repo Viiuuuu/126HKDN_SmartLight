@@ -117,27 +117,6 @@
                 meta.innerHTML = '<span>RTU TCP: ' + (sys.activeSessionCount || 0) + ' online</span> &nbsp;&bull;&nbsp; <span>Port ' + (sys.tcpPort || 8088) + '</span>';
             }
         }
-
-        var strips = document.querySelectorAll('.hes-bottom-status-strip');
-        strips.forEach(function (strip) {
-            var arch = strip.querySelector('.hes-badge-arch');
-            if (arch && (arch.textContent.trim() === 'RUNNING' || arch.textContent.trim() === 'STOPPED')) {
-                arch.textContent = sys.hesRunning ? 'RUNNING' : 'STOPPED';
-                arch.style.color = sys.hesRunning ? '#059669' : '#DC2626';
-                arch.style.backgroundColor = sys.hesRunning ? '#ECFDF5' : '#FEF2F2';
-            }
-            var midSpans = strip.querySelectorAll('.hes-bottom-status-middle span:not(.hes-status-sep)');
-            if (midSpans.length >= 4) {
-                midSpans[0].textContent = 'HES Service: ' + (sys.hesRunning ? 'Hoạt động liên tục' : 'Chưa chạy (khởi động SmartLight.HesService)');
-                midSpans[1].textContent = 'SQL Server: ' + (sys.sqlConnected ? 'Đã kết nối (' + (sys.databaseName || 'dbSmartLight') + ')' : 'Lỗi kết nối');
-                midSpans[2].textContent = 'TCP Server: ' + (sys.tcpListening ? 'Đang lắng nghe Port ' + sys.tcpPort : 'Offline') + ' (' + (sys.activeSessionCount || 0) + ' Tủ Online)';
-                midSpans[3].textContent = 'Đồng bộ lần cuối: ' + (sys.serverTimeText || '');
-            }
-            var ready = strip.querySelector('.hes-badge-ready');
-            if (ready) {
-                ready.textContent = sys.hesRunning ? 'READY' : 'WAITING';
-            }
-        });
     }
 
     function sendScadaCommand(targetType, targetCode, action, mucSang) {
@@ -170,6 +149,60 @@
         if (a === 'BAT') return '<span class="badge-act-bat">BAT</span>';
         if (a === 'TAT') return '<span class="badge-act-tat">TAT</span>';
         return '<span class="badge-act-dim">DIM</span>';
+    }
+
+    function renderScadaPagination(opts) {
+        var pagContainer = document.getElementById(opts.pagContainerId);
+        var fInfo = document.getElementById(opts.footerInfoId);
+        var curPage = opts.curPage;
+        var totalP = opts.totalPages;
+        var totalR = opts.totalRecords;
+        var pSize = opts.pageSize;
+
+        var startIdx = totalR > 0 ? ((curPage - 1) * pSize + 1) : 0;
+        var endIdx = Math.min(totalR, curPage * pSize);
+
+        if (fInfo) {
+            var badge = opts.isFollowingLatest
+                ? ' <span style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:2px 8px;border-radius:10px;background:#DCFCE7;color:#15803D;font-weight:600;font-size:10.5px;"><span style="width:5px;height:5px;border-radius:50%;background:#15803D;"></span>Trang mới nhất</span>'
+                : ' <span style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:2px 8px;border-radius:10px;background:#FEF3C7;color:#B45309;font-weight:600;font-size:10.5px;">Xem lịch sử cũ</span>';
+            fInfo.innerHTML = 'Trang ' + curPage + ' / ' + totalP + ' (' + opts.unitLabel + ' ' + startIdx + ' - ' + endIdx + ' / ' + totalR + ' ' + opts.sourceLabel + ')' + badge;
+        }
+
+        if (!pagContainer) return;
+
+        var btnFirstDisabled = curPage <= 1 ? 'disabled style="opacity:0.35;cursor:not-allowed;"' : '';
+        var btnPrevDisabled = curPage <= 1 ? 'disabled style="opacity:0.35;cursor:not-allowed;"' : '';
+        var btnNextDisabled = curPage >= totalP ? 'disabled style="opacity:0.35;cursor:not-allowed;"' : '';
+        var btnLastDisabled = curPage >= totalP ? 'disabled style="opacity:0.35;cursor:not-allowed;"' : '';
+
+        var html = '<button type="button" class="hes-page-nav" data-page="1" ' + btnFirstDisabled + ' title="Trang 1 (Cũ nhất)">|&lt;</button>' +
+            '<button type="button" class="hes-page-nav" data-page="' + (curPage - 1) + '" ' + btnPrevDisabled + ' title="Trang trước">&lt;</button>';
+
+        var pages = [];
+        if (totalP <= 7) {
+            for (var i = 1; i <= totalP; i++) pages.push(i);
+        } else if (curPage <= 4) {
+            pages = [1, 2, 3, 4, 5, '...', totalP];
+        } else if (curPage >= totalP - 3) {
+            pages = [1, '...', totalP - 4, totalP - 3, totalP - 2, totalP - 1, totalP];
+        } else {
+            pages = [1, '...', curPage - 1, curPage, curPage + 1, '...', totalP];
+        }
+
+        pages.forEach(function (p) {
+            if (p === '...') {
+                html += '<span class="hes-page-dots" style="padding:0 5px;color:#94A3B8;user-select:none;">...</span>';
+            } else {
+                var activeClass = p === curPage ? ' active' : '';
+                html += '<button type="button" class="hes-page-num' + activeClass + '" data-page="' + p + '">' + p + '</button>';
+            }
+        });
+
+        html += '<button type="button" class="hes-page-nav" data-page="' + (curPage + 1) + '" ' + btnNextDisabled + ' title="Trang sau">&gt;</button>' +
+            '<button type="button" class="hes-page-nav" data-page="' + totalP + '" ' + btnLastDisabled + ' title="Trang cuối (' + totalP + ' - Mới nhất)">&gt;|</button>';
+
+        pagContainer.innerHTML = html;
     }
 
     // =========================================================================
@@ -276,15 +309,17 @@
                         tbody.innerHTML = cabs.map(function (c) {
                             var isOn = Number(c.trangThaiKetNoi) === 1;
                             var powerOn = String(c.trangThaiNguon || '').toUpperCase() === 'ON';
+                            var hasFault = Number(c.coSuCo) === 1;
                             var u1 = c.dienApPha1 !== null && c.dienApPha1 !== undefined ? num(c.dienApPha1, 1) + 'V' : '--';
                             var pwrText = powerOn ? ('Đang BẬT (' + u1 + ')') : ('Đang TẮT (' + u1 + ')');
                             var nextAction = powerOn ? 'TAT' : 'BAT';
+                            var faultBadge = hasFault ? ' <span class="hes-badge-pill hes-badge-fault">SỰ CỐ</span>' : '';
                             return '<tr>' +
                                 '<td class="hes-col-code">' + esc(c.maTu) + '</td>' +
                                 '<td><div class="hes-cabinet-name"><span>' + esc(c.tenTu) + '</span></div></td>' +
                                 '<td><div class="hes-col-area"><svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg><span>' + esc(c.tenKhuVuc || c.diaChi) + '</span></div></td>' +
-                                '<td><span class="hes-badge-pill ' + (isOn ? 'hes-badge-online' : 'hes-badge-offline') + '"><span class="hes-status-dot" style="width:6px;height:6px;"></span> ' + (isOn ? 'Online' : 'Offline') + '</span></td>' +
-                                '<td><span class="hes-power-pill ' + (powerOn ? 'hes-power-normal' : 'hes-power-lost') + '"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg><span>' + esc(pwrText) + '</span></span></td>' +
+                                '<td><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span class="hes-badge-pill ' + (isOn ? 'hes-badge-online' : 'hes-badge-offline') + '"><span class="hes-status-dot" style="width:6px;height:6px;"></span> ' + (isOn ? 'Online' : 'Offline') + '</span>' + faultBadge + '</div></td>' +
+                                '<td><span class="hes-power-pill ' + (hasFault && !powerOn ? 'hes-power-fault' : (powerOn ? 'hes-power-normal' : 'hes-power-lost')) + '"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg><span>' + esc(pwrText) + '</span></span></td>' +
                                 '<td><div class="hes-last-seen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span>' + esc(fmtDateTime(c.lanKetNoiCuoi)) + '</span></div></td>' +
                                 '<td style="text-align:center;"><button type="button" class="hes-action-btn js-ov-toggle" data-tu="' + esc(c.maTu) + '" data-ten="' + esc(c.tenTu) + '" data-next="' + nextAction + '" title="' + (powerOn ? 'Tắt tủ' : 'Bật tủ') + '"><svg viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path><line x1="12" y1="2" x2="12" y2="12"></line></svg></button></td>' +
                                 '</tr>';
@@ -588,55 +623,17 @@
         }
 
         function renderTelemetryPagination(curPage, totalP, totalR, pSize) {
-            var pagContainer = document.getElementById('telemetryPagination');
-            var fInfo = document.getElementById('telemetryFooterInfo');
-
-            var startIdx = totalR > 0 ? ((curPage - 1) * pSize + 1) : 0;
-            var endIdx = Math.min(totalR, curPage * pSize);
-
-            if (fInfo) {
-                var badge = isFollowingLatest
-                    ? ' <span style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:2px 8px;border-radius:10px;background:#DCFCE7;color:#15803D;font-weight:600;font-size:10.5px;"><span style="width:5px;height:5px;border-radius:50%;background:#15803D;"></span>Trang mới nhất</span>'
-                    : ' <span style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:2px 8px;border-radius:10px;background:#FEF3C7;color:#B45309;font-weight:600;font-size:10.5px;">Xem lịch sử cũ</span>';
-                fInfo.innerHTML = 'Trang ' + curPage + ' / ' + totalP + ' (Bản ghi ' + startIdx + ' - ' + endIdx + ' / ' + totalR + ' bản ghi thật trong dbSmartLight)' + badge;
-            }
-
-            if (!pagContainer) return;
-
-            var btnFirstDisabled = curPage <= 1 ? 'disabled style="opacity:0.35;cursor:not-allowed;"' : '';
-            var btnPrevDisabled = curPage <= 1 ? 'disabled style="opacity:0.35;cursor:not-allowed;"' : '';
-            var btnNextDisabled = curPage >= totalP ? 'disabled style="opacity:0.35;cursor:not-allowed;"' : '';
-            var btnLastDisabled = curPage >= totalP ? 'disabled style="opacity:0.35;cursor:not-allowed;"' : '';
-
-            var html = '<button type="button" class="hes-page-nav" data-page="1" ' + btnFirstDisabled + ' title="Trang 1 (Cũ nhất)">|&lt;</button>' +
-                '<button type="button" class="hes-page-nav" data-page="' + (curPage - 1) + '" ' + btnPrevDisabled + ' title="Trang trước">&lt;</button>';
-
-            var pages = [];
-            if (totalP <= 7) {
-                for (var i = 1; i <= totalP; i++) pages.push(i);
-            } else {
-                if (curPage <= 4) {
-                    pages = [1, 2, 3, 4, 5, '...', totalP];
-                } else if (curPage >= totalP - 3) {
-                    pages = [1, '...', totalP - 4, totalP - 3, totalP - 2, totalP - 1, totalP];
-                } else {
-                    pages = [1, '...', curPage - 1, curPage, curPage + 1, '...', totalP];
-                }
-            }
-
-            pages.forEach(function (p) {
-                if (p === '...') {
-                    html += '<span class="hes-page-dots" style="padding:0 5px;color:#94A3B8;user-select:none;">...</span>';
-                } else {
-                    var activeClass = p === curPage ? ' active' : '';
-                    html += '<button type="button" class="hes-page-num' + activeClass + '" data-page="' + p + '">' + p + '</button>';
-                }
+            renderScadaPagination({
+                pagContainerId: 'telemetryPagination',
+                footerInfoId: 'telemetryFooterInfo',
+                curPage: curPage,
+                totalPages: totalP,
+                totalRecords: totalR,
+                pageSize: pSize,
+                isFollowingLatest: isFollowingLatest,
+                unitLabel: 'Bản ghi',
+                sourceLabel: 'bản ghi thật trong dbSmartLight'
             });
-
-            html += '<button type="button" class="hes-page-nav" data-page="' + (curPage + 1) + '" ' + btnNextDisabled + ' title="Trang sau">&gt;</button>' +
-                '<button type="button" class="hes-page-nav" data-page="' + totalP + '" ' + btnLastDisabled + ' title="Trang cuối (' + totalP + ' - Mới nhất)">&gt;|</button>';
-
-            pagContainer.innerHTML = html;
         }
 
         function refresh() {
@@ -1009,10 +1006,15 @@
 
             if (statusEl) {
                 var typeTxt = selected.type === 'TU' ? 'TỦ' : (selected.type === 'TUYEN' ? 'TUYẾN' : 'ĐÈN');
-                statusEl.innerHTML = selected.active
-                    ? '<span class="hes-status-dot-inline" style="background-color:#16A34A;"></span><span>ĐANG BẬT (' + typeTxt + ')</span>'
-                    : '<span class="hes-status-dot-inline" style="background-color:#EF4444;"></span><span>ĐANG TẮT (' + typeTxt + ')</span>';
-                statusEl.style.color = selected.active ? '#15803D' : '#DC2626';
+                if (selected.hasFault) {
+                    statusEl.innerHTML = '<span class="hes-status-dot-inline" style="background-color:#DC2626;"></span><span>SỰ CỐ (' + typeTxt + (selected.active ? ' - ĐANG BẬT' : ' - ĐANG TẮT') + ')</span>';
+                    statusEl.style.color = '#DC2626';
+                } else {
+                    statusEl.innerHTML = selected.active
+                        ? '<span class="hes-status-dot-inline" style="background-color:#16A34A;"></span><span>ĐANG BẬT (' + typeTxt + ')</span>'
+                        : '<span class="hes-status-dot-inline" style="background-color:#EF4444;"></span><span>ĐANG TẮT (' + typeTxt + ')</span>';
+                    statusEl.style.color = selected.active ? '#15803D' : '#DC2626';
+                }
             }
 
             // Cập nhật nhãn và ngữ cảnh điều khiển theo đối tượng chọn (Tủ / Tuyến / Đèn)
@@ -1096,16 +1098,18 @@
                     dimVal = isOn ? 100 : 0;
                 }
                 if (dimVal === 0 && isOn) dimVal = 100;
+                var hasFaultTu = Number(tu.coSuCo) === 1;
                 return {
                     type: 'TU',
                     code: tu.maTu,
                     name: tu.tenTu,
                     ownerMaTu: tu.maTu,
-                    sub: 'Tủ điều khiển (' + (Number(tu.trangThaiKetNoi) === 1 ? 'Online TCP' : 'Offline') + ' | ' + (tu.maThietBi || '') + ')',
+                    sub: 'Tủ điều khiển (' + (Number(tu.trangThaiKetNoi) === 1 ? 'Online TCP' : 'Offline') + (hasFaultTu ? ' | SỰ CỐ' : '') + (tu.maThietBi ? ' | ' + tu.maThietBi : '') + ')',
                     power: tu.congSuat !== null && tu.congSuat !== undefined ? num(tu.congSuat, 3) + ' kW' : '--',
                     temp: tu.dienApPha1 !== null && tu.dienApPha1 !== undefined ? 'Ua=' + num(tu.dienApPha1, 1) + ' V' : '--',
                     dim: dimVal,
                     active: isOn,
+                    hasFault: hasFaultTu,
                     lastSeen: fmtDateTime(tu.lanKetNoiCuoi)
                 };
             }
@@ -1140,6 +1144,7 @@
                     temp: ty.viTri || '--',
                     dim: tyDim,
                     active: activeTy,
+                    hasFault: rawTyStatus === 3,
                     lastSeen: '--'
                 };
             }
@@ -1165,6 +1170,7 @@
                 temp: l.nhietDoLed !== null && l.nhietDoLed !== undefined ? num(l.nhietDoLed, 1) + ' °C' : '--',
                 dim: dDim,
                 active: activeDen,
+                hasFault: rawDenStatus === 3,
                 lastSeen: fmtDateTime(l.lanDoCuoi)
             };
         }
@@ -1184,8 +1190,10 @@
                 var cRoutes = routes.filter(function (r) { return r.maTu === c.maTu; });
                 var isExp = expanded[c.maTu] !== undefined ? expanded[c.maTu] : idx === 0;
                 var isOnline = Number(c.trangThaiKetNoi) === 1;
+                var hasFault = Number(c.coSuCo) === 1;
                 var badgeCls = !isOnline ? 'badge-warn' : (String(c.trangThaiNguon || '').toUpperCase() === 'ON' ? 'badge-on' : 'badge-off');
                 var badgeTxt = !isOnline ? 'OFFLINE' : (String(c.trangThaiNguon || '').toUpperCase() === 'ON' ? 'ON' : 'OFF');
+                var faultBadgeHtml = hasFault ? '<span class="hes-tree-badge badge-fault">SỰ CỐ</span>' : '';
                 var isSelTu = selected.type === 'TU' && selected.code === c.maTu;
 
                 var routeHtml = cRoutes.map(function (r, rIdx) {
@@ -1229,7 +1237,7 @@
                     '<div class="hes-tree-row ' + (isSelTu ? 'active' : '') + ' js-tree-select" data-type="TU" data-code="' + esc(c.maTu) + '">' +
                     '<div class="hes-tree-row-left"><span class="hes-tree-arrow js-tree-toggle ' + (isExp ? 'expanded' : '') + '" data-expand="' + esc(c.maTu) + '">&#9654;</span>' +
                     '<span>Tủ ' + esc(c.maTu + ': ' + c.tenTu) + '</span></div>' +
-                    '<span class="hes-tree-badge ' + badgeCls + '">' + badgeTxt + '</span></div>' +
+                    '<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">' + faultBadgeHtml + '<span class="hes-tree-badge ' + badgeCls + '">' + badgeTxt + '</span></div></div>' +
                     '<div class="hes-tree-sub" style="display:' + ((isExp || filter) ? 'block' : 'none') + ';">' + routeHtml + '</div>' +
                     '</div>';
             }).join('');
@@ -1420,39 +1428,73 @@
         });
 
         var selectedCmdId = null;
+        var currentPage = 1;
+        var pageSize = 10;
+        var totalPages = 1;
+
+        function hideDetail() {
+            selectedCmdId = null;
+            var card = document.getElementById('cmdDetailCard');
+            if (card) card.style.display = 'none';
+            var ind = document.getElementById('selectedRowIndicator');
+            var dot = document.getElementById('selectedRowDot');
+            if (ind) ind.textContent = 'Chưa chọn lệnh nào (bấm vào 1 dòng để xem chi tiết)';
+            if (dot) dot.style.backgroundColor = '#94A3B8';
+            document.querySelectorAll('#trackingCmdTable tbody tr').forEach(function (r) { r.classList.remove('selected-row'); });
+        }
 
         function bindDetail(c, rowEl) {
-            if (!c) return;
+            if (!c) {
+                hideDetail();
+                return;
+            }
             selectedCmdId = c.maLenh;
             document.querySelectorAll('#trackingCmdTable tbody tr').forEach(function (r) { r.classList.remove('selected-row'); });
             if (rowEl) rowEl.classList.add('selected-row');
 
+            var card = document.getElementById('cmdDetailCard');
+            if (card) card.style.display = 'block';
+
             var target = c.maDen || c.maTuyen || c.maTu;
             var owner = c.ownerMaTu || target;
             var st = Number(c.trangThaiLenh);
-            var stLabel = st === 2 ? 'Thành công (ACK Hoàn tất)' : (st === 1 ? 'Đã gửi (Chờ ACK)' : (st === 0 ? 'Chờ gửi (Queue)' : (st === 4 ? 'Quá hạn (Timeout)' : 'Thất bại')));
+            var stLabel = st === 2 ? 'Thành công' : (st === 1 ? 'Đã gửi (Chờ ACK)' : (st === 0 ? 'Chờ gửi' : (st === 4 ? 'Quá hạn' : 'Thất bại')));
             var latency = '--';
             var ds = parseDt(c.thoiGianGui), dr = parseDt(c.thoiGianPhanHoi);
             if (ds && dr) latency = ((dr.getTime() - ds.getTime()) / 1000).toFixed(2) + 's';
 
-            document.getElementById('selectedRowIndicator').textContent = 'Đang chọn hàng: #' + c.maLenh;
-            document.getElementById('detailBoxTitle').innerHTML = 'CHI TIẾT LỆNH: #' + esc(c.maLenh) + ' - ' + esc(target) + ' <span style="font-weight:500;color:#64748B;">[TỦ: ' + esc(owner) + ' | TCP PORT: 8088]</span>';
+            var ind = document.getElementById('selectedRowIndicator');
+            var dot = document.getElementById('selectedRowDot');
+            if (ind) ind.textContent = 'Đang chọn lệnh: #' + c.maLenh;
+            if (dot) dot.style.backgroundColor = '#2563EB';
+
+            var titleEl = document.getElementById('detailBoxTitle');
+            if (titleEl) titleEl.textContent = 'CHI TIẾT LỆNH #' + c.maLenh + ' — ' + target;
 
             var statusEl = document.getElementById('detailProcessStatus');
-            statusEl.textContent = stLabel;
-            statusEl.className = st === 2 ? 'badge-status-success' : (st === 1 ? 'badge-status-sent' : (st === 0 ? 'badge-status-waiting' : (st === 4 ? 'badge-status-timeout' : 'badge-status-fail')));
+            if (statusEl) {
+                statusEl.textContent = stLabel;
+                statusEl.className = st === 2 ? 'badge-status-success' : (st === 1 ? 'badge-status-sent' : (st === 0 ? 'badge-status-waiting' : (st === 4 ? 'badge-status-timeout' : 'badge-status-fail')));
+            }
 
-            document.getElementById('step1Time').textContent = '[' + fmtDateTime(c.thoiGianTao) + '] Tạo lệnh từ Web / HES';
-            document.getElementById('step1Desc').innerHTML = 'Người thực hiện: <strong>' + esc(c.nguoiThucHien) + '</strong>. Lệnh: <span style="color:#2563EB;font-weight:700;">' + esc(c.hanhDong) + (c.mucSang !== null && c.mucSang !== undefined ? ' = ' + c.mucSang + '%' : '') + '</span>.';
-            document.getElementById('step2Time').textContent = '[' + (c.thoiGianGui ? fmtDateTime(c.thoiGianGui) : 'Chưa gửi') + '] HES Service đóng gói và phát TCP';
-            document.getElementById('step2Station').textContent = owner;
-            document.getElementById('step3Time').textContent = '[' + (c.thoiGianPhanHoi ? fmtDateTime(c.thoiGianPhanHoi) : 'Đang chờ') + '] Phản hồi từ tủ hiện trường';
-            document.getElementById('step3Station').textContent = owner;
-            document.getElementById('step3Lamp').textContent = target;
-            document.getElementById('step3Latency').textContent = latency;
-            document.getElementById('rawFrameText').textContent = JSON.stringify({ type: 'CMD', maLenh: c.maLenh, target: target, hanhDong: c.hanhDong, mucSang: c.mucSang });
-            var noteEl = document.querySelector('#runtimeNoteText span');
-            if (noteEl) noteEl.textContent = c.noiDungPhanHoi || 'Lệnh đang được xử lý bởi SmartLight.HesService.';
+            var dim = c.mucSang !== null && c.mucSang !== undefined ? c.mucSang + '%' : (c.hanhDong === 'BAT' ? '100%' : '0%');
+            var elTarget = document.getElementById('cmdDetailTarget');
+            var elAction = document.getElementById('cmdDetailAction');
+            var elSource = document.getElementById('cmdDetailSource');
+            var elCreated = document.getElementById('cmdDetailCreatedAt');
+            var elSent = document.getElementById('cmdDetailSentAt');
+            var elAck = document.getElementById('cmdDetailAckAt');
+            var elNote = document.getElementById('cmdDetailNote');
+            var elRaw = document.getElementById('rawFrameText');
+
+            if (elTarget) elTarget.textContent = target + (owner && owner !== target ? ' (Thuộc tủ ' + owner + ')' : '');
+            if (elAction) elAction.textContent = c.hanhDong + ' (' + dim + ')';
+            if (elSource) elSource.textContent = Number(c.nguonLenh) === 2 ? 'Lịch vận hành' : ('Thủ công (' + (c.nguoiThucHien || 'Admin') + ')');
+            if (elCreated) elCreated.textContent = fmtDateTime(c.thoiGianTao);
+            if (elSent) elSent.textContent = c.thoiGianGui ? fmtDateTime(c.thoiGianGui) : 'Chưa gửi';
+            if (elAck) elAck.textContent = c.thoiGianPhanHoi ? (fmtDateTime(c.thoiGianPhanHoi) + ' (' + latency + ')') : 'Chưa có';
+            if (elNote) elNote.textContent = c.noiDungPhanHoi || 'Đang chờ xử lý...';
+            if (elRaw) elRaw.textContent = JSON.stringify({ type: 'CMD', maLenh: c.maLenh, target: target, hanhDong: c.hanhDong, mucSang: c.mucSang });
         }
 
         function refresh() {
@@ -1475,21 +1517,28 @@
                     cards[3].textContent = String(s.totalFailOrTimeout || 0);
                 }
 
-                var cmds = data.commands || [];
+                var allCmds = data.commands || [];
+                var totalRecords = allCmds.length;
+                totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
+                if (currentPage > totalPages) currentPage = totalPages;
+                var startIdx = (currentPage - 1) * pageSize;
+                var cmds = allCmds.slice(startIdx, startIdx + pageSize);
+
                 var tbody = document.querySelector('#trackingCmdTable tbody');
                 var countBadge = document.querySelector('.hes-table-card .hes-badge-count');
-                if (countBadge) countBadge.textContent = cmds.length + ' lệnh hiển thị / ' + (s.totalAll || cmds.length) + ' tổng';
+                if (countBadge) countBadge.textContent = totalRecords + ' lệnh hiển thị / ' + (s.totalAll || totalRecords) + ' tổng';
 
                 if (tbody) {
                     if (cmds.length === 0) {
                         tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:#94A3B8;padding:24px;">Không có lệnh điều khiển nào khớp bộ lọc.</td></tr>';
+                        hideDetail();
                     } else {
                         tbody.innerHTML = cmds.map(function (c, i) {
                             var target = c.maDen || c.maTuyen || c.maTu;
                             var dim = c.mucSang !== null && c.mucSang !== undefined ? c.mucSang + ' %' : (c.hanhDong === 'BAT' ? '100 %' : '0 %');
-                            var isSel = selectedCmdId ? (c.maLenh === selectedCmdId) : (i === 0);
+                            var isSel = selectedCmdId !== null && c.maLenh === selectedCmdId;
                             return '<tr class="' + (isSel ? 'selected-row' : '') + ' js-cmd-row" data-idx="' + i + '">' +
-                                '<td style="text-align:center;font-weight:600;">' + (i + 1) + '</td>' +
+                                '<td style="text-align:center;font-weight:600;">' + (startIdx + i + 1) + '</td>' +
                                 '<td class="hes-col-code" style="color:#2563EB;">#' + esc(c.maLenh) + '</td>' +
                                 '<td><strong>' + esc(target) + '</strong> <span style="font-size:11px;color:#64748B;">(' + esc(c.ownerMaTu) + ')</span></td>' +
                                 '<td style="text-align:center;">' + actionBadgeHtml(c.hanhDong) + '</td>' +
@@ -1508,21 +1557,57 @@
                             tr.addEventListener('click', function () { bindDetail(cmd, tr); });
                         });
 
-                        var activeCmd = cmds.find(function (c) { return c.maLenh === selectedCmdId; }) || cmds[0];
-                        var activeTr = tbody.querySelector('.selected-row') || tbody.querySelector('tr');
-                        if (activeCmd) bindDetail(activeCmd, activeTr);
+                        if (selectedCmdId !== null) {
+                            var activeCmd = cmds.find(function (c) { return c.maLenh === selectedCmdId; });
+                            if (activeCmd) {
+                                var activeTr = tbody.querySelector('.selected-row');
+                                bindDetail(activeCmd, activeTr);
+                            } else {
+                                hideDetail();
+                            }
+                        } else {
+                            hideDetail();
+                        }
                     }
                 }
+
+                renderScadaPagination({
+                    pagContainerId: 'trackingPagination',
+                    footerInfoId: 'trackingFooterInfo',
+                    curPage: currentPage,
+                    totalPages: totalPages,
+                    totalRecords: totalRecords,
+                    pageSize: pageSize,
+                    isFollowingLatest: currentPage === 1,
+                    unitLabel: 'Lệnh',
+                    sourceLabel: 'lệnh trong dbo.LenhDieuKhien'
+                });
             }).catch(function (err) {
                 console.error('Tracking load error:', err);
             });
         }
 
-        window.applySearchFilter = refresh;
+        var trackPag = document.getElementById('trackingPagination');
+        if (trackPag) {
+            trackPag.addEventListener('click', function (e) {
+                var btn = e.target.closest('button[data-page]');
+                if (!btn || btn.hasAttribute('disabled')) return;
+                var p = parseInt(btn.getAttribute('data-page'), 10);
+                if (isNaN(p) || p < 1 || p > totalPages) return;
+                currentPage = p;
+                selectedCmdId = null;
+                refresh();
+            });
+        }
+
+        window.closeCommandDetail = hideDetail;
+        window.applySearchFilter = function () { currentPage = 1; selectedCmdId = null; refresh(); };
         window.resetSearchFilter = function () {
             if (document.getElementById('filterDeviceCode')) document.getElementById('filterDeviceCode').value = '';
             if (document.getElementById('filterAction')) document.getElementById('filterAction').value = '';
             if (document.getElementById('filterStatus')) document.getElementById('filterStatus').value = '';
+            currentPage = 1;
+            selectedCmdId = null;
             refresh();
         };
 
@@ -1535,135 +1620,371 @@
     // =========================================================================
     function initCommStreamPage() {
         var dirFilter = 'ALL';
+        var typeFilter = 'ALL';
         var selectedSeq = null;
+        var currentPage = null;
+        var isFollowingLatest = true;
+        var totalPages = 1;
+        var totalRecords = 0;
+        var pageSize = 10;
+        var isPaused = false;
+        var lastRawJson = '';
 
-        function inspectFrame(f, data) {
+        function renderParsedPayload(f) {
+            var parsedStatusEl = document.getElementById('commParsedStatus');
+            var parsedHeaderEl = document.getElementById('commParsedHeader');
+            var parsedTimeEl = document.getElementById('commParsedTime');
+            var parsedBodyEl = document.getElementById('commParsedBody');
+            if (!parsedBodyEl) return;
+
+            var cabLabel = (f.maTu || '--') + (f.maThietBi ? ' (' + f.maThietBi + ')' : '');
+            if (parsedHeaderEl) parsedHeaderEl.innerHTML = 'TỦ CHIẾU SÁNG: <strong>' + esc(cabLabel) + '</strong>';
+            if (parsedTimeEl) parsedTimeEl.textContent = (f.direction === 'TX' ? 'TX • ' : 'RX • ') + (f.frameType || '--') + ' • ' + (f.timestampLocalText || '--');
+
+            var parsed = null;
+            try {
+                parsed = JSON.parse(f.rawJson || '{}');
+            } catch (e) {
+                if (parsedStatusEl) {
+                    parsedStatusEl.textContent = 'Lỗi đọc JSON';
+                    parsedStatusEl.style.color = '#DC2626';
+                }
+                parsedBodyEl.innerHTML = '<div style="padding:14px;background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;color:#B91C1C;font-size:12.5px;">Gói tin không đúng định dạng JSON hợp lệ.</div>';
+                return;
+            }
+
+            if (parsedStatusEl) {
+                parsedStatusEl.textContent = f.direction === 'TX' ? 'HES đã phát xuống tủ' : 'Giải mã thành công';
+                parsedStatusEl.style.color = f.direction === 'TX' ? '#4F46E5' : '#10B981';
+            }
+
+            var fType = String(f.frameType || parsed.type || '').toUpperCase();
+
+            if (fType === 'TELEMETRY' && parsed.tu) {
+                var tu = parsed.tu;
+                var tuyenList = Array.isArray(parsed.tuyen) ? parsed.tuyen : [];
+                var denList = Array.isArray(parsed.den) ? parsed.den : [];
+
+                var html = '<div class="hes-parsed-block">' +
+                    '<div class="hes-parsed-block-title-row">' +
+                        '<span class="hes-parsed-block-title">1. THÔNG SỐ ĐIỆN TỦ (' + esc(tu.trangThaiNguon || '--') + ')</span>' +
+                        '<span class="hes-parsed-cosphi">E = ' + num(tu.dienNang, 3) + ' kWh</span>' +
+                    '</div>' +
+                    '<div class="hes-parsed-3phase-grid">' +
+                        '<div class="hes-parsed-phase-item"><div class="hes-parsed-phase-name">PHA A</div><div class="hes-parsed-phase-values"><span class="hes-parsed-volt">' + num(tu.dienApPha1, 1) + ' V</span><span class="hes-parsed-amp">' + num(tu.dongDienPha1, 2) + ' A</span></div></div>' +
+                        '<div class="hes-parsed-phase-item"><div class="hes-parsed-phase-name">PHA B</div><div class="hes-parsed-phase-values"><span class="hes-parsed-volt">' + num(tu.dienApPha2, 1) + ' V</span><span class="hes-parsed-amp">' + num(tu.dongDienPha2, 2) + ' A</span></div></div>' +
+                        '<div class="hes-parsed-phase-item"><div class="hes-parsed-phase-name">PHA C</div><div class="hes-parsed-phase-values"><span class="hes-parsed-volt">' + num(tu.dienApPha3, 1) + ' V</span><span class="hes-parsed-amp">' + num(tu.dongDienPha3, 2) + ' A</span></div></div>' +
+                    '</div>' +
+                    '<div class="hes-parsed-total-power"><span>Tổng công suất tải (P):</span><strong>' + num(tu.congSuat, 3) + ' kW</strong></div>' +
+                '</div>';
+
+                if (tuyenList.length > 0) {
+                    html += '<div class="hes-parsed-block" style="margin-bottom:10px;">' +
+                        '<div class="hes-parsed-block-title-row" style="margin-bottom:8px;"><span class="hes-parsed-block-title">2. TRẠNG THÁI TUYẾN (' + tuyenList.length + ')</span></div>' +
+                        '<div class="hes-contactor-grid">' +
+                        tuyenList.map(function (c) {
+                            var st = Number(c.trangThaiHoatDong);
+                            var cls = st === 1 ? 'on' : st === 3 ? 'badge-warn' : 'off';
+                            var txt = st === 1 ? '&bull; BẬT (' + (c.mucSangHienTai || 0) + '%)' : st === 2 ? 'TẮT (0%)' : st === 3 ? 'SỰ CỐ' : 'CHƯA RÕ';
+                            return '<div class="hes-contactor-item">' +
+                                '<div class="hes-contactor-info"><div class="hes-contactor-title">' + esc(c.maTuyen) + '</div><div>Độ sáng: ' + (c.mucSangHienTai || 0) + '%</div></div>' +
+                                '<span class="hes-contactor-badge ' + cls + '">' + txt + '</span>' +
+                            '</div>';
+                        }).join('') +
+                        '</div></div>';
+                }
+
+                if (denList.length > 0) {
+                    html += '<div class="hes-parsed-block" style="margin-bottom:0;">' +
+                        '<div class="hes-parsed-block-title-row" style="margin-bottom:8px;"><span class="hes-parsed-block-title">3. ĐIỂM ĐÈN TRONG GÓI (' + denList.length + ')</span></div>' +
+                        '<div class="hes-comm-kv-grid">' +
+                        denList.map(function (d) {
+                            var st = Number(d.trangThaiHoatDong);
+                            var stText = st === 1 ? 'BẬT' : st === 2 ? 'TẮT' : st === 3 ? 'SỰ CỐ' : 'CHƯA RÕ';
+                            return '<div class="hes-comm-kv-item"><span>' + esc(d.maDen) + ' (' + stText + ')</span><strong>' + (d.doSang || 0) + '% &bull; ' + num(d.congSuatThucTe, 1) + 'W &bull; ' + num(d.nhietDoLed, 1) + '&deg;C</strong></div>';
+                        }).join('') +
+                        '</div></div>';
+                }
+
+                parsedBodyEl.innerHTML = html;
+                return;
+            }
+
+            if (fType === 'CMD') {
+                parsedBodyEl.innerHTML = '<div class="hes-parsed-block" style="margin-bottom:0;">' +
+                    '<div class="hes-parsed-block-title-row" style="margin-bottom:10px;"><span class="hes-parsed-block-title">LỆNH ĐIỀU KHIỂN GỬI XUỐNG TỦ</span></div>' +
+                    '<div class="hes-comm-kv-grid">' +
+                        '<div class="hes-comm-kv-item"><span>Mã lệnh</span><strong>#' + esc(parsed.maLenh || '--') + '</strong></div>' +
+                        '<div class="hes-comm-kv-item"><span>Đối tượng</span><strong>' + esc((parsed.targetType || '') + ': ' + (parsed.targetCode || '')) + '</strong></div>' +
+                        '<div class="hes-comm-kv-item"><span>Hành động</span><strong>' + esc(parsed.hanhDong || '--') + '</strong></div>' +
+                        '<div class="hes-comm-kv-item"><span>Mức sáng (Dim)</span><strong>' + (parsed.mucSang !== undefined && parsed.mucSang !== null ? parsed.mucSang + '%' : 'Mặc định') + '</strong></div>' +
+                    '</div></div>';
+                return;
+            }
+
+            if (fType === 'ACK') {
+                var ok = Boolean(parsed.success);
+                parsedBodyEl.innerHTML = '<div class="hes-parsed-block" style="margin-bottom:0;">' +
+                    '<div class="hes-parsed-block-title-row" style="margin-bottom:10px;"><span class="hes-parsed-block-title">PHẢN HỒI THỰC THI TỪ TỦ</span></div>' +
+                    '<div class="hes-comm-kv-grid">' +
+                        '<div class="hes-comm-kv-item"><span>Mã lệnh</span><strong>#' + esc(parsed.maLenh || '--') + '</strong></div>' +
+                        '<div class="hes-comm-kv-item"><span>Kết quả</span><strong style="color:' + (ok ? '#15803D' : '#DC2626') + ';">' + (ok ? 'Thành công' : 'Thất bại') + '</strong></div>' +
+                        '<div class="hes-comm-kv-item" style="grid-column:1 / -1;"><span>Thông điệp từ tủ</span><strong>' + esc(parsed.message || '--') + '</strong></div>' +
+                    '</div></div>';
+                return;
+            }
+
+            parsedBodyEl.innerHTML = '<div class="hes-parsed-block" style="margin-bottom:0;">' +
+                '<div class="hes-parsed-block-title-row" style="margin-bottom:10px;"><span class="hes-parsed-block-title">THÔNG TIN KẾT NỐI (' + esc(fType || 'FRAME') + ')</span></div>' +
+                '<div class="hes-comm-kv-grid">' +
+                    '<div class="hes-comm-kv-item"><span>Mã tủ</span><strong>' + esc(f.maTu || parsed.maTu || '--') + '</strong></div>' +
+                    '<div class="hes-comm-kv-item"><span>Mã thiết bị</span><strong>' + esc(f.maThietBi || parsed.maThietBi || '--') + '</strong></div>' +
+                    '<div class="hes-comm-kv-item" style="grid-column:1 / -1;"><span>Tóm tắt</span><strong>' + esc(f.summary || '--') + '</strong></div>' +
+                '</div></div>';
+        }
+
+        function inspectFrame(f) {
             if (!f) return;
             selectedSeq = f.seq;
 
-            var hexBox = document.getElementById('hexByteContainer');
-            if (hexBox) {
-                var enc = new TextEncoder();
-                var bytes = enc.encode(f.rawJson || '');
-                var slice = Array.prototype.slice.call(bytes, 0, 64);
-                hexBox.innerHTML = slice.map(function (b) {
-                    var hx = b.toString(16).toUpperCase().padStart(2, '0');
-                    return '<span class="hes-hex-byte">' + hx + '</span>';
-                }).join(' ') + (bytes.length > 64 ? ' <span class="hes-hex-byte payload">...+' + (bytes.length - 64) + 'B</span>' : '');
-            }
+            var byteBadge = document.getElementById('commFrameByteBadge');
+            var detType = document.getElementById('commDetailType');
+            var detDev = document.getElementById('commDetailDevice');
+            var detEp = document.getElementById('commDetailEndpoint');
+            var jsonBox = document.getElementById('commRawJsonBox');
 
-            var stationInfo = document.querySelector('.hes-parsed-station-name strong');
-            if (stationInfo) stationInfo.textContent = (f.maTu || '?') + ' (' + (f.maThietBi || '') + ')';
+            if (byteBadge) byteBadge.textContent = (f.bytes || 0) + ' BYTES';
+            if (detType) detType.textContent = (f.direction || '--') + ' / ' + (f.frameType || '--');
+            if (detDev) detDev.textContent = (f.maTu || '--') + (f.maThietBi ? ' (' + f.maThietBi + ')' : '');
+            if (detEp) detEp.textContent = f.remoteEndPoint || '--';
 
-            try {
-                var parsed = JSON.parse(f.rawJson || '{}');
-                var phaseVals = document.querySelectorAll('.hes-parsed-3phase-grid .hes-parsed-phase-values');
-                var totalPower = document.querySelector('.hes-parsed-total-power strong');
-                if (parsed.tu && phaseVals.length >= 3) {
-                    phaseVals[0].innerHTML = '<span>U = <strong>' + num(parsed.tu.dienApPha1, 1) + ' V</strong></span><span>I = <strong>' + num(parsed.tu.dongDienPha1, 2) + ' A</strong></span>';
-                    phaseVals[1].innerHTML = '<span>U = <strong>' + num(parsed.tu.dienApPha2, 1) + ' V</strong></span><span>I = <strong>' + num(parsed.tu.dongDienPha2, 2) + ' A</strong></span>';
-                    phaseVals[2].innerHTML = '<span>U = <strong>' + num(parsed.tu.dienApPha3, 1) + ' V</strong></span><span>I = <strong>' + num(parsed.tu.dongDienPha3, 2) + ' A</strong></span>';
-                    if (totalPower) totalPower.textContent = num(parsed.tu.congSuat, 3) + ' kW';
+            lastRawJson = f.rawJson || '';
+            if (jsonBox) {
+                try {
+                    jsonBox.textContent = JSON.stringify(JSON.parse(lastRawJson), null, 2);
+                } catch (e) {
+                    jsonBox.textContent = lastRawJson;
                 }
-            } catch (e) { }
-
-            var contactorGrid = document.querySelector('.hes-contactor-grid');
-            if (contactorGrid && data.contactors && data.contactors.length > 0) {
-                contactorGrid.innerHTML = data.contactors.map(function (c, i) {
-                    var st = Number(c.trangThaiHoatDong);
-                    var on = st === 1;
-                    var badgeCls = st === 1 ? 'on' : st === 3 ? 'badge-warn' : 'off';
-                    var badgeTxt = st === 1 ? '&bull; ĐÓNG (BẬT)' : st === 2 ? 'MỞ (TẮT)' : st === 3 ? 'SỰ CỐ' : 'CHƯA RÕ';
-                    return '<div class="hes-contactor-item">' +
-                        '<div class="hes-contactor-info"><div class="hes-contactor-title">K' + (i + 1) + ': ' + esc(c.maTuyen) + '</div><div>' + esc(c.tenTuyen) + ' (' + (c.mucSangHienTai || 0) + '%)</div></div>' +
-                        '<span class="hes-contactor-badge ' + badgeCls + '">' + badgeTxt + '</span>' +
-                        '</div>';
-                }).join('');
             }
+
+            renderParsedPayload(f);
         }
 
         function refresh() {
-            if (window.isPaused) return;
+            if (isPaused) return;
 
-            var selCab = document.querySelector('.hes-comm-select');
-            var maTu = (selCab && selCab.value && selCab.value !== 'ALL' && selCab.value.indexOf('Tất cả') < 0) ? selCab.value : '';
+            var selCab = document.getElementById('selectTuDieuKhien');
+            var selType = document.getElementById('selectLoaiGoi');
+            var maTu = (selCab && selCab.value && selCab.value !== 'ALL') ? selCab.value : '';
+            typeFilter = (selType && selType.value) ? selType.value : 'ALL';
 
-            apiGet('frames', { limit: 60, direction: dirFilter, maTu: maTu }).then(function (data) {
+            var params = { direction: dirFilter, type: typeFilter, maTu: maTu, pageSize: pageSize };
+            if (!isFollowingLatest && currentPage !== null) {
+                params.page = currentPage;
+            }
+
+            apiGet('frames', params).then(function (data) {
                 renderSystemChrome(data.systemStatus);
+                currentPage = data.page || 1;
+                totalPages = data.totalPages || 1;
+                totalRecords = data.totalRecords || 0;
+                pageSize = data.pageSize || 10;
+                if (currentPage >= totalPages) {
+                    isFollowingLatest = true;
+                }
+
+                var cabs = data.cabinets || [];
+                if (selCab && cabs.length > 0) {
+                    var sig = cabs.map(function (c) { return c.maTu + ':' + c.trangThaiKetNoi; }).join('|');
+                    if (selCab.getAttribute('data-sig') !== sig) {
+                        var currentVal = selCab.value || 'ALL';
+                        selCab.setAttribute('data-sig', sig);
+                        selCab.innerHTML = '<option value="ALL">Tất cả các tủ (' + cabs.length + ')</option>' +
+                            cabs.map(function (c) {
+                                var st = Number(c.trangThaiKetNoi) === 1 ? 'Online' : 'Offline';
+                                return '<option value="' + esc(c.maTu) + '">' + esc(c.maTu + ' - ' + c.tenTu + ' [' + st + ']') + '</option>';
+                            }).join('');
+                        selCab.value = currentVal;
+                    }
+                }
+
                 var snap = data.snapshot || {};
+                var sys = data.systemStatus || {};
                 var frames = data.frames || [];
 
-                var statVals = document.querySelectorAll('.hes-comm-buffer-stat-item strong');
-                if (statVals.length >= 3) {
-                    statVals[0].textContent = (snap.bufferedCount || 0) + ' / ' + (snap.capacity || 4096);
-                    statVals[1].textContent = (snap.rxPerSec || 0) + ' pkt/s';
-                    statVals[2].textContent = (snap.txPerSec || 0) + ' pkt/s';
-                }
+                var statRx = document.getElementById('statRxRate');
+                var statTx = document.getElementById('statTxRate');
+                var statBuf = document.getElementById('statBufferCount');
+                var statPort = document.getElementById('statTcpPort');
+                if (statRx) statRx.textContent = (snap.rxPerSec || 0) + ' gói/s';
+                if (statTx) statTx.textContent = (snap.txPerSec || 0) + ' gói/s';
+                if (statBuf) statBuf.textContent = (snap.bufferedCount || 0) + ' / ' + (snap.capacity || 4096);
+                if (statPort) statPort.textContent = String(sys.tcpPort || 8088);
+
+                var countBadge = document.getElementById('commFrameCountBadge');
+                if (countBadge) countBadge.textContent = totalRecords + ' gói tin (Trang ' + currentPage + '/' + totalPages + ')';
 
                 var tbody = document.querySelector('#commStreamTable tbody');
                 if (!tbody) return;
 
                 if (!data.hesOnline) {
-                    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#DC2626;padding:24px;">SmartLight.HesService (Port 5088/8088) chưa chạy. Hãy khởi chạy SmartLight.HesService để thu nhận gói tin TCP thật.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#DC2626;padding:24px;">SmartLight.HesService (Port 5088/8088) chưa chạy. Hãy khởi chạy SmartLight.HesService để thu nhận gói tin TCP.</td></tr>';
+                    renderScadaPagination({
+                        pagContainerId: 'commPagination',
+                        footerInfoId: 'commFooterInfo',
+                        curPage: 1,
+                        totalPages: 1,
+                        totalRecords: 0,
+                        pageSize: pageSize,
+                        isFollowingLatest: true,
+                        unitLabel: 'Gói tin',
+                        sourceLabel: 'gói tin trong HES Buffer'
+                    });
                     return;
                 }
 
                 if (frames.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94A3B8;padding:24px;">HES Service đang lắng nghe Port ' + ((data.systemStatus && data.systemStatus.tcpPort) || 8088) + ' — chưa có frame nào trong RAM Ring-Buffer.</td></tr>';
-                    return;
+                    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94A3B8;padding:24px;">Chưa có gói tin nào khớp bộ lọc trên Port ' + (sys.tcpPort || 8088) + '.</td></tr>';
+                } else {
+                    tbody.innerHTML = frames.map(function (f, i) {
+                        var isTx = f.direction === 'TX';
+                        var isErr = String(f.frameType || '').toUpperCase() === 'INVALID';
+                        var isSel = selectedSeq ? (f.seq === selectedSeq) : (i === 0);
+                        var statusClass = isErr ? 'error' : (isTx ? 'sent' : 'valid');
+                        var statusLabel = isErr ? 'Lỗi JSON' : (isTx ? 'Đã gửi' : 'Đã nhận');
+                        return '<tr class="' + (isSel ? 'hes-comm-row-selected ' : '') + (isErr ? 'hes-comm-row-error ' : '') + 'js-frame-row" data-idx="' + i + '">' +
+                            '<td><strong>#' + esc(f.seq) + '</strong></td>' +
+                            '<td style="font-family:Consolas,monospace;color:#334155;">' + esc(f.timestampLocalText) + '</td>' +
+                            '<td><span class="hes-station-badge">' + esc(f.maTu || f.maThietBi || '--') + '</span></td>' +
+                            '<td><span class="hes-dir-badge ' + (isTx ? 'tx' : 'rx') + '">' + (isTx ? '&uarr; TX' : '&darr; RX') + '</span></td>' +
+                            '<td style="font-weight:700;">' + esc(f.frameType) + '</td>' +
+                            '<td><span class="hes-status-badge ' + statusClass + '">' + statusLabel + '</span></td>' +
+                            '<td style="font-family:Consolas,monospace;font-size:11.5px;">' + esc(f.summary) + '</td>' +
+                            '<td style="text-align:center;"><button type="button" class="hes-btn-view-frame ' + (isSel ? 'active' : '') + '">Xem</button></td>' +
+                            '</tr>';
+                    }).join('');
+
+                    tbody.querySelectorAll('.js-frame-row').forEach(function (tr) {
+                        var f = frames[Number(tr.getAttribute('data-idx'))];
+                        tr.addEventListener('click', function () {
+                            tbody.querySelectorAll('tr').forEach(function (r) {
+                                r.classList.remove('hes-comm-row-selected');
+                                var b = r.querySelector('.hes-btn-view-frame');
+                                if (b) b.classList.remove('active');
+                            });
+                            tr.classList.add('hes-comm-row-selected');
+                            var curB = tr.querySelector('.hes-btn-view-frame');
+                            if (curB) curB.classList.add('active');
+                            inspectFrame(f);
+                        });
+                    });
+
+                    var active = frames.find(function (f) { return f.seq === selectedSeq; }) || frames[0];
+                    if (active) inspectFrame(active);
                 }
 
-                tbody.innerHTML = frames.map(function (f, i) {
-                    var isTx = f.direction === 'TX';
-                    var isSel = selectedSeq ? (f.seq === selectedSeq) : (i === 0);
-                    return '<tr class="' + (isSel ? 'hes-comm-row-selected' : '') + ' js-frame-row" data-idx="' + i + '">' +
-                        '<td><strong>' + esc(f.seq) + '</strong></td>' +
-                        '<td style="font-family:Consolas,monospace;color:#334155;">' + esc(f.timestampLocalText) + '</td>' +
-                        '<td><span class="hes-station-badge">' + esc(f.maTu || f.maThietBi || '--') + '</span></td>' +
-                        '<td><span class="hes-dir-badge ' + (isTx ? 'tx' : 'rx') + '">' + (isTx ? '&uarr; TX' : '&darr; RX') + '</span></td>' +
-                        '<td style="font-weight:600;">' + esc(f.frameType) + '</td>' +
-                        '<td><span class="hes-status-badge ' + (isTx ? 'sent' : 'valid') + '">' + (isTx ? 'Đã phát' : 'Hợp lệ JSON/UTF-8') + '</span></td>' +
-                        '<td style="font-family:Consolas,monospace;font-size:11.5px;">' + esc(f.summary) + '</td>' +
-                        '<td style="text-align:center;"><button type="button" class="hes-btn-view-frame ' + (isSel ? 'active' : '') + '">Xem</button></td>' +
-                        '</tr>';
-                }).join('');
-
-                tbody.querySelectorAll('.js-frame-row').forEach(function (tr) {
-                    var f = frames[Number(tr.getAttribute('data-idx'))];
-                    tr.addEventListener('click', function () {
-                        window.selectFrameRow(tr, f.seq);
-                        inspectFrame(f, data);
-                    });
+                renderScadaPagination({
+                    pagContainerId: 'commPagination',
+                    footerInfoId: 'commFooterInfo',
+                    curPage: currentPage,
+                    totalPages: totalPages,
+                    totalRecords: totalRecords,
+                    pageSize: pageSize,
+                    isFollowingLatest: isFollowingLatest,
+                    unitLabel: 'Gói tin',
+                    sourceLabel: 'gói tin trong HES Buffer'
                 });
-
-                var active = frames.find(function (f) { return f.seq === selectedSeq; }) || frames[0];
-                if (active) inspectFrame(active, data);
             }).catch(function (err) {
                 console.error('Frames load error:', err);
             });
         }
 
-        document.querySelectorAll('.hes-comm-dir-tab').forEach(function (tab) {
+        var commPagContainer = document.getElementById('commPagination');
+        if (commPagContainer) {
+            commPagContainer.addEventListener('click', function (e) {
+                var btn = e.target.closest('button[data-page]');
+                if (!btn || btn.hasAttribute('disabled')) return;
+                var p = parseInt(btn.getAttribute('data-page'), 10);
+                if (isNaN(p) || p < 1 || p > totalPages) return;
+                currentPage = p;
+                isFollowingLatest = (currentPage >= totalPages);
+                selectedSeq = null;
+                refresh();
+            });
+        }
+
+        function resetAndRefresh() {
+            currentPage = null;
+            isFollowingLatest = true;
+            selectedSeq = null;
+            refresh();
+        }
+
+        document.querySelectorAll('#commDirTabs .hes-comm-dir-tab').forEach(function (tab) {
             tab.addEventListener('click', function () {
-                document.querySelectorAll('.hes-comm-dir-tab').forEach(function (t) { t.classList.remove('active'); });
+                document.querySelectorAll('#commDirTabs .hes-comm-dir-tab').forEach(function (t) { t.classList.remove('active'); });
                 tab.classList.add('active');
-                var txt = tab.textContent.toUpperCase();
-                dirFilter = txt.indexOf('RX') >= 0 ? 'RX' : (txt.indexOf('TX') >= 0 ? 'TX' : 'ALL');
-                refresh();
+                dirFilter = tab.getAttribute('data-dir') || 'ALL';
+                resetAndRefresh();
             });
         });
 
-        document.querySelectorAll('.hes-comm-filter-pill').forEach(function (pill) {
-            pill.addEventListener('click', function () {
-                var t = pill.textContent.toUpperCase();
-                dirFilter = t.indexOf('RX') >= 0 ? 'RX' : (t.indexOf('TX') >= 0 ? 'TX' : 'ALL');
+        var selCabEl = document.getElementById('selectTuDieuKhien');
+        if (selCabEl) selCabEl.addEventListener('change', resetAndRefresh);
+
+        var selTypeEl = document.getElementById('selectLoaiGoi');
+        if (selTypeEl) selTypeEl.addEventListener('change', resetAndRefresh);
+
+        var btnPause = document.getElementById('btnPauseScroll');
+        if (btnPause) {
+            btnPause.addEventListener('click', function () {
+                isPaused = !isPaused;
+                btnPause.style.backgroundColor = isPaused ? '#FEF2F2' : '';
+                btnPause.style.color = isPaused ? '#DC2626' : '';
+                btnPause.style.borderColor = isPaused ? '#FCA5A5' : '';
+                var span = btnPause.querySelector('span');
+                if (span) span.textContent = isPaused ? 'Tiếp tục' : 'Tạm dừng';
+                if (!isPaused) refresh();
+            });
+        }
+
+        var btnClear = document.getElementById('btnClearStream');
+        if (btnClear) {
+            btnClear.addEventListener('click', function () {
+                selectedSeq = null;
+                currentPage = null;
+                isFollowingLatest = true;
+                apiPost('clearFrames', {}).then(refresh);
+            });
+        }
+
+        var btnRefresh = document.getElementById('btnRefreshStream');
+        if (btnRefresh) {
+            btnRefresh.addEventListener('click', function () {
+                if (isPaused) {
+                    isPaused = false;
+                    if (btnPause) {
+                        btnPause.style.backgroundColor = '';
+                        btnPause.style.color = '';
+                        btnPause.style.borderColor = '';
+                        var span = btnPause.querySelector('span');
+                        if (span) span.textContent = 'Tạm dừng';
+                    }
+                }
                 refresh();
             });
-        });
+        }
 
-        window.clearStreamLog = function () {
-            apiPost('clearFrames', {}).then(refresh);
-        };
+        var btnCopy = document.getElementById('btnCopyJson');
+        if (btnCopy) {
+            btnCopy.addEventListener('click', function () {
+                if (!lastRawJson) return;
+                navigator.clipboard.writeText(lastRawJson).then(function () {
+                    btnCopy.textContent = 'Đã sao chép';
+                    setTimeout(function () { btnCopy.textContent = 'Sao chép JSON'; }, 1500);
+                });
+            });
+        }
 
         refresh();
         setInterval(refresh, 2000);
@@ -1674,24 +1995,52 @@
     // =========================================================================
     function initAlertsPage() {
         var selectedAlert = null;
+        var currentPage = 1;
+        var pageSize = 10;
+        var totalPages = 1;
+
+        function hideAlertDetail() {
+            selectedAlert = null;
+            var card = document.getElementById('alarmDetailCard');
+            if (card) card.style.display = 'none';
+            document.querySelectorAll('#alarmTable tbody tr').forEach(function (r) { r.classList.remove('selected-row'); });
+        }
 
         function bindAlertDetail(a, trEl) {
-            if (!a) return;
+            if (!a) {
+                hideAlertDetail();
+                return;
+            }
             selectedAlert = a;
             document.querySelectorAll('#alarmTable tbody tr').forEach(function (r) { r.classList.remove('selected-row'); });
             if (trEl) trEl.classList.add('selected-row');
 
+            var card = document.getElementById('alarmDetailCard');
+            if (card) card.style.display = 'block';
+
             var target = a.maDen || a.maTuyen || a.maTu || 'SYS';
+            var stNum = Number(a.trangThaiXuLy);
+            var statusBadge = document.getElementById('detailAlarmStatusBadge');
+            if (statusBadge) {
+                statusBadge.textContent = stNum === 2 ? 'Đã xử lý' : (stNum === 1 ? 'Đang xử lý' : 'Chờ xác nhận');
+                statusBadge.className = stNum === 2 ? 'badge-status-ack' : (stNum === 1 ? 'badge-status-sent' : 'badge-status-waiting');
+            }
+
             document.getElementById('detailAlarmCode').textContent = 'CB_' + a.maCanhBao;
-            document.getElementById('detailNodeId').textContent = 'Node ID: ' + target;
+            document.getElementById('detailNodeId').textContent = target;
             document.getElementById('valDetailUa').textContent = a.dienApPha1 !== null && a.dienApPha1 !== undefined ? num(a.dienApPha1, 1) + ' V' : '--';
             document.getElementById('valDetailUb').textContent = a.dienApPha2 !== null && a.dienApPha2 !== undefined ? num(a.dienApPha2, 1) + ' V' : '--';
             document.getElementById('valDetailUc').textContent = a.dienApPha3 !== null && a.dienApPha3 !== undefined ? num(a.dienApPha3, 1) + ' V' : '--';
-            document.getElementById('valDetailIn').textContent = a.nhietDoLed !== null && a.nhietDoLed !== undefined ? ('LED ' + num(a.nhietDoLed, 1) + ' °C') : '--';
-            document.getElementById('detailSubstationName').textContent = a.tenTu || a.targetDisplay || 'Hệ thống';
-            document.getElementById('detailGps').textContent = (a.viDo && a.kinhDo) ? (a.viDo + ', ' + a.kinhDo) : (a.diaChiTu || '--');
+            document.getElementById('valDetailIn').textContent = a.nhietDoLed !== null && a.nhietDoLed !== undefined ? (num(a.nhietDoLed, 1) + ' °C') : '--';
+            document.getElementById('detailSubstationName').textContent = (a.tenTu || a.targetDisplay || 'Hệ thống') + ' (' + target + ')';
+
+            var elOccurred = document.getElementById('detailOccurredAt');
+            var elContent = document.getElementById('detailContent');
+            if (elOccurred) elOccurred.textContent = fmtDateTime(a.thoiGianPhatSinh);
+            if (elContent) elContent.textContent = a.noiDung || '--';
+
             document.getElementById('detailSim').textContent = a.ghiChuXuLy || 'Chưa có ghi chú xử lý';
-            document.getElementById('detailEta').textContent = a.thoiGianXuLy ? fmtDateTime(a.thoiGianXuLy) : 'Đang mở';
+            document.getElementById('detailEta').textContent = a.thoiGianXuLy ? ('Đã xử lý lúc ' + fmtDateTime(a.thoiGianXuLy)) : 'Chưa hoàn tất';
         }
 
         function refresh() {
@@ -1706,22 +2055,37 @@
             var kw = devInp ? devInp.value.trim() : '';
             var st = stMap[stRaw] !== undefined ? stMap[stRaw] : stRaw;
 
-            apiGet('alerts', { mucDo: mucDo, keyword: kw, trangThai: st }).then(function (data) {
+            apiGet('alerts', { mucDo: mucDo, keyword: kw, trangThai: st, page: currentPage, pageSize: pageSize }).then(function (data) {
                 renderSystemChrome(data.systemStatus);
                 var k = data.kpi || {};
                 var cards = document.querySelectorAll('.hes-tracking-kpi-card .hes-kpi-big-num');
                 if (cards.length >= 4) {
-                    cards[0].textContent = pad2(k.criticalOpen || 0);
-                    cards[1].textContent = pad2(k.warnInfoOpen || 0);
+                    cards[0].textContent = String(k.criticalOpen || 0);
+                    cards[1].textContent = String(k.warnInfoOpen || 0);
                     cards[2].textContent = String(k.resolvedToday || 0);
                     cards[3].textContent = String(k.totalAll || 0);
                 }
 
+                var totalFiltered = Number(data.totalFiltered || 0);
+                totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
+                if (currentPage > totalPages) currentPage = totalPages;
+
+                var recBadge = document.getElementById('alarmRecordCountBadge');
+                var elCrit = document.getElementById('alarmCountCrit');
+                var elWarn = document.getElementById('alarmCountWarn');
+                var elInfo = document.getElementById('alarmCountInfo');
+                if (recBadge) recBadge.textContent = totalFiltered + ' cảnh báo';
+                if (elCrit) elCrit.textContent = String(k.totalCritical || 0);
+                if (elWarn) elWarn.textContent = String(k.totalWarn || 0);
+                if (elInfo) elInfo.textContent = String(k.totalInfo || 0);
+
                 var alerts = data.alerts || [];
                 var tbody = document.querySelector('#alarmTable tbody');
+                var startIdx = (currentPage - 1) * pageSize;
                 if (tbody) {
                     if (alerts.length === 0) {
                         tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94A3B8;padding:24px;">Không có cảnh báo nào phù hợp.</td></tr>';
+                        hideAlertDetail();
                     } else {
                         tbody.innerHTML = alerts.map(function (a, i) {
                             var target = a.maDen || a.maTuyen || a.maTu || 'Hệ thống';
@@ -1731,9 +2095,9 @@
                             var stHtml = stNum === 2
                                 ? '<span class="badge-status-ack" style="background-color:#ECFDF5;color:#059669;">Đã xử lý</span>'
                                 : (stNum === 1 ? '<span class="badge-status-sent">Đang xử lý</span>' : '<span class="badge-status-waiting">Chờ xác nhận</span>');
-                            var isSel = selectedAlert ? (a.maCanhBao === selectedAlert.maCanhBao) : (i === 0);
+                            var isSel = selectedAlert !== null && a.maCanhBao === selectedAlert.maCanhBao;
                             return '<tr class="' + (isSel ? 'selected-row' : '') + ' js-alert-row" data-idx="' + i + '">' +
-                                '<td style="text-align:center;font-weight:600;">' + (i + 1) + '</td>' +
+                                '<td style="text-align:center;font-weight:600;">' + (startIdx + i + 1) + '</td>' +
                                 '<td><div style="font-weight:700;">' + esc(fmtTime(a.thoiGianPhatSinh)) + '</div><div style="font-size:11px;color:#64748B;">' + esc(fmtDateTime(a.thoiGianPhatSinh).split(' ')[1] || '') + '</div></td>' +
                                 '<td class="hes-col-code" style="color:#2563EB;">CB_' + esc(a.maCanhBao) + '</td>' +
                                 '<td style="text-align:center;">' + sevHtml + '</td>' +
@@ -1757,17 +2121,113 @@
                             });
                         });
 
-                        var active = alerts.find(function (a) { return selectedAlert && a.maCanhBao === selectedAlert.maCanhBao; }) || alerts[0];
-                        var activeTr = tbody.querySelector('.selected-row') || tbody.querySelector('tr');
-                        if (active) bindAlertDetail(active, activeTr);
+                        if (selectedAlert !== null) {
+                            var active = alerts.find(function (a) { return a.maCanhBao === selectedAlert.maCanhBao; });
+                            if (active) {
+                                var activeTr = tbody.querySelector('.selected-row');
+                                bindAlertDetail(active, activeTr);
+                            } else {
+                                hideAlertDetail();
+                            }
+                        } else {
+                            hideAlertDetail();
+                        }
                     }
                 }
+
+                renderScadaPagination({
+                    pagContainerId: 'alarmPagination',
+                    footerInfoId: 'alarmFooterInfo',
+                    curPage: currentPage,
+                    totalPages: totalPages,
+                    totalRecords: totalFiltered,
+                    pageSize: pageSize,
+                    isFollowingLatest: currentPage === 1,
+                    unitLabel: 'Cảnh báo',
+                    sourceLabel: 'cảnh báo trong dbo.CanhBao'
+                });
             }).catch(function (err) {
                 console.error('Alerts load error:', err);
             });
         }
 
-        window.applyAlertFilter = refresh;
+        var alarmPag = document.getElementById('alarmPagination');
+        if (alarmPag) {
+            alarmPag.addEventListener('click', function (e) {
+                var btn = e.target.closest('button[data-page]');
+                if (!btn || btn.hasAttribute('disabled')) return;
+                var p = parseInt(btn.getAttribute('data-page'), 10);
+                if (isNaN(p) || p < 1 || p > totalPages) return;
+                currentPage = p;
+                selectedAlert = null;
+                refresh();
+            });
+        }
+
+        var currentCatalogGroup = 'critical';
+        var ALERT_CATALOG = {
+            critical: {
+                title: 'DANH SÁCH CÁC LỖI CẢNH BÁO NGHIÊM TRỌNG (MỨC ĐỘ 3 - PRIORITY 1)',
+                desc: 'Các sự cố làm gián đoạn cấp điện, mất an toàn thiết bị hoặc hư hỏng phần cứng cần xử lý ngay lập tức:',
+                filterValue: 'NGHIÊM TRỌNG',
+                items: [
+                    'Mất nguồn điện AC ngõ vào tại tủ chiếu sáng (điện áp cả 3 pha bằng 0 V)',
+                    'Đứt dây cáp nguồn hoặc ngắn mạch gây tác động ngắt cầu dao bảo vệ (CB)',
+                    'Mất pha nguồn cấp điện tại tủ (điện áp pha A, pha B hoặc pha C giảm về 0 V)',
+                    'Nhiệt độ chip LED hoặc bộ nguồn Driver vượt ngưỡng an toàn 75 độ C',
+                    'Điểm đèn bị hỏng hở mạch (đèn đang ở trạng thái bật nhưng công suất bằng 0 W và dòng điện bằng 0 A)',
+                    'Rò rỉ điện tiếp địa hoặc quá dòng điện vượt ngưỡng chịu tải bảo vệ của tủ'
+                ]
+            },
+            warning: {
+                title: 'DANH SÁCH CÁC LỖI CẢNH BÁO VỪA VÀ NHẸ (MỨC ĐỘ 2 VÀ 1 - PRIORITY 2)',
+                desc: 'Các cảnh báo bất thường về truyền thông, chất lượng điện năng hoặc sự kiện vận hành cần kiểm tra:',
+                filterValue: 'CẢNH BÁO',
+                items: [
+                    'Tủ chiếu sáng mất kết nối truyền thông TCP với máy chủ HES vượt quá 5 phút',
+                    'Thiết bị không phản hồi xác nhận thực thi lệnh điều khiển sau 30 giây (quá hạn Timeout)',
+                    'Sụt áp lưới điện dưới 185 V hoặc quá áp vượt 245 V trong lúc tủ đang bật nguồn',
+                    'Mất cân bằng tải giữa 3 pha vượt mức cho phép trên 5 phần trăm',
+                    'Tủ phản hồi thực thi lệnh điều khiển thất bại do lỗi đóng cắt hoặc mất đồng bộ trạng thái',
+                    'Thông báo nhật ký thực thi lịch vận hành tự động và đồng bộ trạng thái thiết bị'
+                ]
+            }
+        };
+
+        window.openAlertCatalogModal = function (group) {
+            currentCatalogGroup = group === 'warning' ? 'warning' : 'critical';
+            var info = ALERT_CATALOG[currentCatalogGroup];
+            var backdrop = document.getElementById('alertCatalogModalBackdrop');
+            var titleEl = document.getElementById('catalogModalTitle');
+            var descEl = document.getElementById('catalogModalDesc');
+            var listEl = document.getElementById('catalogModalList');
+            if (titleEl) titleEl.textContent = info.title;
+            if (descEl) descEl.textContent = info.desc;
+            if (listEl) {
+                listEl.innerHTML = info.items.map(function (txt) {
+                    return '<li>' + esc(txt) + '</li>';
+                }).join('');
+            }
+            if (backdrop) backdrop.classList.add('open');
+        };
+
+        window.closeAlertCatalogModal = function () {
+            var backdrop = document.getElementById('alertCatalogModalBackdrop');
+            if (backdrop) backdrop.classList.remove('open');
+        };
+
+        window.filterByCatalogSeverity = function () {
+            var info = ALERT_CATALOG[currentCatalogGroup];
+            var lvlSel = document.getElementById('filterAlertLevel');
+            if (lvlSel && info) lvlSel.value = info.filterValue;
+            window.closeAlertCatalogModal();
+            currentPage = 1;
+            selectedAlert = null;
+            refresh();
+        };
+
+        window.closeAlertDetail = hideAlertDetail;
+        window.applyAlertFilter = function () { currentPage = 1; selectedAlert = null; refresh(); };
         window.refreshAlerts = refresh;
         window.ackAllAlerts = function () {
             if (!confirm('Xác nhận tất cả cảnh báo đang mở?')) return;
@@ -1781,131 +2241,21 @@
                 alert('Vui lòng chọn 1 cảnh báo trong bảng trước!');
                 return;
             }
+            var statusVal = document.getElementById('auditActionSelect') ? Number(document.getElementById('auditActionSelect').value) : 2;
             var note = document.getElementById('auditNotes') ? document.getElementById('auditNotes').value.trim() : '';
             if (!note) {
                 alert('Vui lòng nhập ghi chú xử lý!');
                 return;
             }
-            apiPost('ackalert', { maCanhBao: selectedAlert.maCanhBao, trangThaiXuLy: 2, ghiChu: note }).then(function () {
+            apiPost('ackalert', { maCanhBao: selectedAlert.maCanhBao, trangThaiXuLy: statusVal, ghiChu: note }).then(function () {
                 document.getElementById('auditNotes').value = '';
-                alert('Đã lưu biên bản xử lý vào dbo.CanhBao!');
+                alert('Đã lưu xử lý vào dbo.CanhBao!');
                 refresh();
             });
         };
 
         refresh();
         setInterval(refresh, 4000);
-    }
-
-    // =========================================================================
-    // 7. CẤU HÌNH HỆ THỐNG HES (UcCauHinhHes.aspx)
-    // =========================================================================
-    function initConfigPage() {
-        function findTcpFieldInput(keywords) {
-            var fields = document.querySelectorAll('#tabPanel_0 .hes-cfg-field, #tabPanel_0 .hes-cfg-form-group');
-            for (var i = 0; i < fields.length; i++) {
-                var lbl = fields[i].querySelector('label');
-                var inp = fields[i].querySelector('input');
-                if (!lbl || !inp) continue;
-                var txt = lbl.textContent.toLowerCase();
-                if (keywords.some(function (k) { return txt.indexOf(k) >= 0; })) {
-                    return inp;
-                }
-            }
-            return null;
-        }
-
-        function refresh() {
-            apiGet('config').then(function (data) {
-                renderSystemChrome(data.systemStatus);
-                var sql = data.sql || {};
-                var srv = document.getElementById('txtSqlServerName');
-                var db = document.getElementById('txtSqlDatabaseName');
-                var mode = document.getElementById('ddlSqlAuthMode');
-                if (srv && sql.server) srv.value = sql.server;
-                if (db && sql.database) db.value = sql.database;
-                if (mode) mode.value = sql.integratedSecurity ? 'windows' : 'sql';
-
-                var cfg = data.hesConfig;
-                var sys = data.systemStatus || {};
-                if (cfg) {
-                    var portInp = findTcpFieldInput(['port', 'cổng']);
-                    var pollInp = findTcpFieldInput(['poll', 'quét']);
-                    var timeoutInp = findTcpFieldInput(['timeout', 'chờ phản hồi']);
-                    var hbInp = findTcpFieldInput(['heartbeat', 'keep']);
-                    if (portInp) portInp.value = cfg.tcpPort;
-                    if (pollInp) pollInp.value = cfg.commandPollIntervalMs;
-                    if (timeoutInp) timeoutInp.value = cfg.commandTimeoutSeconds;
-                    if (hbInp) hbInp.value = cfg.heartbeatTimeoutSeconds;
-                }
-
-                var badgeReady = document.querySelector('.hes-cfg-badge-active');
-                if (badgeReady) {
-                    badgeReady.textContent = sys.tcpListening
-                        ? ('READY (PORT ' + sys.tcpPort + ' | ' + (sys.activeSessionCount || 0) + ' RTU)')
-                        : 'HES SERVICE OFFLINE';
-                }
-            }).catch(function (err) {
-                console.error('Config load error:', err);
-            });
-        }
-
-        window.testSqlConnection = function () {
-            apiGet('status').then(function (sys) {
-                var banner = document.getElementById('sqlConnectionSuccessBanner');
-                if (banner) {
-                    banner.style.display = 'flex';
-                    banner.innerHTML = sys.sqlConnected
-                        ? '<span style="width:8px;height:8px;border-radius:50%;background:#16A34A;"></span><span>Kết nối SQL Server thành công (' + sys.sqlLatencyMs + 'ms) - ' + esc(sys.databaseName) + '</span>'
-                        : '<span style="width:8px;height:8px;border-radius:50%;background:#DC2626;"></span><span>Lỗi SQL: ' + esc(sys.sqlError) + '</span>';
-                }
-            });
-        };
-
-        window.testAllConnections = function () {
-            apiGet('status').then(function (sys) {
-                alert(
-                    'Trạng thái thật:\n' +
-                    '- SQL Server (' + (sys.databaseName || 'dbSmartLight') + '): ' + (sys.sqlConnected ? 'CONNECTED (' + sys.sqlLatencyMs + 'ms)' : 'ERROR') + '\n' +
-                    '- SmartLight.HesService HTTP: ' + (sys.hesRunning ? 'RUNNING' : 'OFFLINE') + '\n' +
-                    '- TCP Listener Port ' + (sys.tcpPort || 8088) + ': ' + (sys.tcpListening ? 'LISTENING' : 'STOPPED') + '\n' +
-                    '- Tủ đang kết nối TCP: ' + (sys.activeSessionCount || 0)
-                );
-            });
-        };
-
-        window.saveConfiguration = function () {
-            var body = {};
-            var portInp = findTcpFieldInput(['port', 'cổng']);
-            var pollInp = findTcpFieldInput(['poll', 'quét']);
-            var timeoutInp = findTcpFieldInput(['timeout', 'chờ phản hồi']);
-            var hbInp = findTcpFieldInput(['heartbeat', 'keep']);
-            if (portInp && parseInt(portInp.value, 10)) body.tcpPort = parseInt(portInp.value, 10);
-            if (pollInp && parseInt(pollInp.value, 10)) body.commandPollIntervalMs = parseInt(pollInp.value, 10);
-            if (timeoutInp && parseInt(timeoutInp.value, 10)) body.commandTimeoutSeconds = parseInt(timeoutInp.value, 10);
-            if (hbInp && parseInt(hbInp.value, 10)) body.heartbeatTimeoutSeconds = parseInt(hbInp.value, 10);
-
-            apiPost('saveconfig', body).then(function (res) {
-                if (res.saved) {
-                    alert('Đã cập nhật cấu hình trực tiếp xuống SmartLight.HesService!');
-                } else {
-                    alert('SmartLight.HesService chưa chạy nên chưa nhận cấu hình runtime.');
-                }
-                refresh();
-            }).catch(function (err) {
-                alert('Lỗi lưu cấu hình: ' + err.message);
-            });
-        };
-
-        window.restartHesCore = function () {
-            if (!confirm('Khởi động lại TCP Listener trên SmartLight.HesService?')) return;
-            apiPost('saveconfig', { restartTcpListener: true }).then(function () {
-                alert('Đã khởi động lại TCP Listener của SmartLight.HesService!');
-                refresh();
-            });
-        };
-
-        refresh();
     }
 
     document.addEventListener('DOMContentLoaded', function () {
@@ -1921,8 +2271,6 @@
             initCommStreamPage();
         } else if (document.getElementById('alarmTable')) {
             initAlertsPage();
-        } else if (document.getElementById('tabPanel_1')) {
-            initConfigPage();
         } else {
             apiGet('status').then(renderSystemChrome);
         }

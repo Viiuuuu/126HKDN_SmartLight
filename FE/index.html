@@ -415,6 +415,72 @@
           </div>
         </section>
 
+        <!-- Cabinet Connection Overview Card ("Trạng thái kết nối tủ chiếu sáng" - giống HES) -->
+        <section class="alerts-section-card cabinets-overview-card">
+          <div class="alerts-card-header">
+            <div class="alerts-title-group">
+              <div class="alerts-icon-box cab-icon-box">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="4" y="3" width="16" height="18" rx="2"></rect>
+                  <line x1="8" y1="8" x2="16" y2="8"></line>
+                  <line x1="8" y1="12" x2="16" y2="12"></line>
+                  <circle cx="12" cy="16" r="1"></circle>
+                </svg>
+              </div>
+              <div class="alerts-text-meta">
+                <h3 class="alerts-title">Trạng thái kết nối tủ chiếu sáng</h3>
+                <p class="alerts-subtitle">Theo dõi tủ Online / Offline, trạng thái nguồn và sự cố theo thời gian thực</p>
+              </div>
+            </div>
+
+            <div class="alerts-header-actions" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <div class="cab-summary-pills">
+                <span class="cab-pill cab-badge-online"><span class="cab-pill-dot"></span> <span id="cabOnlineCount">0</span> Online</span>
+                <span class="cab-pill cab-badge-offline"><span class="cab-pill-dot"></span> <span id="cabOfflineCount">0</span> Offline</span>
+              </div>
+              <div class="cab-filter-group" id="cabFilterGroup" role="group" aria-label="Lọc trạng thái kết nối tủ">
+                <button type="button" class="cab-filter-btn active" data-cab-filter="all">Tất cả (<span id="cabTotalCount">0</span>)</button>
+                <button type="button" class="cab-filter-btn" data-cab-filter="online">Online</button>
+                <button type="button" class="cab-filter-btn" data-cab-filter="offline">Offline</button>
+              </div>
+              <a href="cabinets.html" class="btn-view-all" id="btnViewAllCabinets">
+                <span>Xem tất cả</span>
+                <span class="arrow-right">→</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="alert-data-table" id="cabinetsOverviewTable">
+              <thead>
+                <tr>
+                  <th>MÃ TỦ</th>
+                  <th>TÊN TỦ ĐIỀU KHIỂN</th>
+                  <th>KHU VỰC QUẢN LÝ</th>
+                  <th>TRẠNG THÁI KẾT NỐI</th>
+                  <th>TRẠNG THÁI NGUỒN</th>
+                  <th>LẦN KẾT NỐI CUỐI</th>
+                </tr>
+              </thead>
+              <tbody id="cabinetsOverviewBody">
+                <tr>
+                  <td colspan="6" style="text-align: center; padding: 28px; color: #64748b;">
+                    Đang tải trạng thái kết nối các tủ chiếu sáng...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="empty-table-state" id="emptyCabinetState" style="display: none;">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <p>Không có tủ chiếu sáng nào phù hợp với bộ lọc hiện tại.</p>
+            </div>
+          </div>
+        </section>
+
         <!-- Main Alert Table Section ("Cảnh báo gần đây") -->
         <section class="alerts-section-card">
           <!-- Card Header -->

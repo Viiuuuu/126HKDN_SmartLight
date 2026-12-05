@@ -1,517 +1,572 @@
-// ==================== JAVASCRIPT LOGIC FOR LIGHT POINT DETAIL ====================
-const lightParams = new URLSearchParams(window.location.search);
-const lightId = lightParams.get('id') || 'DEN00001';
-let currentRatedPower = Number.parseFloat(lightParams.get('power')) || 120;
-const initialDim = Number.parseFloat(lightParams.get('dim'));
-let currentBrightness = Number.isFinite(initialDim) ? initialDim : 80;
-let currentLightName = lightParams.get('location') || 'Đường Lê Duẩn - Điểm số 001';
+/**
+ * SmartLight Municipal IoT - Light Management & Detail Logic (light-detail.html)
+ * Hiển thị danh sách tất cả điểm đèn đang có, lọc liên hoàn theo Khu vực / Tủ / Tuyến / Trạng thái,
+ * và xem chi tiết thông số từng điểm đèn khi chọn hoặc truy cập kèm ?id=...
+ */
 
-// Live System Clock update
-function updateClock() {
-  const now = new Date();
-  const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
-  const dayName = days[now.getDay()];
-  const d = String(now.getDate()).padStart(2, '0');
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const y = now.getFullYear();
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  const ss = String(now.getSeconds()).padStart(2, '0');
+let lampsData = [];
+let areasList = [];
+let cabinetsList = [];
+let routesList = [];
+let editingLampId = null;
+let selectedLampId = (new URLSearchParams(window.location.search).get('id') || '').trim();
 
-  const clockEl = document.getElementById('liveClockDisplay');
-  if (clockEl) {
-    clockEl.textContent = `${dayName}, ${d}/${m}/${y}`;
-  }
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[ch]);
 }
-setInterval(updateClock, 1000);
-updateClock();
 
-// Toast Notification System
+function readField(item, camel, pascal) {
+  return item?.[camel] ?? item?.[pascal];
+}
+
+function fmtNumber(val, digits = 1) {
+  const n = Number(val);
+  return Number.isFinite(n) ? n.toLocaleString('vi-VN', { minimumFractionDigits: digits, maximumFractionDigits: digits }) : '--';
+}
+
+function fmtDateTime(val) {
+  if (!val) return 'Chưa có dữ liệu';
+  const d = new Date(val);
+  return Number.isNaN(d.getTime()) ? 'Chưa có dữ liệu' : d.toLocaleString('vi-VN');
+}
+
 function showToast(message, type = 'success') {
   const container = document.getElementById('toastContainer');
   if (!container) return;
-
   const toast = document.createElement('div');
-  let icon = 'check_circle';
-  let bgStyle = 'bg-white border-slate-200 text-slate-800';
-  let iconColor = 'text-emerald-500';
-
-  if (type === 'info') {
-    icon = 'info';
-    iconColor = 'text-primary';
-  } else if (type === 'warning') {
-    icon = 'warning';
-    iconColor = 'text-amber-500';
-  }
-
-  toast.className = `flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg ${bgStyle} text-xs font-medium toast-anim pointer-events-auto transition-all`;
-  const iconElement = document.createElement('span');
-  iconElement.className = `material-symbols-outlined text-[18px] ${iconColor}`;
-  iconElement.textContent = icon;
-  const text = document.createElement('span');
-  text.textContent = message;
-  toast.append(iconElement, text);
-
+  toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold ${
+    type === 'success'
+      ? 'bg-slate-900 text-white border-slate-800'
+      : 'bg-rose-900 text-white border-rose-800'
+  }`;
+  toast.textContent = message;
   container.appendChild(toast);
-  setTimeout(() => {
-    toast.style.opacity = '0';
-    toast.style.transform = 'translateY(-8px)';
-    setTimeout(() => toast.remove(), 250);
-  }, 3500);
+  setTimeout(() => toast.remove(), 3500);
 }
 
-// Dynamic Dimming Control
-function updateBrightness(val) {
-  val = parseInt(val, 10);
-  const display = document.getElementById('dimming-val');
-  const beam = document.getElementById('lamp-beam');
-  const glow = document.getElementById('ambient-glow');
-  const lens = document.getElementById('lamp-lens');
-  const statusText = document.getElementById('heroLightStatusText');
-  const statusBadge = document.getElementById('heroStatusBadge');
-  const markerLabel = document.getElementById('mapMarkerLabel');
-  const telemetryPower = document.getElementById('telemetryPower');
-  const telemetryCurrent = document.getElementById('telemetryCurrent');
-
-  if (display) display.innerText = val + '%';
-  currentBrightness = val;
-  if (markerLabel) markerLabel.textContent = `${lightId} (${val}%)`;
-
-  // Scale Light Beam SVG
-  if (beam) {
-    beam.style.opacity = (val / 100).toString();
+function canEditLamps() {
+  if (typeof window.getCurrentRbacSession === 'function') {
+    const rbac = window.getCurrentRbacSession();
+    return Boolean(rbac?.role?.canWriteDevices);
   }
-  // Scale Warm Ambient Glow
-  if (glow) {
-    glow.style.opacity = (val / 100).toString();
-  }
-
-  // Calculate instantaneous power and current based on dimming
-  const power = val === 0 ? 0 : ((val / 100) * currentRatedPower * 0.985).toFixed(1);
-  const current = val === 0 ? '0.00 A' : ((power / 224.6)).toFixed(2) + ' A';
-
-  if (telemetryPower) telemetryPower.innerHTML = `${power} <span class="text-xs font-normal text-slate-500">W</span>`;
-  if (telemetryCurrent) telemetryCurrent.innerText = current;
-
-  // Update hero status badge
-  if (val === 0) {
-    if (statusText) statusText.innerText = 'Đã ngắt tải (Tắt) • Chờ lệnh kích hoạt';
-    if (statusBadge) {
-      statusBadge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold border border-slate-200';
-    }
-    if (lens) lens.setAttribute('fill', '#94A3B8');
-  } else {
-    if (statusText) statusText.innerText = `Đang phát sáng (${val}%) • Chế độ thông minh`;
-    if (statusBadge) {
-      statusBadge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200/80';
-    }
-    if (lens) lens.setAttribute('fill', '#FCD34D');
-  }
+  return true;
 }
 
-let isSendingCommand = false;
-
-async function sendLightControlCommand(val) {
-  val = Math.max(0, Math.min(100, parseInt(val, 10) || 0));
-
-  // Kiểm tra phân quyền thao tác (Admin hoặc Operator)
-  if (window.checkActionPermission && !window.checkActionPermission('control.execute', 'điều khiển bật/tắt đèn')) {
-    return;
+function lampStatusBadge(status) {
+  const st = Number(status);
+  if (st === 1) {
+    return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10.5px] font-semibold border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Đang bật</span>';
   }
-
-  const range = document.getElementById('dimming-range');
-  if (range) range.value = val;
-  updateBrightness(val);
-
-  if (!window.api) {
-    showToast('Chưa kết nối Backend; mức sáng chỉ đổi trên giao diện mô phỏng.', 'warning');
-    return;
+  if (st === 2) {
+    return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10.5px] font-semibold border border-slate-200"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Đang tắt</span>';
   }
-
-  if (isSendingCommand) return;
-  isSendingCommand = true;
-
-  const action = val === 100 ? 'BAT' : val === 0 ? 'TAT' : 'DIM';
-  const session = window.getCurrentRbacSession ? window.getCurrentRbacSession() : null;
-  const userCode = session?.session?.maNguoiDung || session?.session?.username || 'ND0001';
-
-  try {
-    // 1. Gửi lệnh điều khiển ghi vào bảng LenhDieuKhien trong CSDL
-    await window.api.post('/LenhDieuKhien', {
-      maDen: lightId,
-      hanhDong: action,
-      mucSang: action === 'DIM' ? val : null,
-      nguonLenh: 1,
-      maNguoiDung: userCode
-    });
-
-    // 2. Cập nhật đồng bộ ngay vào bảng DiemDen (doSang, trangThaiHoatDong)
-    await window.api.put(`/DiemDen/${encodeURIComponent(lightId)}`, {
-      doSang: val,
-      trangThaiHoatDong: val > 0 ? 1 : 2
-    }).catch(err => console.warn('Lỗi đồng bộ nhanh DiemDen:', err));
-
-    if (currentLightRecord) {
-      currentLightRecord.doSang = val;
-      currentLightRecord.trangThaiHoatDong = val > 0 ? 1 : 2;
-    }
-
-    if (action === 'BAT') {
-      showToast(`Đã bật đèn ${lightId} (100%) và lưu vào CSDL.`, 'success');
-    } else if (action === 'TAT') {
-      showToast(`Đã tắt đèn ${lightId} (0%) và lưu vào CSDL.`, 'success');
-    } else {
-      showToast(`Đã thiết lập mức sáng ${val}% cho đèn ${lightId} và lưu vào CSDL.`, 'success');
-    }
-  } catch (error) {
-    console.error('Không gửi được lệnh điều khiển:', error);
-    showToast(error.message || 'Không thể lưu lệnh điều khiển lên Backend.', 'warning');
-  } finally {
-    isSendingCommand = false;
+  if (st === 3) {
+    return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10.5px] font-semibold border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Sự cố</span>';
   }
+  return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10.5px] font-semibold border border-amber-200"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Chưa xác định</span>';
 }
 
-function setQuickDim(val) {
-  sendLightControlCommand(val);
-}
-
-function toggleLight(turnOn) {
-  sendLightControlCommand(turnOn ? 100 : 0);
-}
-
-// Đưa ra phạm vi toàn cục window cho các nút onclick trong HTML
-window.sendLightControlCommand = sendLightControlCommand;
-window.setQuickDim = setQuickDim;
-window.toggleLight = toggleLight;
-
-// Detail Tabs Switcher
-function switchDetailTab(tabIndex) {
-  for (let i = 1; i <= 3; i++) {
-    const content = document.getElementById('tab-content-' + i);
-    const btn = document.getElementById('tab-btn-' + i);
-    if (content) content.classList.add('hidden');
-    if (btn) {
-      btn.classList.remove('text-primary', 'font-bold', 'border-primary');
-      btn.classList.add('text-slate-500', 'font-semibold', 'border-transparent');
-    }
-  }
-  const activeContent = document.getElementById('tab-content-' + tabIndex);
-  const activeBtn = document.getElementById('tab-btn-' + tabIndex);
-  if (activeContent) activeContent.classList.remove('hidden');
-  if (activeBtn) {
-    activeBtn.classList.remove('text-slate-500', 'border-transparent');
-    activeBtn.classList.add('text-primary', 'font-bold', 'border-primary');
-  }
-}
-
-// Modal Edit Light Point
-const modalEditLight = document.getElementById('modalEditLight');
-const btnOpenEditModal = document.getElementById('btnOpenEditModal');
-const btnCloseEditModal = document.getElementById('btnCloseEditModal');
-const btnCancelEditModal = document.getElementById('btnCancelEditModal');
-const formEditLight = document.getElementById('formEditLight');
-
-btnOpenEditModal?.addEventListener('click', () => {
-  if (modalEditLight) {
-    const latitude = currentLightRecord?.viDo ?? currentLightRecord?.ViDo;
-    const longitude = currentLightRecord?.kinhDo ?? currentLightRecord?.KinhDo;
-    document.getElementById('editLampLatitude').value = latitude ?? '';
-    document.getElementById('editLampLongitude').value = longitude ?? '';
-    modalEditLight.classList.remove('hidden');
-    modalEditLight.classList.add('flex');
-  }
-});
-
-[btnCloseEditModal, btnCancelEditModal].forEach(btn => {
-  btn?.addEventListener('click', () => {
-    if (modalEditLight) {
-      modalEditLight.classList.add('hidden');
-      modalEditLight.classList.remove('flex');
-    }
+function populateModalRoutes() {
+  const modalSelect = document.getElementById('lampRouteInput');
+  if (!modalSelect) return;
+  modalSelect.replaceChildren(new Option('Chọn tuyến...', ''));
+  routesList.forEach((r) => {
+    const id = String(readField(r, 'maTuyen', 'MaTuyen') || '').trim();
+    const name = String(readField(r, 'tenTuyen', 'TenTuyen') || id);
+    modalSelect.add(new Option(`${id} – ${name}`, id));
   });
-});
+}
 
-formEditLight?.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const newNameEl = document.getElementById('editLampName');
-  const newPowerEl = document.getElementById('editLampPower');
-  const newHeightEl = document.getElementById('editLampHeight');
+function populateAreaFilter() {
+  const areaSelect = document.getElementById('filterAreaSelect');
+  if (!areaSelect) return;
+  const prev = areaSelect.value || 'all';
+  areaSelect.replaceChildren(new Option('Tất cả khu vực', 'all'));
+  areasList.forEach((a) => {
+    const id = String(readField(a, 'maKhuVuc', 'MaKhuVuc') || '').trim();
+    const name = String(readField(a, 'tenPhuongXa', 'TenPhuongXa') || id);
+    areaSelect.add(new Option(`${id} – ${name}`, id));
+  });
+  areaSelect.value = [...areaSelect.options].some((o) => o.value === prev) ? prev : 'all';
+}
 
-  const newName = newNameEl ? newNameEl.value : '';
-  const newPower = newPowerEl ? newPowerEl.value : '';
-  const newHeight = newHeightEl ? newHeightEl.value : '';
-  const latitudeText = document.getElementById('editLampLatitude')?.value.trim() || '';
-  const longitudeText = document.getElementById('editLampLongitude')?.value.trim() || '';
-  const latitude = latitudeText === ''
-    ? (currentLightRecord?.viDo ?? currentLightRecord?.ViDo ?? null)
-    : Number(latitudeText);
-  const longitude = longitudeText === ''
-    ? (currentLightRecord?.kinhDo ?? currentLightRecord?.KinhDo ?? null)
-    : Number(longitudeText);
-
-  if ((latitudeText === '') !== (longitudeText === '') ||
-      (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)) ||
-      (longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180))) {
-    showToast('Vui lòng nhập đủ cặp tọa độ hợp lệ: vĩ độ -90..90, kinh độ -180..180.', 'warning');
-    return;
-  }
-
-  const lampSubName = document.getElementById('lampSubName');
-  const heroLocation = document.getElementById('heroLocationText');
-  const lampPoleHeightTag = document.getElementById('lampPoleHeightTag');
-  const specRatedPower = document.getElementById('specRatedPower');
-
-  if (lampSubName) lampSubName.innerText = newName;
-  if (heroLocation) heroLocation.innerText = newName;
-  if (lampPoleHeightTag) lampPoleHeightTag.innerText = `Cột cao ${parseFloat(newHeight).toFixed(1)}m`;
-  if (specRatedPower) specRatedPower.innerText = `${newPower}W (Philips)`;
-
-  if (modalEditLight) {
-    modalEditLight.classList.add('hidden');
-    modalEditLight.classList.remove('flex');
-  }
-  currentLightName = newName;
-  currentRatedPower = Number.parseFloat(newPower) || currentRatedPower;
-
-  if (!window.api) {
-    showToast('Đã cập nhật thông số trong bản demo; chưa lưu lên Backend.', 'warning');
-    return;
-  }
-
-  try {
-    const routeCode = currentLightRecord?.maTuyen || currentLightRecord?.MaTuyen;
-    const location = currentLightRecord?.viTri || currentLightRecord?.ViTri;
-    await window.api.put(`/DiemDen/${encodeURIComponent(lightId)}`, {
-      maDen: lightId,
-      tenDen: newName,
-      congSuat: Number.parseFloat(newPower) || null,
-      viTri: location || undefined,
-      maTuyen: routeCode || undefined,
-      viDo: latitude,
-      kinhDo: longitude
+function refreshCabinetFilter() {
+  const areaVal = document.getElementById('filterAreaSelect')?.value || 'all';
+  const cabSelect = document.getElementById('filterCabinetSelect');
+  if (!cabSelect) return;
+  const prev = cabSelect.value || 'all';
+  cabSelect.replaceChildren(new Option('Tất cả tủ chiếu sáng', 'all'));
+  cabinetsList
+    .filter((c) => areaVal === 'all' || String(readField(c, 'maKhuVuc', 'MaKhuVuc') || '').trim() === areaVal)
+    .forEach((c) => {
+      const id = String(readField(c, 'maTu', 'MaTu') || '').trim();
+      const name = String(readField(c, 'tenTu', 'TenTu') || id);
+      cabSelect.add(new Option(`${id} – ${name}`, id));
     });
-    currentLightRecord.viDo = latitude;
-    currentLightRecord.kinhDo = longitude;
-    showToast(`Đã cập nhật thông số điểm đèn ${lightId} trên Backend.`);
-  } catch (error) {
-    console.warn('Không cập nhật được thông số điểm đèn.', error);
-    showToast(error.message || 'Không cập nhật được thông số điểm đèn trên Backend.', 'warning');
-  }
-});
-
-// Action Bar triggers
-document.getElementById('btnPrintSpecs')?.addEventListener('click', () => {
-  showToast(`Đang mở bản in thông số ${lightId}...`, 'info');
-  setTimeout(() => window.print(), 600);
-});
-
-document.getElementById('btnShareLamp')?.addEventListener('click', async () => {
-  try {
-    if (!navigator.clipboard?.writeText) throw new Error('Trình duyệt không cấp quyền clipboard.');
-    await navigator.clipboard.writeText(window.location.href);
-    showToast(`Đã sao chép liên kết điểm đèn ${lightId}.`);
-  } catch (error) {
-    console.warn('Không thể sao chép liên kết điểm đèn:', error);
-    showToast('Không thể truy cập clipboard. Hãy sao chép liên kết trên thanh địa chỉ.', 'warning');
-  }
-});
-
-document.getElementById('btnSyncNow')?.addEventListener('click', async () => {
-  const icon = document.getElementById('syncIcon');
-  if (icon) icon.classList.add('animate-spin');
-  try {
-    await loadLightTelemetry();
-    showToast(`Đã tải lại dữ liệu giám sát ${lightId} từ Backend.`);
-  } catch (error) {
-    console.warn('Không tải được dữ liệu giám sát điểm đèn:', error);
-    showToast('Không thể đồng bộ dữ liệu. Kiểm tra Backend rồi thử lại.', 'warning');
-  } finally {
-    if (icon) icon.classList.remove('animate-spin');
-  }
-});
-
-// Map controls
-document.getElementById('btnMapStreet')?.addEventListener('click', function() {
-  this.className = 'px-3 py-1 rounded-lg bg-white text-primary text-xs font-bold shadow-2xs';
-  const satBtn = document.getElementById('btnMapSatellite');
-  if (satBtn) satBtn.className = 'px-3 py-1 rounded-lg text-slate-500 hover:text-slate-800 text-xs font-medium transition-colors';
-  document.getElementById('mapWrapper')?.classList.remove('map-satellite-preview');
-  showToast('Đang xem sơ đồ minh họa; lớp GIS chưa được kết nối.', 'info');
-});
-
-document.getElementById('btnMapSatellite')?.addEventListener('click', function() {
-  this.className = 'px-3 py-1 rounded-lg bg-white text-primary text-xs font-bold shadow-2xs';
-  const streetBtn = document.getElementById('btnMapStreet');
-  if (streetBtn) streetBtn.className = 'px-3 py-1 rounded-lg text-slate-500 hover:text-slate-800 text-xs font-medium transition-colors';
-  document.getElementById('mapWrapper')?.classList.add('map-satellite-preview');
-  showToast('Lớp vệ tinh hiện chỉ là mô phỏng; chưa tải ảnh GIS.', 'info');
-});
-
-let mapZoom = 1;
-function updateMapZoom(delta) {
-  mapZoom = Math.max(0.8, Math.min(1.8, mapZoom + delta));
-  const mapSvg = document.querySelector('#mapWrapper svg');
-  if (mapSvg) mapSvg.style.transform = `scale(${mapZoom})`;
-  if (mapSvg) mapSvg.style.transformOrigin = 'center';
+  cabSelect.value = [...cabSelect.options].some((o) => o.value === prev) ? prev : 'all';
 }
 
-document.getElementById('btnZoomIn')?.addEventListener('click', () => {
-  updateMapZoom(0.15);
-});
+function refreshRouteFilter() {
+  const areaVal = document.getElementById('filterAreaSelect')?.value || 'all';
+  const cabVal = document.getElementById('filterCabinetSelect')?.value || 'all';
+  const routeSelect = document.getElementById('filterRouteSelect');
+  if (!routeSelect) return;
 
-document.getElementById('btnZoomOut')?.addEventListener('click', () => {
-  updateMapZoom(-0.15);
-});
+  const cabAreaMap = new Map(cabinetsList.map((c) => [
+    String(readField(c, 'maTu', 'MaTu') || '').trim(),
+    String(readField(c, 'maKhuVuc', 'MaKhuVuc') || '').trim()
+  ]));
 
-function setLightText(id, value) {
-  const element = document.getElementById(id);
-  if (!element) return;
-  if (element instanceof HTMLInputElement) element.value = value;
-  else element.textContent = value;
+  const prev = routeSelect.value || 'all';
+  routeSelect.replaceChildren(new Option('Tất cả tuyến chiếu sáng', 'all'));
+  routesList
+    .filter((r) => {
+      const rCab = String(readField(r, 'maTu', 'MaTu') || '').trim();
+      const rArea = cabAreaMap.get(rCab) || '';
+      if (areaVal !== 'all' && rArea !== areaVal) return false;
+      if (cabVal !== 'all' && rCab !== cabVal) return false;
+      return true;
+    })
+    .forEach((r) => {
+      const id = String(readField(r, 'maTuyen', 'MaTuyen') || '').trim();
+      const name = String(readField(r, 'tenTuyen', 'TenTuyen') || id);
+      routeSelect.add(new Option(`${id} – ${name}`, id));
+    });
+  routeSelect.value = [...routeSelect.options].some((o) => o.value === prev) ? prev : 'all';
 }
 
-let currentLightRecord = null;
-
-function applyLightRecord(record) {
-  if (!record) return;
-  currentLightRecord = record;
-  const name = record.tenDen ?? record.TenDen ?? currentLightName;
-  const id = record.maDen ?? record.MaDen ?? lightId;
-  const location = record.viTri ?? record.ViTri ?? currentLightName;
-  const power = Number(record.congSuat ?? record.CongSuat);
-  const dim = Number(record.doSang ?? record.DoSang);
-  const status = Number(record.trangThaiHoatDong ?? record.TrangThaiHoatDong);
-  currentLightName = name;
-  if (Number.isFinite(power) && power > 0) currentRatedPower = power;
-  if (status === 2) {
-    currentBrightness = 0;
-  } else if (Number.isFinite(dim) && dim >= 0 && dim <= 100) {
-    currentBrightness = dim;
-  }
-
-  document.title = `Chi tiết điểm đèn: ${id} - SmartLight`;
-  setLightText('breadcrumbLampCode', id);
-  setLightText('lampCodeDisplay', id);
-  setLightText('heroLampTitle', `Điểm đèn: ${id}`);
-  setLightText('lampSubName', name);
-  setLightText('heroLocationText', location);
-  setLightText('editLampCode', id);
-  setLightText('editLampName', name);
-  setLightText('editLampPower', currentRatedPower);
-  const range = document.getElementById('dimming-range');
-  if (range) range.value = currentBrightness;
-  updateBrightness(currentBrightness);
-
-  const routeCode = record.maTuyen ?? record.MaTuyen;
-  if (routeCode) {
-    loadLightInfrastructure(routeCode);
-  }
+function updateSummaryStats() {
+  document.getElementById('statTotalLamps').textContent = String(lampsData.length);
+  document.getElementById('statOnLamps').textContent = String(lampsData.filter((l) => l.status === 1).length);
+  document.getElementById('statOffLamps').textContent = String(lampsData.filter((l) => l.status === 2).length);
+  document.getElementById('statFaultLamps').textContent = String(lampsData.filter((l) => l.status === 3).length);
 }
 
-async function loadLightInfrastructure(routeCode) {
-  if (!routeCode || !window.api) return;
+function showSelectedLampDetail(lampId) {
+  const panel = document.getElementById('selectedLampPanel');
+  if (!panel) return;
+
+  const lamp = lampsData.find((l) => l.id === lampId);
+  if (!lamp) {
+    panel.classList.add('hidden');
+    return;
+  }
+
+  selectedLampId = lamp.id;
+  document.getElementById('detailLampCode').textContent = lamp.id;
+  document.getElementById('detailLampTitle').textContent = `${lamp.name} (${lamp.type})`;
+  document.getElementById('detailLampStatusBadge').innerHTML = lampStatusBadge(lamp.status);
+
+  document.getElementById('detailLampDim').textContent = `${lamp.dim}%`;
+  document.getElementById('detailLampVoltage').textContent = lamp.voltage > 0 ? `${fmtNumber(lamp.voltage, 1)} V` : '--';
+  document.getElementById('detailLampCurrent').textContent = lamp.current > 0 ? `${fmtNumber(lamp.current, 2)} A` : '--';
+  document.getElementById('detailLampPower').textContent = `${lamp.actualPower > 0 ? `${fmtNumber(lamp.actualPower, 1)}W` : '--'} / ${lamp.ratedPower ? `${lamp.ratedPower}W` : '--'}`;
+  document.getElementById('detailLampTemp').textContent = lamp.temp > 0 ? `${fmtNumber(lamp.temp, 1)} °C` : '--';
+  document.getElementById('detailLampLastMeasure').textContent = fmtDateTime(lamp.lastMeasure);
+  document.getElementById('detailLampLocation').textContent = lamp.location || '—';
+
+  const routeLink = document.getElementById('detailLampRouteLink');
+  if (routeLink) {
+    routeLink.textContent = lamp.routeId ? `${lamp.routeId} – ${lamp.routeName}` : '—';
+    routeLink.href = lamp.routeId ? `route-detail.html?id=${encodeURIComponent(lamp.routeId)}` : 'routes.html';
+  }
+  const cabLink = document.getElementById('detailLampCabinetLink');
+  if (cabLink) {
+    cabLink.textContent = lamp.cabinetId ? `${lamp.cabinetId} – ${lamp.cabinetName}` : '—';
+    cabLink.href = lamp.cabinetId ? `cabinets-detail.html?id=${encodeURIComponent(lamp.cabinetId)}` : 'cabinets.html';
+  }
+  const areaLink = document.getElementById('detailLampAreaLink');
+  if (areaLink) {
+    areaLink.textContent = lamp.areaId ? `${lamp.areaId} – ${lamp.areaName}` : '—';
+    areaLink.href = lamp.areaId ? `area-detail.html?id=${encodeURIComponent(lamp.areaId)}` : 'areas.html';
+  }
+
+  panel.classList.remove('hidden');
+
+  const url = new URL(window.location);
+  url.searchParams.set('id', lamp.id);
+  window.history.replaceState({}, '', url);
+}
+
+function closeSelectedLampDetail() {
+  selectedLampId = '';
+  document.getElementById('selectedLampPanel')?.classList.add('hidden');
+  const url = new URL(window.location);
+  url.searchParams.delete('id');
+  window.history.replaceState({}, '', url);
+  renderLampsTable();
+}
+
+function renderLampsTable() {
+  const tbody = document.getElementById('lampsTableBody');
+  if (!tbody) return;
+
+  const query = (document.getElementById('searchLampInput')?.value || '').trim().toLowerCase();
+  const areaFilter = document.getElementById('filterAreaSelect')?.value || 'all';
+  const cabFilter = document.getElementById('filterCabinetSelect')?.value || 'all';
+  const routeFilter = document.getElementById('filterRouteSelect')?.value || 'all';
+  const statusFilter = document.getElementById('filterStatusSelect')?.value || 'all';
+
+  const filtered = lampsData.filter((l) => {
+    if (areaFilter !== 'all' && l.areaId !== areaFilter) return false;
+    if (cabFilter !== 'all' && l.cabinetId !== cabFilter) return false;
+    if (routeFilter !== 'all' && l.routeId !== routeFilter) return false;
+    if (statusFilter !== 'all' && String(l.status) !== statusFilter) return false;
+    if (!query) return true;
+    return (
+      l.id.toLowerCase().includes(query) ||
+      l.name.toLowerCase().includes(query) ||
+      l.location.toLowerCase().includes(query) ||
+      l.routeName.toLowerCase().includes(query) ||
+      l.cabinetName.toLowerCase().includes(query) ||
+      l.areaName.toLowerCase().includes(query)
+    );
+  });
+
+  const countLabel = document.getElementById('lampCountLabel');
+  if (countLabel) {
+    countLabel.textContent = `Hiển thị ${filtered.length}/${lampsData.length} điểm đèn`;
+  }
+
+  if (!filtered.length) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="11" class="py-10 text-center text-slate-400">
+          ${lampsData.length ? 'Không có điểm đèn nào khớp điều kiện lọc.' : 'Chưa có điểm đèn nào trong cơ sở dữ liệu.'}
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  const editable = canEditLamps();
+
+  tbody.innerHTML = filtered.map((l) => {
+    const isSelected = selectedLampId && l.id === selectedLampId;
+    const rowHighlight = isSelected ? 'bg-blue-50/70' : '';
+    const editBtns = editable
+      ? `
+        <button type="button" data-action="edit" data-lamp-id="${escapeHtml(l.id)}" class="w-7 h-7 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-primary hover:bg-slate-100 transition" title="Chỉnh sửa">
+          <span class="material-symbols-outlined text-[17px]">edit</span>
+        </button>
+        <button type="button" data-action="delete" data-lamp-id="${escapeHtml(l.id)}" class="w-7 h-7 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Xóa điểm đèn">
+          <span class="material-symbols-outlined text-[17px]">delete</span>
+        </button>
+      `
+      : '';
+
+    return `
+      <tr class="lamp-row hover:bg-slate-50/90 transition-colors cursor-pointer ${rowHighlight}" data-lamp-id="${escapeHtml(l.id)}">
+        <td class="py-3 px-4 font-mono font-bold text-primary whitespace-nowrap">${escapeHtml(l.id)}</td>
+        <td class="py-3 px-4 font-bold text-slate-900 whitespace-nowrap">${escapeHtml(l.name)}</td>
+        <td class="py-3 px-4 text-slate-600 whitespace-nowrap">
+          <a href="route-detail.html?id=${encodeURIComponent(l.routeId)}" onclick="event.stopPropagation()" class="hover:text-primary hover:underline">${escapeHtml(l.routeName)}</a>
+        </td>
+        <td class="py-3 px-4 text-slate-600 whitespace-nowrap">
+          <a href="cabinets-detail.html?id=${encodeURIComponent(l.cabinetId)}" onclick="event.stopPropagation()" class="hover:text-primary hover:underline">${escapeHtml(l.cabinetName)}</a>
+        </td>
+        <td class="py-3 px-4 text-slate-600 whitespace-nowrap">
+          <a href="area-detail.html?id=${encodeURIComponent(l.areaId)}" onclick="event.stopPropagation()" class="hover:text-primary hover:underline">${escapeHtml(l.areaName)}</a>
+        </td>
+        <td class="py-3 px-4 text-center font-mono">${l.ratedPower ? `${l.ratedPower} W` : '—'}</td>
+        <td class="py-3 px-4 text-center font-mono font-semibold">${l.dim}%</td>
+        <td class="py-3 px-4 text-center font-mono">${l.temp > 0 ? `${fmtNumber(l.temp, 1)} °C` : '—'}</td>
+        <td class="py-3 px-4 text-center font-mono">${l.voltage > 0 ? `${fmtNumber(l.voltage, 1)}V / ${fmtNumber(l.current, 2)}A` : '—'}</td>
+        <td class="py-3 px-4 text-center">${lampStatusBadge(l.status)}</td>
+        <td class="py-3 px-4 text-center whitespace-nowrap" onclick="event.stopPropagation()">
+          <button type="button" data-action="view" data-lamp-id="${escapeHtml(l.id)}" class="w-7 h-7 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-primary hover:bg-slate-100 transition" title="Xem chi tiết">
+            <span class="material-symbols-outlined text-[17px]">visibility</span>
+          </button>
+          ${editBtns}
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function loadLampsFromApi() {
+  const tbody = document.getElementById('lampsTableBody');
+  if (!window.api) {
+    if (tbody) tbody.innerHTML = '<tr><td colspan="11" class="py-10 text-center text-rose-600">Chưa nạp API client.</td></tr>';
+    return;
+  }
+
   try {
-    const [routes, cabinets, areas] = await Promise.all([
-      window.api.get('/TuyenChieuSang').catch(() => []),
-      window.api.get('/TuChieuSang').catch(() => []),
-      window.api.get('/KhuVuc').catch(() => [])
+    const [apiAreas, apiCabinets, apiRoutes, apiLights] = await Promise.all([
+      window.api.get('/KhuVuc'),
+      window.api.get('/TuChieuSang'),
+      window.api.get('/TuyenChieuSang'),
+      window.api.get('/DiemDen')
     ]);
 
-    const route = Array.isArray(routes) ? routes.find(r => String(r.maTuyen || r.MaTuyen || '').trim() === String(routeCode).trim()) : null;
-    const cabCode = String(route?.maTu || route?.MaTu || '').trim();
-    const cabinet = Array.isArray(cabinets) ? cabinets.find(c => String(c.maTu || c.MaTu || '').trim() === cabCode) : null;
-    const areaCode = String(cabinet?.maKhuVuc || cabinet?.MaKhuVuc || '').trim();
-    const area = Array.isArray(areas) ? areas.find(a => String(a.maKhuVuc || a.MaKhuVuc || '').trim() === areaCode) : null;
+    areasList = (Array.isArray(apiAreas) ? apiAreas : []).filter((a) => !readField(a, 'daXoa', 'DaXoa'));
+    cabinetsList = (Array.isArray(apiCabinets) ? apiCabinets : []).filter((c) => !readField(c, 'daXoa', 'DaXoa'));
+    routesList = (Array.isArray(apiRoutes) ? apiRoutes : []).filter((r) => !readField(r, 'daXoa', 'DaXoa'));
+    const lights = (Array.isArray(apiLights) ? apiLights : []).filter((l) => !readField(l, 'daXoa', 'DaXoa'));
 
-    const routeName = String(route?.tenTuyen || route?.TenTuyen || routeCode);
-    const cabinetName = String(cabinet?.tenTu || cabinet?.TenTu || (cabCode ? `Tủ ${cabCode}` : 'Chưa gắn tủ'));
-    const wardName = String(area?.tenPhuongXa || area?.TenPhuongXa || 'Phường Hải Châu');
-    const districtName = String(area?.moTa || area?.MoTa || 'Quận Hải Châu, TP. Đà Nẵng');
+    const areaMap = new Map(areasList.map((a) => [String(readField(a, 'maKhuVuc', 'MaKhuVuc') || '').trim(), a]));
+    const cabMap = new Map(cabinetsList.map((c) => [String(readField(c, 'maTu', 'MaTu') || '').trim(), c]));
+    const routeMap = new Map(routesList.map((r) => [String(readField(r, 'maTuyen', 'MaTuyen') || '').trim(), r]));
 
-    setLightText('heroRouteName', routeName);
-    setLightText('heroCabinetName', cabinetName.startsWith('Tủ') ? cabinetName : `Tủ ${cabinetName}`);
-    setLightText('heroAreaName', `${wardName}, Đà Nẵng`);
-    setLightText('specRouteName', routeName);
-    setLightText('specRouteCabinet', `Thuộc ${cabinetName}`);
-    setLightText('specDistrictName', districtName.includes('Quận') ? districtName.split(',')[0].trim() : 'Quận Hải Châu');
-    setLightText('specWardName', wardName);
-  } catch (err) {
-    console.warn('Lỗi tải hạ tầng liên kết điểm đèn:', err);
-  }
-}
+    lampsData = lights.map((l) => {
+      const id = String(readField(l, 'maDen', 'MaDen') || '').trim();
+      const routeId = String(readField(l, 'maTuyen', 'MaTuyen') || '').trim();
+      const route = routeMap.get(routeId);
+      const cabinetId = route ? String(readField(route, 'maTu', 'MaTu') || '').trim() : '';
+      const cab = cabMap.get(cabinetId);
+      const areaId = cab ? String(readField(cab, 'maKhuVuc', 'MaKhuVuc') || '').trim() : '';
+      const area = areaMap.get(areaId);
 
-async function loadLightTelemetry() {
-  const readings = await window.api.get('/DuLieuGiamSatDen', { maDen: lightId, limit: 1 });
-  if (!Array.isArray(readings)) throw new TypeError('API DuLieuGiamSatDen phải trả về danh sách.');
-  const latest = readings[0];
-  if (!latest) return;
+      return {
+        id,
+        name: String(readField(l, 'tenDen', 'TenDen') || id),
+        type: String(readField(l, 'loaiBongDen', 'LoaiBongDen') || 'LED'),
+        location: String(readField(l, 'viTri', 'ViTri') || ''),
+        routeId,
+        routeName: route ? String(readField(route, 'tenTuyen', 'TenTuyen') || routeId) : (routeId || '—'),
+        cabinetId,
+        cabinetName: cab ? String(readField(cab, 'tenTu', 'TenTu') || cabinetId) : (cabinetId || '—'),
+        areaId,
+        areaName: area ? String(readField(area, 'tenPhuongXa', 'TenPhuongXa') || areaId) : (areaId || '—'),
+        ratedPower: Number(readField(l, 'congSuat', 'CongSuat') ?? 0),
+        actualPower: Number(readField(l, 'congSuatThucTe', 'CongSuatThucTe') ?? 0),
+        voltage: Number(readField(l, 'dienAp', 'DienAp') ?? 0),
+        current: Number(readField(l, 'dongDien', 'DongDien') ?? 0),
+        temp: Number(readField(l, 'nhietDoLed', 'NhietDoLed') ?? 0),
+        dim: Number(readField(l, 'doSang', 'DoSang') ?? 0),
+        status: Number(readField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong') ?? 0),
+        lastMeasure: readField(l, 'lanDoCuoi', 'LanDoCuoi'),
+        viDo: readField(l, 'viDo', 'ViDo'),
+        kinhDo: readField(l, 'kinhDo', 'KinhDo'),
+        description: String(readField(l, 'moTa', 'MoTa') || '')
+      };
+    });
 
-  const power = latest.congSuatThucTe ?? latest.CongSuatThucTe;
-  const current = latest.dongDien ?? latest.DongDien;
-  if (Number.isFinite(Number(power))) {
-    const powerEl = document.getElementById('telemetryPower');
-    if (powerEl) powerEl.textContent = `${Number(power).toFixed(1)} W`;
-  }
-  if (Number.isFinite(Number(current))) setLightText('telemetryCurrent', `${Number(current).toFixed(2)} A`);
-}
+    populateAreaFilter();
+    refreshCabinetFilter();
+    refreshRouteFilter();
+    populateModalRoutes();
+    updateSummaryStats();
+    renderLampsTable();
 
-async function loadLightDetail() {
-  if (!window.api) {
-    showToast('Chưa nạp API client; đang dùng thông tin mô phỏng.', 'warning');
-    return;
-  }
-
-  let record;
-  try {
-    record = await window.api.get(`/DiemDen/${encodeURIComponent(lightId)}`);
-    if (!record) throw new Error('API không trả về thông tin điểm đèn.');
+    if (selectedLampId) {
+      showSelectedLampDetail(selectedLampId);
+    }
   } catch (error) {
-    console.warn(`Không tải được điểm đèn ${lightId} từ API; giữ dữ liệu dự phòng.`, error);
-    showToast(`Không tải được dữ liệu ${lightId}; đang hiển thị thông tin mô phỏng.`, 'warning');
-    return;
+    console.error('Lỗi tải danh sách điểm đèn:', error);
+    if (tbody) tbody.innerHTML = `<tr><td colspan="11" class="py-10 text-center text-rose-600">Không tải được danh sách điểm đèn: ${escapeHtml(error.message)}</td></tr>`;
+    showToast(`Không tải được danh sách điểm đèn: ${error.message}`, 'error');
+  }
+}
+
+function openLampModal(lamp = null) {
+  const modal = document.getElementById('modalLampForm');
+  const form = document.getElementById('formLamp');
+  const title = document.getElementById('lampModalTitle');
+  const submit = document.getElementById('lampSubmitButton');
+  const codeInput = document.getElementById('lampCodeInput');
+  if (!modal || !form) return;
+
+  form.reset();
+  editingLampId = lamp?.id || null;
+  if (title) title.textContent = lamp ? `Chỉnh sửa điểm đèn ${lamp.id}` : 'Thêm điểm đèn mới';
+  if (submit) submit.textContent = lamp ? 'Lưu thay đổi' : 'Tạo điểm đèn';
+  if (codeInput) codeInput.readOnly = Boolean(lamp);
+
+  if (lamp) {
+    document.getElementById('lampCodeInput').value = lamp.id;
+    document.getElementById('lampRouteInput').value = lamp.routeId;
+    document.getElementById('lampNameInput').value = lamp.name;
+    document.getElementById('lampTypeInput').value = lamp.type || 'LED';
+    document.getElementById('lampLocationInput').value = lamp.location;
+    document.getElementById('lampPowerInput').value = lamp.ratedPower || 120;
+    document.getElementById('lampLatInput').value = lamp.viDo ?? '';
+    document.getElementById('lampLngInput').value = lamp.kinhDo ?? '';
+    document.getElementById('lampDescInput').value = lamp.description || '';
   }
 
-  applyLightRecord(record);
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeLampModal() {
+  const modal = document.getElementById('modalLampForm');
+  modal?.classList.add('hidden');
+  modal?.classList.remove('flex');
+  const codeInput = document.getElementById('lampCodeInput');
+  if (codeInput) codeInput.readOnly = false;
+  editingLampId = null;
+}
+
+async function deleteLamp(id) {
+  const lamp = lampsData.find((l) => l.id === id);
+  if (!lamp) return;
+  if (!confirm(`Bạn có chắc muốn xóa điểm đèn ${id} (${lamp.name})?`)) return;
+
   try {
-    await loadLightTelemetry();
+    await window.api.delete(`/DiemDen/${encodeURIComponent(id)}`);
+    if (selectedLampId === id) closeSelectedLampDetail();
+    showToast(`Đã xóa điểm đèn ${id}.`);
+    await loadLampsFromApi();
   } catch (error) {
-    console.warn(`Không tải được telemetry của ${lightId}.`, error);
-    showToast('Thông tin điểm đèn đã tải; dữ liệu giám sát hiện chưa khả dụng.', 'warning');
+    showToast(error.message || `Không xóa được điểm đèn ${id}.`, 'error');
   }
 }
 
-const initialLightId = document.getElementById('editLampCode');
-if (initialLightId) initialLightId.value = lightId;
-setLightText('breadcrumbLampCode', lightId);
-setLightText('lampCodeDisplay', lightId);
-setLightText('heroLampTitle', `Điểm đèn: ${lightId}`);
-setLightText('lampSubName', currentLightName);
-setLightText('heroLocationText', currentLightName);
-setLightText('editLampName', currentLightName);
-setLightText('specRatedPower', `${currentRatedPower}W`);
-setLightText('mapMarkerLabel', `${lightId} (${currentBrightness}%)`);
-const initialBrightnessRange = document.getElementById('dimming-range');
-if (initialBrightnessRange) {
-  initialBrightnessRange.value = currentBrightness;
-  initialBrightnessRange.addEventListener('change', (e) => {
-    sendLightControlCommand(e.target.value);
-  });
+const daysClock = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+function updateClock() {
+  const now = new Date();
+  const el = document.getElementById('liveClockDisplay');
+  if (el) el.textContent = `${daysClock[now.getDay()]}, ${now.toLocaleDateString('vi-VN')} ${now.toLocaleTimeString('vi-VN')}`;
 }
-updateBrightness(currentBrightness);
-loadLightDetail();
 
-// Mobile Sidebar Toggle
-const sidebar = document.getElementById('sidebar');
-const btnCloseSidebar = document.getElementById('btnCloseSidebar');
-const btnToggleMobileSidebar = document.getElementById('btnToggleMobileSidebar');
+document.addEventListener('DOMContentLoaded', () => {
+  const addBtn = document.getElementById('btnOpenAddLampModal');
+  if (addBtn && !canEditLamps()) addBtn.style.display = 'none';
 
-if (btnToggleMobileSidebar && sidebar) {
-  btnToggleMobileSidebar.addEventListener('click', () => {
-    sidebar.classList.toggle('open');
+  addBtn?.addEventListener('click', () => openLampModal());
+  document.getElementById('btnRefreshLights')?.addEventListener('click', loadLampsFromApi);
+  document.getElementById('btnCloseDetailPanel')?.addEventListener('click', closeSelectedLampDetail);
+  ['btnCloseLampModal', 'btnCancelLampModal'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('click', closeLampModal);
   });
-}
-if (btnCloseSidebar && sidebar) {
-  btnCloseSidebar.addEventListener('click', () => {
-    sidebar.classList.remove('open');
+
+  document.getElementById('formLamp')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const submitBtn = document.getElementById('lampSubmitButton');
+    const code = document.getElementById('lampCodeInput').value.trim();
+    const routeId = document.getElementById('lampRouteInput').value.trim();
+    const name = document.getElementById('lampNameInput').value.trim();
+    const type = document.getElementById('lampTypeInput').value.trim() || 'LED';
+    const location = document.getElementById('lampLocationInput').value.trim();
+    const powerRaw = document.getElementById('lampPowerInput').value.trim();
+    const latRaw = document.getElementById('lampLatInput').value.trim();
+    const lngRaw = document.getElementById('lampLngInput').value.trim();
+    const desc = document.getElementById('lampDescInput').value.trim();
+
+    if (!code || !routeId || !name || !location) {
+      showToast('Vui lòng nhập đầy đủ mã đèn, tuyến, tên đèn và vị trí.', 'error');
+      return;
+    }
+
+    const viDo = latRaw !== '' && Number.isFinite(Number(latRaw)) ? Number(latRaw) : null;
+    const kinhDo = lngRaw !== '' && Number.isFinite(Number(lngRaw)) ? Number(lngRaw) : null;
+    if ((viDo === null) !== (kinhDo === null)) {
+      showToast('Nếu nhập tọa độ GPS phải nhập cả Vĩ độ và Kinh độ.', 'error');
+      return;
+    }
+
+    const congSuat = powerRaw !== '' && Number(powerRaw) > 0 ? Number(powerRaw) : null;
+    const prevText = submitBtn?.textContent;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Đang lưu...';
+    }
+
+    try {
+      if (editingLampId) {
+        await window.api.put(`/DiemDen/${encodeURIComponent(editingLampId)}`, {
+          tenDen: name,
+          loaiBongDen: type,
+          viTri: location,
+          maTuyen: routeId,
+          congSuat,
+          viDo,
+          kinhDo,
+          moTa: desc || null
+        });
+        showToast(`Đã cập nhật điểm đèn ${editingLampId}.`);
+      } else {
+        await window.api.post('/DiemDen', {
+          maDen: code,
+          tenDen: name,
+          loaiBongDen: type,
+          viTri: location,
+          maTuyen: routeId,
+          congSuat,
+          viDo,
+          kinhDo,
+          moTa: desc || null,
+          doSang: 0,
+          trangThaiHoatDong: 0
+        });
+        showToast(`Đã thêm điểm đèn ${code}.`);
+      }
+      closeLampModal();
+      await loadLampsFromApi();
+    } catch (error) {
+      showToast(error.message || 'Không lưu được điểm đèn.', 'error');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = prevText;
+      }
+    }
   });
-}
+
+  document.getElementById('searchLampInput')?.addEventListener('input', renderLampsTable);
+  document.getElementById('filterAreaSelect')?.addEventListener('change', () => {
+    refreshCabinetFilter();
+    refreshRouteFilter();
+    renderLampsTable();
+  });
+  document.getElementById('filterCabinetSelect')?.addEventListener('change', () => {
+    refreshRouteFilter();
+    renderLampsTable();
+  });
+  document.getElementById('filterRouteSelect')?.addEventListener('change', renderLampsTable);
+  document.getElementById('filterStatusSelect')?.addEventListener('change', renderLampsTable);
+
+  document.getElementById('btnResetFilters')?.addEventListener('click', () => {
+    document.getElementById('searchLampInput').value = '';
+    document.getElementById('filterAreaSelect').value = 'all';
+    refreshCabinetFilter();
+    document.getElementById('filterCabinetSelect').value = 'all';
+    refreshRouteFilter();
+    document.getElementById('filterRouteSelect').value = 'all';
+    document.getElementById('filterStatusSelect').value = 'all';
+    renderLampsTable();
+  });
+
+  document.getElementById('lampsTableBody')?.addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-action]');
+    if (btn) {
+      event.stopPropagation();
+      const { action, lampId } = btn.dataset;
+      if (action === 'view') {
+        showSelectedLampDetail(lampId);
+        renderLampsTable();
+        document.getElementById('selectedLampPanel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } else if (action === 'edit') {
+        const lamp = lampsData.find((l) => l.id === lampId);
+        if (lamp) openLampModal(lamp);
+      } else if (action === 'delete') {
+        deleteLamp(lampId);
+      }
+      return;
+    }
+
+    const row = event.target.closest('tr.lamp-row');
+    if (row && !event.target.closest('a, button')) {
+      showSelectedLampDetail(row.dataset.lampId);
+      renderLampsTable();
+      document.getElementById('selectedLampPanel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  });
+
+  const sidebar = document.getElementById('sidebar');
+  const closeSidebar = () => sidebar?.classList.remove('open');
+  document.getElementById('btnToggleMobileSidebar')?.addEventListener('click', () => sidebar?.classList.add('open'));
+  document.getElementById('btnCloseSidebar')?.addEventListener('click', closeSidebar);
+  document.getElementById('sidebarBackdrop')?.addEventListener('click', closeSidebar);
+
+  updateClock();
+  setInterval(updateClock, 1000);
+  loadLampsFromApi();
+});

@@ -4,176 +4,1200 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SmartLight - Điều Khiển Chiếu Sáng Công Cộng</title>
-  <meta name="description" content="Trung tâm điều khiển và giám sát tức thời các tuyến và cụm đèn đô thị SmartLight Municipal IoT - EVNCPC.">
+  <meta name="description" content="Trung tâm điều khiển và giám sát tức thời tủ chiếu sáng, tuyến chiếu sáng và điểm đèn SmartLight Municipal IoT.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <script>try{const s=JSON.parse(sessionStorage.getItem('smartlight_user_session')||'{}'),r=String(s.maVaiTro||s.role||s.vaiTro||'').toLowerCase();if(r==='3'||r.includes('kỹ thuật')||r.includes('ky thuat')||r.includes('tech'))document.documentElement.dataset.rbacRole='technician';else if(r==='2'||r.includes('vận hành')||r.includes('van hanh')||r==='operator')document.documentElement.dataset.rbacRole='operator';}catch(e){}</script><link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/control.css">
+  <script>try{const s=JSON.parse(sessionStorage.getItem('smartlight_user_session')||'{}'),r=String(s.maVaiTro||s.role||s.vaiTro||'').toLowerCase();if(r==='3'||r.includes('kỹ thuật')||r.includes('ky thuat')||r.includes('tech'))document.documentElement.dataset.rbacRole='technician';else if(r==='2'||r.includes('vận hành')||r.includes('van hanh')||r==='operator')document.documentElement.dataset.rbacRole='operator';}catch(e){}</script>
+  <link rel="stylesheet" href="css/style.css">
   <style>
-    .control-legacy { display: none !important; }
-    .dashboard-wrapper .topbar { padding-right: 22px; padding-left: 22px; }
-    .dashboard-wrapper .topbar-left { max-width: 384px; }
-    .dashboard-wrapper .topbar-right { gap: 14px; }
-    .control-redesign.page-content { padding: 21px 23px 48px 23px; background: #f4f7fc; }
-    .control-redesign .redesign-heading { margin-bottom: 19px; }
-    .control-redesign .redesign-heading-row { display: flex; align-items: center; gap: 10px; }
-    .control-redesign .redesign-heading h2 { margin: 0 0 1px; font-size: 21px; line-height: 1.35; }
-    .control-redesign .redesign-heading p { margin: 0; color: #7887a5; font-size: 11px; }
-    .control-redesign .api-state { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; background: #e8eaff; color: #5000d2; font-size: 9px; font-weight: 700; white-space: nowrap; }
-    .control-redesign .api-state::before { content: none; }
-    .control-redesign .api-state.is-error { background: #fff2eb; color: #c2410c; }
-    .control-redesign .redesign-grid { display: grid; grid-template-columns: minmax(0, .984fr) minmax(0, 1.364fr) minmax(0, .929fr); gap: 15px; align-items: start; }
-    .control-redesign .redesign-column { min-width: 0; }
-    .control-redesign .redesign-card { min-width: 0; margin: 0 0 16px; padding: 16px; border: 1px solid #edf0f7; border-radius: 16px; background: #fff; box-shadow: 0 5px 14px rgba(39, 55, 96, .045); }
-    .control-redesign .redesign-column:first-child > .redesign-card:first-child { padding-bottom: 15px; }
-    .control-redesign .redesign-column:first-child > .redesign-card:nth-child(2) { padding-bottom: 14px; }
-    .control-redesign .redesign-column:nth-child(3) > .redesign-card { margin-bottom: 17px; }
-    .control-redesign .redesign-card-heading { display: flex; min-height: 24px; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
-    .control-redesign .redesign-card-heading h3 { margin: 0; color: #14213d; font-size: 13px; font-weight: 700; }
-    .control-redesign .heading-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .control-redesign .heading-icon { width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 26px; border-radius: 7px; background: #e9eaff; color: #5200d7; }
-    .control-redesign .heading-icon.is-yellow { background: #fff7b8; color: #f0a900; }
-    .control-redesign .heading-icon svg { width: 15px; height: 15px; }
-    .control-redesign .redesign-badge { padding: 4px 9px; border-radius: 999px; background: #e9eaff; color: #5100d5; font-size: 9px; font-weight: 700; white-space: nowrap; }
-    .control-redesign .redesign-label { display: block; margin: 0 0 5px; color: #8290ad; font-size: 9px; font-weight: 700; letter-spacing: .025em; text-transform: uppercase; }
-    .control-redesign .redesign-select { width: 100%; height: 33px; margin: 0 0 10px; padding: 0 10px; border: 1px solid #e4e9f2; border-radius: 9px; background: #f8faff; color: #42516e; font-family: inherit; font-size: 10px; }
-    .control-redesign .redesign-description { min-height: 0; margin: 0; color: #465672; font-size: 10px; line-height: 1.45; }
-    .control-redesign .redesign-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-    .control-redesign .redesign-action { display: flex; min-height: 64px; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 7px 4px; border: 1px solid transparent; border-radius: 12px; background: #d3e4ff; color: #293f71; font-family: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
-    .control-redesign .redesign-action svg { width: 17px; height: 17px; }
-    .control-redesign .redesign-action small { color: #8092b4; font-size: 8px; font-weight: 500; }
-    .control-redesign .redesign-action[data-action="TAT"] { background: #ffdad3; color: #845144; }
-    .control-redesign .redesign-action[data-action="TAT"] small { color: #b2897c; }
-    .control-redesign .redesign-dim { min-height: 101px; margin-top: 12px; padding: 16px 12px 10px; border: 1px solid #edf0f7; border-radius: 10px; background: #f8faff; }
-    .control-redesign .redesign-dim-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; color: #35435e; font-size: 10px; font-weight: 600; }
-    .control-redesign .redesign-dim-value { color: #5600dc; font-size: 14px; font-weight: 800; }
-    .control-redesign .redesign-dim input { display: block; width: 100%; height: 12px; margin: 0; appearance: none; background: linear-gradient(#e1e6f0, #e1e6f0) center / 100% 4px no-repeat; cursor: pointer; }
-    .control-redesign .redesign-dim input::-webkit-slider-thumb { width: 12px; height: 12px; appearance: none; border: 0; border-radius: 50%; background: #5900e8; }
-    .control-redesign .redesign-dim input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #5900e8; }
-    .control-redesign .dim-presets { display: flex; gap: 5px; margin-top: 1px; }
-    .control-redesign .dim-preset { padding: 0; color: #7d8cac; font-family: inherit; font-size: 8px; cursor: pointer; }
-    .control-redesign .dim-preset.is-current { color: #5600dc; font-weight: 700; }
-    .control-redesign .dim-scale { display: flex; justify-content: space-between; margin-top: 7px; color: #99a6c0; font-size: 8px; }
-    .control-redesign .support-options { display: grid; gap: 7px; margin-top: 11px; }
-    .control-redesign .support-option { display: flex; min-height: 50px; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #edf0f7; border-radius: 9px; background: #f8faff; }
-    .control-redesign .support-icon { display: flex; flex: 0 0 14px; color: #6500ed; }
-    .control-redesign .support-option:last-child .support-icon { color: #f05e23; }
-    .control-redesign .support-copy { min-width: 0; flex: 1; }
-    .control-redesign .support-copy strong { display: block; color: #283650; font-size: 9px; }
-    .control-redesign .support-copy small { display: block; margin-top: 2px; color: #8d9bb5; font-size: 8px; }
-    .control-redesign .support-state { color: #8391ad; font-size: 8px; white-space: nowrap; }
-    .control-redesign .redesign-table-wrap { overflow-x: auto; }
-    .control-redesign .table-caption { margin: -1px 0 10px; color: #8491ac; font-size: 9px; line-height: 1.55; }
-    .control-redesign .redesign-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 10px; }
-    .control-redesign .redesign-table th { padding: 8px 8px; border-bottom: 1px solid #edf0f7; color: #8794b1; font-size: 8px; font-weight: 700; white-space: nowrap; }
-    .control-redesign .redesign-table td { padding: 10px 8px; border-bottom: 1px solid #f0f2f8; color: #394762; white-space: nowrap; }
-    .control-redesign .lamp-code { color: #5a00dc !important; font-size: 10px; font-weight: 800; }
-    .control-redesign .lamp-state { display: inline-block; padding: 3px 8px; border-radius: 999px; background: #e8eaff; color: #4c00cf; font-size: 8px; font-weight: 700; }
-    .control-redesign .lamp-state.is-off { background: #fff0e8; color: #c25424; }
-    .control-redesign .lamp-state.is-unknown { background: #f1f3f8; color: #66748f; }
-    .control-redesign .brightness-cell { display: flex; align-items: center; gap: 7px; }
-    .control-redesign .brightness-track { width: 40px; height: 5px; overflow: hidden; border-radius: 999px; background: #e4e8f1; }
-    .control-redesign .brightness-fill { height: 100%; border-radius: inherit; background: #5b00e8; }
-    .control-redesign .empty-state { padding: 16px 8px !important; color: #7c89a5 !important; text-align: left; white-space: normal !important; }
-    .control-redesign .redesign-confirm { display: flex; min-height: 103px; flex-direction: column; justify-content: space-between; gap: 10px; margin: 0; padding: 13px 15px; border: 1px solid #edf0f7; border-radius: 16px; background: #fff; box-shadow: 0 5px 14px rgba(39, 55, 96, .045); }
-    .control-redesign .confirm-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .control-redesign .confirm-heading { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .control-redesign .confirm-heading strong { color: #14213d; font-size: 10px; white-space: nowrap; }
-    .control-redesign .confirm-preview { overflow: hidden; color: #8692ab; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
-    .control-redesign .confirm-preview strong { color: #5b00d9; }
-    .control-redesign .confirm-target { margin-left: auto; padding: 4px 8px; border-radius: 5px; background: #f0f3f9; color: #53617b; font-size: 8px; white-space: nowrap; }
-    .control-redesign .confirm-bottom { display: flex; justify-content: flex-end; gap: 8px; }
-    .control-redesign .confirm-bottom button { min-width: 60px; padding: 6px 11px; border: 0; border-radius: 6px; background: #f0f3f9; color: #52617d; font-family: inherit; font-size: 9px; font-weight: 700; cursor: pointer; }
-    .control-redesign .confirm-bottom #controlSendCommand { min-width: 92px; background: #203568; color: #fff; }
-    .control-redesign .confirm-bottom #controlSendCommand:disabled { opacity: .55; cursor: not-allowed; }
-    .control-redesign .recent-list { display: flex; flex-direction: column; gap: 9px; }
-    .control-redesign .recent-empty { color: #40506e; font-size: 12px; }
-    .control-redesign .recent-item { padding: 10px 0; border-top: 1px solid #f0f2f8; }
-    .control-redesign .recent-meta { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; color: #8794ae; font-size: 9px; }
-    .control-redesign .recent-title { color: #25334e; font-size: 10px; font-weight: 700; }
-    .control-redesign .recent-response { margin-top: 5px; color: #8794ae; font-size: 9px; }
-    .control-redesign .recent-footer { margin-top: 8px; color: #8491ad; font-size: 9px; }
-    .control-redesign .history-link { color: #5500d8; font-size: 9px; font-weight: 700; white-space: nowrap; }
-    .control-redesign .redesign-column:nth-child(2) .redesign-card-heading { padding-bottom: 11px; border-bottom: 1px solid #edf0f7; }
-    .control-redesign .redesign-column:nth-child(2) .recent-footer { margin-top: 13px; }
-    .dashboard-wrapper .nav-link.active { background: #4b00c8; }
-    @media (min-width: 1251px) {
-      .control-redesign .redesign-column:nth-child(2) { grid-column: 3; grid-row: 1; }
-      .control-redesign .redesign-column:nth-child(3) { grid-column: 2; grid-row: 1; }
+    .hes-ctrl-page {
+      padding: 20px 24px 40px;
+      background-color: #f4f7fb;
     }
-    @media (max-width: 1250px) {
-      .control-redesign .redesign-grid { grid-template-columns: minmax(235px, .95fr) minmax(410px, 1.35fr); gap: 16px; }
-      .control-redesign .redesign-column:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
-      .control-redesign .redesign-column:nth-child(3) { grid-column: 2; grid-row: 1; }
-    }
-    @media (max-width: 800px) { .dashboard-wrapper { --sidebar-width: 0px; } .control-redesign.page-content { padding: 18px 16px 36px; } .control-redesign .redesign-grid { grid-template-columns: minmax(0, 1fr); } .control-redesign .redesign-column { grid-column: auto !important; grid-row: auto !important; } .control-redesign .redesign-column:nth-child(2) { order: 3; } .control-redesign .redesign-column:nth-child(3) { order: 2; } .control-redesign .redesign-heading-row { align-items: flex-start; flex-direction: column; } }
 
-    .dashboard-wrapper .nav-link.active { background: #1e40af; color: #fff; }
-    .dashboard-wrapper .nav-link.active .nav-icon { color: #fff; }
-    .control-redesign.page-content { background: var(--bg-page); }
-    .control-redesign .redesign-heading h2 { font-size: 26px; }
-    .control-redesign .redesign-heading p { color: var(--text-muted); font-size: 13.5px; }
-    .control-redesign .api-state { background: var(--color-primary-light); color: var(--color-primary); font-size: 11px; }
-    .control-redesign .api-state.is-error { background: var(--status-incident-bg); color: var(--status-incident-text); }
-    .control-redesign .redesign-card { border-color: var(--border-light); }
-    .control-redesign .redesign-card-heading h3 { color: var(--text-main); font-size: 16px; }
-    .control-redesign .heading-icon { width: 32px; height: 32px; flex-basis: 32px; background: var(--color-primary-light); color: var(--color-primary); }
-    .control-redesign .heading-icon svg { width: 18px; height: 18px; }
-    .control-redesign .heading-icon.is-yellow { background: #fef3c7; color: #d97706; }
-    .control-redesign .redesign-badge { background: var(--color-primary-light); color: var(--color-primary); font-size: 11px; }
-    .control-redesign .redesign-label { color: var(--text-light); font-size: 11px; }
-    .control-redesign .redesign-select { border-color: var(--border-input); background: var(--bg-subtle); color: var(--text-body); font-size: 13px; }
-    .control-redesign .redesign-description { color: var(--text-body); font-size: 13px; }
-    .control-redesign .redesign-action { background: #cee5fb; color: #074476; font-size: 13px; }
-    .control-redesign .redesign-action svg { width: 18px; height: 18px; }
-    .control-redesign .redesign-action small { color: var(--text-muted); font-size: 11px; }
-    .control-redesign .redesign-action[data-action="TAT"] { background: #ffdad6; color: #845144; }
-    .control-redesign .redesign-action[data-action="TAT"] small { color: #9a6e62; }
-    .control-redesign .redesign-dim { border-color: var(--border-light); background: var(--bg-subtle); }
-    .control-redesign .redesign-dim-row { color: var(--text-body); font-size: 13px; }
-    .control-redesign .redesign-dim-value { color: var(--color-primary); font-size: 17px; }
-    .control-redesign .redesign-dim input { background: linear-gradient(var(--border-input), var(--border-input)) center / 100% 4px no-repeat; }
-    .control-redesign .redesign-dim input::-webkit-slider-thumb,
-    .control-redesign .redesign-dim input::-moz-range-thumb { background: var(--color-primary); }
-    .control-redesign .dim-preset { color: var(--text-muted); font-size: 11px; }
-    .control-redesign .dim-preset.is-current { color: var(--color-primary); }
-    .control-redesign .dim-scale { color: var(--text-light); font-size: 11px; }
-    .control-redesign .support-option { border-color: var(--border-light); background: var(--bg-subtle); }
-    .control-redesign .support-icon { flex-basis: 16px; color: var(--color-primary); }
-    .control-redesign .support-option:last-child .support-icon { color: var(--status-incident-text); }
-    .control-redesign .support-copy strong { color: var(--text-main); font-size: 13px; }
-    .control-redesign .support-copy small { color: var(--text-muted); font-size: 11px; }
-    .control-redesign .support-state { color: var(--text-muted); font-size: 11px; }
-    .control-redesign .table-caption { color: var(--text-muted); font-size: 11px; }
-    .control-redesign .redesign-table { color: var(--text-body); font-size: 13px; }
-    .control-redesign .redesign-table th { border-color: var(--border-light); color: var(--text-light); font-size: 11px; }
-    .control-redesign .redesign-table td { border-color: #f8fafc; color: var(--text-body); }
-    .control-redesign .lamp-code { color: var(--color-primary) !important; font-size: 13px; }
-    .control-redesign .lamp-state { background: var(--color-primary-light); color: var(--color-primary); font-size: 11px; }
-    .control-redesign .lamp-state.is-off { background: var(--status-incident-bg); color: var(--status-incident-text); }
-    .control-redesign .lamp-state.is-unknown { background: var(--bg-hover); color: var(--text-muted); }
-    .control-redesign .brightness-track { background: var(--border-input); }
-    .control-redesign .brightness-fill { background: var(--color-primary); }
-    .control-redesign .empty-state { color: var(--text-muted) !important; }
-    .control-redesign .redesign-confirm { border-color: var(--border-light); }
-    .control-redesign .confirm-heading strong { color: var(--text-main); font-size: 13px; }
-    .control-redesign .confirm-preview { color: var(--text-muted); font-size: 11px; }
-    .control-redesign .confirm-preview strong { color: var(--color-primary); }
-    .control-redesign .confirm-target { background: var(--bg-hover); color: var(--text-body); font-size: 11px; }
-    .control-redesign .confirm-bottom button { background: var(--bg-hover); color: var(--text-body); font-size: 13px; }
-    .control-redesign .confirm-bottom #controlSendCommand { background: var(--color-primary-dark); }
-    .control-redesign .recent-empty { color: var(--text-body); font-size: 13px; }
-    .control-redesign .recent-item { border-color: var(--border-light); }
-    .control-redesign .recent-meta { color: var(--text-muted); font-size: 11px; }
-    .control-redesign .recent-title { color: var(--text-main); font-size: 13px; }
-    .control-redesign .recent-response { color: var(--text-muted); font-size: 11px; }
-    .control-redesign .recent-footer { color: var(--text-muted); font-size: 11px; }
-    .control-redesign .history-link { color: var(--color-primary); font-size: 11px; }
-    .control-redesign .redesign-column:nth-child(2) .redesign-card-heading { border-color: var(--border-light); }
-    @media (max-width: 800px) {
-      .control-redesign .redesign-column-lights .redesign-card-heading { flex-wrap: wrap; }
-      .control-redesign .redesign-column-lights .redesign-card-heading > .heading-title:last-child { width: 100%; justify-content: flex-end; }
+    .hes-ctrl-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .hes-ctrl-toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hes-dash-icon-box {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: #dbeafe;
+      color: #1d4ed8;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .hes-dash-icon-box svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      fill: none;
+    }
+
+    .hes-ctrl-page-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: #0f172a;
+      text-transform: uppercase;
+      margin: 0;
+      letter-spacing: 0.2px;
+    }
+
+    .hes-ctrl-toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hes-ctrl-badge-op {
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #475569;
+    }
+
+    .hes-ctrl-badge-tcp {
+      background-color: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      color: #059669;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hes-btn-tree-refresh {
+      background-color: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #1d4ed8;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .hes-btn-tree-refresh:hover {
+      background-color: #f1f5f9;
+      border-color: #94a3b8;
+    }
+
+    .hes-btn-tree-refresh svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      fill: none;
+    }
+
+    .hes-status-dot-inline {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* 2-Panel Row 1 + Full-width Command Panel Row 2 */
+    .hes-ctrl-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+      gap: 16px;
+      margin-bottom: 20px;
+      align-items: stretch;
+      width: 100%;
+    }
+
+    .hes-ctrl-grid > :nth-child(3) {
+      grid-column: 1 / -1;
+    }
+
+    .hes-cmd-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .hes-cmd-col-left {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .hes-cmd-col-left .hes-switch-btn-grid {
+      margin-bottom: 0;
+      margin-top: auto;
+    }
+
+    .hes-ctrl-card {
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+    }
+
+    .hes-ctrl-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #f1f5f9;
+      flex-wrap: wrap;
+    }
+
+    .hes-ctrl-card-title-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .hes-ctrl-card-title-group svg {
+      width: 16px;
+      height: 16px;
+      stroke: #1d4ed8;
+      stroke-width: 2;
+      fill: none;
+      flex-shrink: 0;
+    }
+
+    .hes-ctrl-card-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hes-badge-primary-top {
+      background-color: #eff6ff;
+      color: #2563eb;
+      border: 1px solid #bfdbfe;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .hes-badge-admin-only {
+      background-color: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #dc2626;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    /* Panel 1: Device Tree */
+    .hes-tree-search-box {
+      position: relative;
+      margin-bottom: 10px;
+    }
+
+    .hes-tree-search-box input {
+      width: 100%;
+      background-color: #f8fafd;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 7px 10px 7px 30px;
+      font-size: 12px;
+      color: #1e293b;
+      outline: none;
+      transition: all 0.2s;
+    }
+
+    .hes-tree-search-box input:focus {
+      background-color: #ffffff;
+      border-color: #0284c7;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.1);
+    }
+
+    .hes-tree-search-icon {
+      position: absolute;
+      left: 9px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 14px;
+      height: 14px;
+      color: #94a3b8;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+    }
+
+    .hes-tree-search-icon svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      fill: none;
+    }
+
+    .hes-tree-scroll-area {
+      overflow-y: auto;
+      max-height: 450px;
+      padding-right: 4px;
+    }
+
+    .hes-tree-node {
+      margin-bottom: 3px;
+    }
+
+    .hes-tree-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    .hes-tree-row:hover {
+      background-color: #f1f5f9;
+    }
+
+    .hes-tree-row.active {
+      background-color: #2563eb !important;
+      color: #ffffff !important;
+    }
+
+    .hes-tree-row.active .hes-tree-arrow,
+    .hes-tree-row.active span {
+      color: #ffffff;
+    }
+
+    .hes-tree-row.active .hes-tree-badge {
+      background-color: rgba(255, 255, 255, 0.25) !important;
+      color: #ffffff !important;
+      border-color: transparent !important;
+    }
+
+    .hes-tree-row-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      white-space: normal;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      line-height: 1.35;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .hes-tree-arrow {
+      width: 12px;
+      height: 12px;
+      margin-top: 2px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #64748b;
+      transition: transform 0.2s;
+      font-size: 9px;
+      flex-shrink: 0;
+    }
+
+    .hes-tree-arrow.expanded {
+      transform: rotate(90deg);
+    }
+
+    .hes-tree-sub,
+    .hes-tree-sub-sub {
+      padding-left: 14px;
+      border-left: 1px dashed #cbd5e1;
+      margin-left: 7px;
+      margin-top: 2px;
+    }
+
+    .hes-tree-badge {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+
+    .badge-on {
+      background-color: #dcfce7;
+      color: #15803d;
+      border: 1px solid #bbf7d0;
+    }
+
+    .badge-off {
+      background-color: #f1f5f9;
+      color: #64748b;
+      border: 1px solid #e2e8f0;
+    }
+
+    .badge-warn {
+      background-color: #fef2f2;
+      color: #dc2626;
+      border: 1px solid #fecaca;
+    }
+
+    .badge-fault {
+      background-color: #dc2626;
+      color: #ffffff;
+      border: 1px solid #b91c1c;
+    }
+
+    .hes-tree-footer-info {
+      border-top: 1px solid #f1f5f9;
+      padding-top: 8px;
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: #64748b;
+      gap: 8px;
+    }
+
+    /* Panel 2: Object Details */
+    .hes-hero-lamp-box {
+      background: linear-gradient(135deg, #f0fdf4 0%, #e6fbf0 100%);
+      border: 1px solid #bbf7d0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .hes-hero-lamp-box.is-off {
+      background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+      border-color: #cbd5e1;
+    }
+
+    .hes-hero-lamp-box.is-fault {
+      background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+      border-color: #fecaca;
+    }
+
+    .hes-hero-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .hes-lamp-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background-color: #dcfce7;
+      border: 2px solid #86efac;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #16a34a;
+      flex-shrink: 0;
+    }
+
+    .hes-lamp-avatar svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      fill: none;
+    }
+
+    .hes-hero-label {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: #64748b;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+    }
+
+    .hes-hero-status-val {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #15803d;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .hes-hero-right {
+      text-align: right;
+      flex-shrink: 0;
+      margin-left: auto;
+    }
+
+    .hes-hero-dim-val {
+      font-size: 20px;
+      font-weight: 800;
+      color: #2563eb;
+      line-height: 1.1;
+      margin-top: 2px;
+    }
+
+    .hes-attr-table {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 11.5px;
+      margin-bottom: 12px;
+    }
+
+    .hes-attr-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px dashed #f1f5f9;
+    }
+
+    .hes-attr-label {
+      color: #64748b;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .hes-attr-label svg {
+      width: 13px;
+      height: 13px;
+      stroke: #94a3b8;
+      stroke-width: 2;
+      fill: none;
+    }
+
+    .hes-attr-val {
+      color: #0f172a;
+      font-weight: 600;
+      text-align: right;
+      white-space: normal;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      line-height: 1.35;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .hes-load-gauge-wrap {
+      background-color: #f8fafd;
+      border: 1px solid #e8eef5;
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+
+    .hes-gauge-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #475569;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .hes-gauge-track-lg {
+      background-color: #e2e8f0;
+      height: 6px;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .hes-gauge-fill-lg {
+      background: linear-gradient(90deg, #3b82f6, #2563eb);
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.35s ease;
+    }
+
+    /* Panel 3: Command Actions */
+    .hes-safety-box {
+      background-color: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 6px;
+      padding: 9px 11px;
+      margin-bottom: 12px;
+    }
+
+    .hes-safety-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #1e40af;
+      margin-bottom: 3px;
+    }
+
+    .hes-safety-title svg {
+      width: 14px;
+      height: 14px;
+      stroke: #2563eb;
+      stroke-width: 2.2;
+      fill: none;
+      flex-shrink: 0;
+    }
+
+    .hes-safety-desc {
+      font-size: 11px;
+      color: #1e3a8a;
+      line-height: 1.45;
+    }
+
+    .hes-offline-warn {
+      display: none;
+      background: #fef2f2;
+      border: 1px solid #fca5a5;
+      color: #991b1b;
+      padding: 9px 12px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+
+    .hes-target-summary {
+      margin-bottom: 12px;
+      padding: 9px 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hes-section-label {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #64748b;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .hes-switch-btn-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .hes-btn-power {
+      border: none;
+      border-radius: 6px;
+      padding: 10px 8px;
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: all 0.2s ease;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+      text-align: center;
+    }
+
+    .hes-btn-turn-on {
+      background-color: #059669;
+    }
+
+    .hes-btn-turn-on:hover {
+      background-color: #047857;
+      transform: translateY(-1px);
+    }
+
+    .hes-btn-turn-off {
+      background-color: #dc2626;
+    }
+
+    .hes-btn-turn-off:hover {
+      background-color: #b91c1c;
+      transform: translateY(-1px);
+    }
+
+    .hes-btn-power:disabled,
+    .hes-btn-power:disabled:hover {
+      background-color: #94a3b8;
+      cursor: not-allowed;
+      opacity: 0.65;
+      transform: none;
+    }
+
+    .hes-btn-power-title {
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      line-height: 1.25;
+    }
+
+    .hes-btn-power-title svg {
+      width: 15px;
+      height: 15px;
+      stroke: #ffffff;
+      stroke-width: 2.4;
+      fill: none;
+      flex-shrink: 0;
+    }
+
+    .hes-btn-power-sub {
+      font-size: 9.5px;
+      font-weight: 600;
+      opacity: 0.88;
+    }
+
+    .hes-dim-setting-box {
+      background-color: #f8fafd;
+      border: 1px solid #e8eef5;
+      border-radius: 6px;
+      padding: 12px 14px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .hes-dim-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .hes-dim-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #1e293b;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .hes-dim-title svg {
+      width: 14px;
+      height: 14px;
+      stroke: #2563eb;
+      stroke-width: 2.2;
+      fill: none;
+    }
+
+    .hes-dim-stepper {
+      display: inline-flex;
+      align-items: center;
+      background-color: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .hes-dim-stepper input {
+      width: 42px;
+      border: none;
+      outline: none;
+      text-align: right;
+      font-size: 12px;
+      font-weight: 700;
+      color: #0f172a;
+      background: transparent;
+    }
+
+    .hes-slider-container {
+      padding: 6px 0 10px;
+    }
+
+    .hes-slider-wrap {
+      position: relative;
+      height: 22px;
+      margin: 4px 0;
+    }
+
+    .hes-range-slider {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 7px;
+      width: 100%;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      border-radius: 9999px;
+      background: linear-gradient(to right, #2563eb 0%, #2563eb var(--dim-level, 70%), #e2e8f0 var(--dim-level, 70%), #e2e8f0 100%);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .hes-range-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3.5px solid #2563eb;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+      cursor: pointer;
+    }
+
+    .hes-range-slider::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3.5px solid #2563eb;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+      cursor: pointer;
+    }
+
+    .hes-slider-ticks {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      font-size: 11.5px;
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    .hes-slider-ticks button {
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      padding: 2px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .hes-slider-ticks button:hover,
+    .hes-slider-ticks button.active {
+      color: #1d4ed8;
+      background-color: #dbeafe;
+    }
+
+    .hes-btn-send-dim {
+      width: 100%;
+      background-color: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+    }
+
+    .hes-btn-send-dim:hover {
+      background-color: #1d4ed8;
+    }
+
+    .hes-btn-send-dim svg {
+      width: 13px;
+      height: 13px;
+      fill: currentColor;
+    }
+
+    /* Row 2: Command Log Table */
+    .hes-table-card {
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+    }
+
+    .hes-table-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .hes-table-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hes-card-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0;
+    }
+
+    .hes-table-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hes-elec-select {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      color: #1e293b;
+      background: #ffffff;
+    }
+
+    .hes-btn-filter {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hes-btn-filter:hover {
+      background: #f1f5f9;
+    }
+
+    .hes-btn-filter svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+    }
+
+    .hes-data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      text-align: left;
+    }
+
+    .hes-data-table th {
+      padding: 10px 10px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      background-color: #f8fafd;
+      border-bottom: 1px solid #e2e8f0;
+      white-space: nowrap;
+    }
+
+    .hes-data-table td {
+      padding: 11px 10px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: middle;
+      color: #1e293b;
+    }
+
+    .hes-data-table tr:hover {
+      background-color: #f8fafd;
+    }
+
+    .hes-col-code {
+      font-weight: 700;
+      color: #1d4ed8;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      white-space: nowrap;
+    }
+
+    .badge-act-dim {
+      background-color: #eff6ff;
+      color: #2563eb;
+      border: 1px solid #bfdbfe;
+      font-weight: 700;
+      font-size: 10.5px;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    .badge-act-bat {
+      background-color: #ecfdf5;
+      color: #059669;
+      border: 1px solid #a7f3d0;
+      font-weight: 700;
+      font-size: 10.5px;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    .badge-act-tat {
+      background-color: #fef2f2;
+      color: #dc2626;
+      border: 1px solid #fecaca;
+      font-weight: 700;
+      font-size: 10.5px;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    .badge-status-pending {
+      background-color: #eff6ff;
+      color: #2563eb;
+      border: 1px solid #bfdbfe;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .badge-status-ack {
+      background-color: #ecfdf5;
+      color: #059669;
+      border: 1px solid #a7f3d0;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .badge-status-queue {
+      background-color: #fffbeb;
+      color: #d97706;
+      border: 1px solid #fde68a;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .badge-status-failed {
+      background-color: #fef2f2;
+      color: #dc2626;
+      border: 1px solid #fecaca;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .badge-status-expired {
+      background-color: #f1f5f9;
+      color: #64748b;
+      border: 1px solid #cbd5e1;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Safety Modal */
+    .hes-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background-color: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(3px);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hes-modal-backdrop.open {
+      display: flex;
+    }
+
+    .hes-modal-dialog {
+      background-color: #ffffff;
+      border-radius: 12px;
+      width: 460px;
+      max-width: 92%;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25);
+      overflow: hidden;
+    }
+
+    .hes-modal-header {
+      background-color: #f8fafd;
+      padding: 15px 20px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hes-modal-header svg {
+      width: 20px;
+      height: 20px;
+      stroke: #2563eb;
+      stroke-width: 2.2;
+      fill: none;
+    }
+
+    .hes-modal-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0;
+    }
+
+    .hes-modal-body {
+      padding: 18px 20px;
+      font-size: 13px;
+      color: #334155;
+      line-height: 1.5;
+    }
+
+    .hes-modal-cmd-preview {
+      background-color: #f1f5f9;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin: 12px 0;
+      font-size: 12.5px;
+    }
+
+    .hes-modal-cmd-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+
+    .hes-modal-cmd-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .hes-modal-footer {
+      background-color: #f8fafd;
+      padding: 12px 20px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .hes-btn-modal-cancel {
+      background-color: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #475569;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .hes-btn-modal-confirm {
+      background-color: #2563eb;
+      border: none;
+      color: #ffffff;
+      padding: 8px 18px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .hes-btn-modal-confirm.danger {
+      background-color: #dc2626;
+    }
+
+    @media (max-width: 820px) {
+      .hes-ctrl-page {
+        padding: 16px;
+      }
+      .hes-ctrl-grid {
+        grid-template-columns: 1fr;
+      }
+      .hes-ctrl-grid > :nth-child(3) {
+        grid-column: span 1;
+      }
+      .hes-cmd-layout {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
@@ -181,7 +1205,6 @@
   <div class="dashboard-wrapper">
     <!-- ==================== SIDEBAR ==================== -->
     <aside class="sidebar" id="sidebar">
-      <!-- Brand / Logo -->
       <div class="sidebar-brand">
         <div class="brand-logo-wrap">
           <img src="images/logo.png" alt="SmartLight EVNCPC Logo" class="brand-logo-img">
@@ -193,9 +1216,7 @@
         <button class="btn-close-sidebar" id="btnCloseSidebar" aria-label="Đóng menu">✕</button>
       </div>
 
-      <!-- Navigation Menus -->
       <nav class="sidebar-nav">
-        <!-- Section 1: GIÁM SÁT & ĐIỀU HÀNH -->
         <div class="nav-group">
           <div class="nav-group-title">GIÁM SÁT & ĐIỀU HÀNH</div>
           <ul class="nav-list">
@@ -265,13 +1286,12 @@
                   </svg>
                 </span>
                 <span class="nav-label">Cảnh báo sự cố</span>
-                <span class="nav-badge">12</span>
+                <span class="nav-badge" id="sidebarAlertCount"></span>
               </a>
             </li>
           </ul>
         </div>
 
-        <!-- Section 2: HẠ TẦNG CHIẾU SÁNG -->
         <div class="nav-group">
           <div class="nav-group-title">HẠ TẦNG CHIẾU SÁNG</div>
           <ul class="nav-list">
@@ -282,10 +1302,6 @@
                     <path d="M3 21h18"></path>
                     <path d="M5 21V7l8-4v18"></path>
                     <path d="M19 21V11l-6-3"></path>
-                    <path d="M9 9v.01"></path>
-                    <path d="M9 12v.01"></path>
-                    <path d="M9 15v.01"></path>
-                    <path d="M9 18v.01"></path>
                   </svg>
                 </span>
                 <span class="nav-label">Khu vực chiếu sáng</span>
@@ -304,7 +1320,7 @@
               </a>
             </li>
             <li>
-              <a href="#routes" class="nav-link" data-nav="routes">
+              <a href="routes.html" class="nav-link" data-nav="routes">
                 <span class="nav-icon">
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="6" cy="19" r="3"></circle>
@@ -316,7 +1332,7 @@
               </a>
             </li>
             <li>
-              <a href="light-detail.html" class="nav-link" data-nav="lights">
+              <a href="lights.html" class="nav-link" data-nav="lights">
                 <span class="nav-icon">
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
@@ -330,7 +1346,6 @@
           </ul>
         </div>
 
-        <!-- Section 3: QUẢN TRỊ & BÁO CÁO -->
         <div class="nav-group">
           <div class="nav-group-title">QUẢN TRỊ & BÁO CÁO</div>
           <ul class="nav-list">
@@ -340,8 +1355,6 @@
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                     <circle cx="9" cy="7" r="4"></circle>
-                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
                   </svg>
                 </span>
                 <span class="nav-label">Quản lý người dùng</span>
@@ -387,7 +1400,6 @@
 
     <!-- ==================== MAIN CONTENT ==================== -->
     <div class="main-container">
-      <!-- Top Header Bar -->
       <header class="topbar">
         <div class="topbar-left">
           <button class="mobile-menu-btn" id="btnToggleMobileSidebar" aria-label="Mở menu">
@@ -397,8 +1409,7 @@
               <line x1="3" y1="18" x2="21" y2="18"></line>
             </svg>
           </button>
-          
-          <!-- Search Bar -->
+
           <div class="search-box">
             <span class="search-icon">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -406,27 +1417,19 @@
                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
               </svg>
             </span>
-            <input 
-              type="text" 
-              class="search-input" 
-              id="topSearchInput" 
-              placeholder="Tìm nhanh tủ điện, điểm đèn, sự cố..." 
-              autocomplete="off"
-            >
+            <input type="text" class="search-input" id="topSearchInput" placeholder="Tìm nhanh tủ, tuyến, điểm đèn..." autocomplete="off">
           </div>
         </div>
 
         <div class="topbar-right">
-          <!-- Realtime Clock / Date -->
           <div class="system-time-display">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="10"></circle>
               <polyline points="12 6 12 12 16 14"></polyline>
             </svg>
-            <span id="topbarLiveClock">Thứ Năm, 22/10/2026</span>
+            <span id="topbarLiveClock">--</span>
           </div>
 
-          <!-- Notification Bell -->
           <div class="notification-wrapper">
             <button class="btn-icon-topbar" id="btnNotifications" aria-label="Thông báo hệ thống" title="Thông báo hệ thống">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -435,40 +1438,17 @@
               </svg>
               <span class="notification-badge-dot"></span>
             </button>
-
-            <!-- Notification Popover -->
             <div class="notification-dropdown" id="notificationDropdown">
               <div class="dropdown-header">
-                <strong>Thông báo mới (3)</strong>
+                <strong id="notiDropdownHeader">Thông báo mới (0)</strong>
                 <button class="btn-text-subtle" id="btnMarkAllRead">Đọc tất cả</button>
               </div>
-              <ul class="dropdown-list">
-                <li class="notification-item unread">
-                  <span class="noti-indicator danger"></span>
-                  <div>
-                    <p class="noti-title">Sự cố điện áp Tuyến Bạch Đằng</p>
-                    <small class="noti-time">12 phút trước</small>
-                  </div>
-                </li>
-                <li class="notification-item unread">
-                  <span class="noti-indicator warning"></span>
-                  <div>
-                    <p class="noti-title">Tủ CS - 07 cảnh báo mở cửa</p>
-                    <small class="noti-time">45 phút trước</small>
-                  </div>
-                </li>
-                <li class="notification-item">
-                  <span class="noti-indicator info"></span>
-                  <div>
-                    <p class="noti-title">Đồng bộ dữ liệu IoT Gateway thành công</p>
-                    <small class="noti-time">2 giờ trước</small>
-                  </div>
-                </li>
+              <ul class="dropdown-list" id="notificationList">
+                <li class="notification-item"><div><p class="noti-title">Đang tải thông báo...</p></div></li>
               </ul>
             </div>
           </div>
 
-          <!-- User Profile Chip -->
           <div class="user-profile-wrapper">
             <button class="user-profile-btn" id="btnUserProfile" aria-label="Hồ sơ người dùng">
               <div class="user-avatar">
@@ -478,8 +1458,8 @@
                 </svg>
               </div>
               <div class="user-meta">
-                <span class="user-name">Nguyễn Văn Minh</span>
-                <span class="user-role">Quản trị hệ thống</span>
+                <span class="user-name">admin_demo</span>
+                <span class="user-role">Quản trị viên</span>
               </div>
               <span class="user-action-icon">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -489,28 +1469,11 @@
                 </svg>
               </span>
             </button>
-
-            <!-- User Menu Dropdown -->
             <div class="user-dropdown" id="userDropdown">
               <div class="user-dropdown-info">
-                <strong>Nguyễn Văn Minh</strong>
-                <small>quantri@smartlight.evncpc.vn</small>
+                <strong>admin_demo</strong>
+                <small>admin.demo@smartlight.example</small>
               </div>
-              <hr class="dropdown-divider">
-              <a href="#profile" class="user-menu-item">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                  <circle cx="12" cy="7" r="4"></circle>
-                </svg>
-                <span>Hồ sơ cá nhân</span>
-              </a>
-              <a href="#settings" class="user-menu-item">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="3"></circle>
-                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                </svg>
-                <span>Cấu hình thiết bị</span>
-              </a>
               <hr class="dropdown-divider">
               <a href="login.html" class="user-menu-item logout-link" id="linkLogout">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -525,711 +1488,393 @@
         </div>
       </header>
 
-      <!-- Main Body Content -->
-      <main class="page-content control-redesign">
-        <section class="redesign-heading">
-          <div class="redesign-heading-row">
-            <div>
-              <h2 class="page-main-title">Điều khiển chiếu sáng</h2>
-              <p class="page-subtitle">Giám sát và gửi lệnh điều khiển tức thời cho các tuyến và cụm đèn đô thị</p>
+      <!-- ==================== BODY CONTENT (GIỐNG HES UcDieuKhienThietBi.aspx) ==================== -->
+      <main class="page-content hes-ctrl-page">
+        <!-- A. Toolbar trạng thái & làm mới -->
+        <div class="hes-ctrl-toolbar">
+          <div class="hes-ctrl-toolbar-left">
+            <div class="hes-dash-icon-box">
+              <svg viewBox="0 0 24 24">
+                <line x1="4" y1="21" x2="4" y2="14"></line>
+                <line x1="4" y1="10" x2="4" y2="3"></line>
+                <line x1="12" y1="21" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12" y2="3"></line>
+                <line x1="20" y1="21" x2="20" y2="16"></line>
+                <line x1="20" y1="12" x2="20" y2="3"></line>
+                <line x1="1" y1="14" x2="7" y2="14"></line>
+                <line x1="9" y1="8" x2="15" y2="8"></line>
+                <line x1="17" y1="16" x2="23" y2="16"></line>
+              </svg>
             </div>
-            <span class="api-state" id="controlApiStatusNew" role="status">Chưa có trạng thái thiết bị trực tiếp</span>
+            <h1 class="hes-ctrl-page-title">ĐIỀU KHIỂN TỨC THỜI HỆ THỐNG</h1>
           </div>
-        </section>
 
-        <div class="redesign-grid">
-          <section class="redesign-column">
-            <div class="redesign-card">
-              <div class="redesign-card-heading">
-                <div class="heading-title">
-                  <span class="heading-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <line x1="5" y1="21" x2="5" y2="14"></line><line x1="5" y1="10" x2="5" y2="3"></line>
-                      <line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line>
-                      <line x1="19" y1="21" x2="19" y2="16"></line><line x1="19" y1="12" x2="19" y2="3"></line>
-                      <line x1="2" y1="14" x2="8" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="16" y1="16" x2="22" y2="16"></line>
-                    </svg>
-                  </span>
-                  <h3>Đối tượng điều khiển</h3>
-                </div>
-                <span class="redesign-badge">Chọn một đối tượng</span>
-              </div>
-              <label class="redesign-label" for="controlTargetType">Loại đối tượng</label>
-              <select class="redesign-select" id="controlTargetType">
-                <option value="cabinet">Tủ chiếu sáng</option>
-                <option value="route">Tuyến chiếu sáng</option>
-                <option value="lamp">Điểm đèn</option>
-              </select>
-              <label class="redesign-label" id="controlTargetLabel" for="controlTarget">Tủ chiếu sáng</label>
-              <select class="redesign-select" id="controlTarget" disabled>
-                <option value="">Đang tải dữ liệu...</option>
-              </select>
-              <p class="redesign-description" id="controlTargetDescription">Mỗi lệnh chỉ áp dụng cho một tủ, một tuyến hoặc một điểm đèn.</p>
+          <div class="hes-ctrl-toolbar-right">
+            <div class="hes-ctrl-badge-op" id="ctrlOpRoleBadge">
+              CHẾ ĐỘ VẬN HÀNH: <strong>THỦ CÔNG</strong>
             </div>
 
-            <div class="redesign-card">
-              <div class="redesign-card-heading">
-                <div class="heading-title">
-                  <span class="heading-icon is-yellow" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                    </svg>
-                  </span>
-                  <h3>Lệnh điều khiển</h3>
-                </div>
-                <span class="redesign-badge">Một đối tượng mỗi lệnh</span>
-              </div>
-              <div class="redesign-actions" role="group" aria-label="Chọn lệnh điều khiển">
-                <button class="redesign-action is-selected" type="button" data-action="BAT" aria-pressed="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 22h4M8 14c-1.3-1.1-2-2.7-2-4.5a6 6 0 0 1 12 0c0 1.8-.7 3.4-2 4.5-.7.6-1 1.4-1 2.2H9c0-.8-.3-1.6-1-2.2Z"></path></svg>
-                  <span>Bật</span><small>100% sáng</small>
-                </button>
-                <button class="redesign-action" type="button" data-action="TAT" aria-pressed="false">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v10"></path><path d="M5.5 5.5a9 9 0 1 0 13 0"></path></svg>
-                  <span>Tắt</span><small>Nghị định</small>
-                </button>
-              </div>
-              <div class="redesign-dim">
-                <div class="redesign-dim-row"><label for="controlDim">Mức sáng thiết lập</label><span class="redesign-dim-value"><span id="controlDimValue">80</span>%</span></div>
-                <input id="controlDim" type="range" min="0" max="100" step="1" value="80">
-                <div class="dim-presets" aria-label="Mức sáng đặt nhanh">
-                  <button class="dim-preset" type="button" data-dim="0">0%</button>
-                  <button class="dim-preset" type="button" data-dim="30">30%</button>
-                  <button class="dim-preset" type="button" data-dim="70">70%</button>
-                  <button class="dim-preset" type="button" data-dim="100">100%</button>
-                </div>
-                <div class="dim-scale"><span>Tối thiểu (0%)</span><span>Tiết kiệm (50%)</span><span>Cực đại (100%)</span></div>
-              </div>
-              <div class="support-options">
-                <div class="support-option">
-                  <span class="support-icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
-                  <span class="support-copy"><strong>Vận hành theo lịch</strong><small>Chưa tích hợp điều khiển lịch từ trang này</small></span>
-                  <span class="support-state">Chưa hỗ trợ</span>
-                </div>
-                <div class="support-option">
-                  <span class="support-icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg></span>
-                  <span class="support-copy"><strong>Ghi đè tạm thời</strong><small>Chưa có cơ chế tự hoàn nguyên sau 15 phút</small></span>
-                  <span class="support-state">Chưa hỗ trợ</span>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section class="redesign-column">
-            <div class="redesign-card">
-              <div class="redesign-card-heading">
-                <div class="heading-title">
-                  <span class="heading-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
-                  </span>
-                  <h3>Lệnh gần đây</h3>
-                </div>
-                <a class="history-link" href="activity-log.html">Tất cả →</a>
-              </div>
-              <div class="recent-list" id="controlRecentList"><p class="recent-empty">Đang tải lịch sử lệnh...</p></div>
-              <div class="recent-footer" id="controlHistorySummary">Chưa có dữ liệu xác nhận từ Gateway.</div>
-            </div>
-          </section>
-
-          <section class="redesign-column redesign-column-lights">
-            <div class="redesign-card">
-              <div class="redesign-card-heading">
-                <div class="heading-title">
-                  <span class="heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M8 12h8M10 18h4"></path></svg></span>
-                  <h3>Điểm đèn thuộc đối tượng đã chọn</h3>
-                </div>
-                <div class="heading-title">
-                  <span class="redesign-badge" id="controlTargetCount">0 điểm đèn</span>
-                  <a class="history-link" href="map.html" aria-label="Xem bản đồ"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"></path><path d="M9 3v15M15 6v15"></path></svg> Xem bản đồ</a>
-                </div>
-              </div>
-              <p class="table-caption" id="controlLampSummary">Chọn một đối tượng để xem các điểm đèn trực thuộc.</p>
-              <div class="redesign-table-wrap">
-                <table class="redesign-table">
-                  <thead><tr><th>Mã đèn</th><th>Vị trí</th><th>Trạng thái</th><th>Mức sáng</th><th>Kết nối</th></tr></thead>
-                  <tbody id="controlLightsBody"><tr><td class="empty-state" colspan="5">Chọn đối tượng để xem các điểm đèn.</td></tr></tbody>
-                </table>
-              </div>
+            <div class="hes-ctrl-badge-tcp">
+              <span class="hes-status-dot-inline" id="ctrlTcpDot" style="background-color: #10B981;"></span>
+              <span id="ctrlTcpBadge">Đang đồng bộ thiết bị...</span>
             </div>
 
-            <div class="redesign-confirm">
-              <div class="confirm-top">
-                <div class="confirm-heading">
-                  <span class="heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 2-7 20-4-9-9-4Z"></path><path d="M22 2 11 13"></path></svg></span>
-                  <strong>Xác nhận lệnh điều khiển</strong>
-                </div>
-                <span class="confirm-target" id="controlConfirmTarget">Chọn đối tượng</span>
-              </div>
-              <div class="confirm-bottom">
-                <button type="button" id="controlCancelCommand">Bỏ qua</button>
-                <button type="button" id="controlSendCommand" disabled>✓&nbsp; Phát lệnh</button>
-              </div>
-            </div>
-          </section>
+            <button type="button" class="hes-btn-tree-refresh" id="btnRefreshTree">
+              <svg viewBox="0 0 24 24">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <polyline points="1 20 1 14 7 14"></polyline>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+              </svg>
+              <span>Làm mới cây</span>
+            </button>
+          </div>
         </div>
-      </main>
 
-      <main class="page-content control-legacy" aria-hidden="true">
-        <!-- Page Title & Header Actions -->
-        <section class="control-header-row">
-          <div class="header-title-box">
-            <div class="control-title-wrap">
-              <h2 class="page-main-title">Điều khiển chiếu sáng</h2>
-              <span class="online-pill-badge">
-                <span class="pulse-dot-blue"></span>
-                <span id="controlApiStatus">Đang kết nối Backend...</span>
-              </span>
+        <!-- B. Bố cục chính 3 cột: Cây thiết bị | Chi tiết đối tượng | Bảng điều khiển lệnh -->
+        <div class="hes-ctrl-grid">
+          <!-- CỘT 1: CÂY THIẾT BỊ HỆ THỐNG -->
+          <div class="hes-ctrl-card">
+            <div>
+              <div class="hes-ctrl-card-header">
+                <div class="hes-ctrl-card-title-group">
+                  <svg viewBox="0 0 24 24">
+                    <rect x="2" y="3" width="6" height="6" rx="1"></rect>
+                    <rect x="16" y="3" width="6" height="6" rx="1"></rect>
+                    <rect x="9" y="15" width="6" height="6" rx="1"></rect>
+                    <path d="M5 9v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"></path>
+                    <line x1="12" y1="14" x2="12" y2="15"></line>
+                  </svg>
+                  <h3 class="hes-ctrl-card-title">CÂY THIẾT BỊ HỆ THỐNG</h3>
+                </div>
+                <span class="hes-badge-primary-top" id="treeSummaryBadge">Đang tải...</span>
+              </div>
+
+              <div class="hes-tree-search-box">
+                <span class="hes-tree-search-icon">
+                  <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                </span>
+                <input type="text" id="treeSearchInput" placeholder="Tìm kiếm theo mã tủ, tuyến, đèn..." autocomplete="off">
+              </div>
+
+              <div class="hes-tree-scroll-area" id="deviceTreeRoot">
+                <div style="padding: 30px 16px; text-align: center; color: #94A3B8; font-size: 13px;">
+                  Đang đồng bộ cây phân cấp từ cơ sở dữ liệu...
+                </div>
+              </div>
             </div>
-            <p class="page-subtitle">Giám sát và gửi lệnh điều khiển tức thời cho các tuyến và cụm đèn đô thị</p>
-          </div>
-        </section>
 
-        <!-- ==================== 3-COLUMN MAIN GRID ==================== -->
-        <div class="control-main-grid">
-          <!-- ==================== COLUMN 1: ĐỐI TƯỢNG & LỆNH ĐIỀU KHIỂN ==================== -->
-          <div class="ctrl-col-1">
-            <!-- Card 1: Chọn đối tượng điều khiển -->
-            <section class="ctrl-card">
-              <div class="ctrl-card-header">
-                <div class="ctrl-card-title-group">
-                  <div class="ctrl-header-icon">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <line x1="4" y1="21" x2="4" y2="14"></line>
-                      <line x1="4" y1="10" x2="4" y2="3"></line>
-                      <line x1="12" y1="21" x2="12" y2="12"></line>
-                      <line x1="12" y1="8" x2="12" y2="3"></line>
-                      <line x1="20" y1="21" x2="20" y2="16"></line>
-                      <line x1="20" y1="12" x2="20" y2="3"></line>
-                      <line x1="1" y1="14" x2="7" y2="14"></line>
-                      <line x1="9" y1="8" x2="15" y2="8"></line>
-                      <line x1="17" y1="16" x2="23" y2="16"></line>
-                    </svg>
-                  </div>
-                  <h3 class="ctrl-card-title">Đối tượng điều khiển</h3>
-                </div>
-                <span class="ctrl-badge-subtle" id="badgeSelectedCount">12 đang chọn</span>
-              </div>
-
-              <!-- Scope Segmented Buttons -->
-              <div class="scope-segmented-switcher" id="scopeSwitcher">
-                <button type="button" class="scope-tab-btn active" data-scope="area">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-3"/>
-                  </svg>
-                  <span>Tủ điện</span>
-                </button>
-                <button type="button" class="scope-tab-btn" data-scope="route">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="6" cy="19" r="3"></circle>
-                    <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"></path>
-                    <circle cx="18" cy="5" r="3"></circle>
-                  </svg>
-                  <span>Tuyến</span>
-                </button>
-                <button type="button" class="scope-tab-btn" data-scope="lamp">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
-                    <path d="M9 18h6M10 22h4"/>
-                  </svg>
-                  <span>Điểm đèn</span>
-                </button>
-              </div>
-
-              <!-- Form Selects -->
-              <div class="ctrl-form-stack">
-                <div class="ctrl-field-group">
-                  <label class="ctrl-field-label-row">Khu vực / Phường</label>
-                  <div class="ctrl-select-wrapper">
-                    <select class="ctrl-select" id="selectDistrict" aria-label="Khu vực chiếu sáng"></select>
-                    <span class="ctrl-select-caret">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <polyline points="6 9 12 15 18 9"></polyline>
-                      </svg>
-                    </span>
-                  </div>
-                </div>
-
-                <div class="ctrl-field-group">
-                  <label class="ctrl-field-label-row">Tủ chiếu sáng</label>
-                  <div class="ctrl-select-wrapper">
-                    <select class="ctrl-select" id="selectCabinet" aria-label="Tủ chiếu sáng"></select>
-                    <span class="ctrl-select-caret">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <polyline points="6 9 12 15 18 9"></polyline>
-                      </svg>
-                    </span>
-                  </div>
-                </div>
-
-                <div class="ctrl-field-group">
-                  <label class="ctrl-field-label-row">Tuyến chiếu sáng</label>
-                  <div class="ctrl-select-wrapper">
-                    <select class="ctrl-select" id="selectRoute" aria-label="Tuyến chiếu sáng"></select>
-                    <span class="ctrl-select-caret">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <polyline points="6 9 12 15 18 9"></polyline>
-                      </svg>
-                    </span>
-                  </div>
-                </div>
-
-                <div class="ctrl-field-group">
-                  <div class="ctrl-field-label-row">
-                    <span>Bộ lọc điểm đèn</span>
-                    <button type="button" class="btn-text-subtle" id="btnSelectAllFilters" style="text-transform: none; font-size: 11px;">Chọn tất cả</button>
-                  </div>
-                  <div class="ctrl-select-wrapper">
-                    <select class="ctrl-select" id="selectFilterScope">
-                      <option value="selected" selected>Điểm đèn được chọn</option>
-                      <option value="all">Toàn bộ 185 điểm đèn</option>
-                      <option value="even">Chỉ điểm đèn số chẵn</option>
-                      <option value="odd">Chỉ điểm đèn số lẻ</option>
-                    </select>
-                    <span class="ctrl-select-caret">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <polyline points="6 9 12 15 18 9"></polyline>
-                      </svg>
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <!-- Card 2: Khối Lệnh Điều Khiển -->
-            <section class="ctrl-card">
-              <div class="ctrl-card-header">
-                <div class="ctrl-card-title-group">
-                  <div class="ctrl-header-icon amber-tint">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                    </svg>
-                  </div>
-                  <h3 class="ctrl-card-title">Lệnh điều khiển</h3>
-                </div>
-                <span class="ctrl-badge-info">12 đèn</span>
-              </div>
-
-              <!-- 3 Quick Action Buttons: Bật / Tắt / Reset -->
-              <div class="quick-commands-grid">
-                <button type="button" class="cmd-action-btn cmd-btn-turn-on" id="btnTurnOn">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
-                    <path d="M9 18h6M10 22h4"/>
-                  </svg>
-                  <span class="cmd-title">Bật</span>
-                  <span class="cmd-sub">100% sáng</span>
-                </button>
-
-                <button type="button" class="cmd-action-btn cmd-btn-turn-off" id="btnTurnOff">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
-                    <line x1="12" y1="2" x2="12" y2="12"></line>
-                  </svg>
-                  <span class="cmd-title">Tắt</span>
-                  <span class="cmd-sub">Nghỉ điện</span>
-                </button>
-
-                <button type="button" class="cmd-action-btn cmd-btn-reset" id="btnResetGateway">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polyline points="23 4 23 10 17 10"></polyline>
-                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
-                  </svg>
-                  <span class="cmd-title">Reset</span>
-                  <span class="cmd-sub">Gateway</span>
-                </button>
-              </div>
-
-              <!-- Slider Điều Chỉnh Độ Sáng -->
-              <div class="brightness-slider-box">
-                <div class="slider-label-row">
-                  <span class="slider-title">Mức sáng thiết lập</span>
-                  <span class="slider-val-display"><strong id="sliderPercentVal">80</strong>%</span>
-                </div>
-                <input type="range" min="0" max="100" value="80" class="range-input" id="brightnessRange">
-                <div class="flex flex-wrap gap-2 mt-3" aria-label="Mức sáng nhanh">
-                  <button type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold" data-brightness="0">0%</button>
-                  <button type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold" data-brightness="30">30%</button>
-                  <button type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold" data-brightness="70">70%</button>
-                  <button type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold" data-brightness="100">100%</button>
-                </div>
-                <div class="slider-scale-hints">
-                  <span>Tối thiểu (0%)</span>
-                  <span>Tiết kiệm (50%)</span>
-                  <span>Cực đại (100%)</span>
-                </div>
-              </div>
-
-              <!-- Advanced Switches -->
-              <div class="toggle-options-stack">
-                <div class="toggle-option-card">
-                  <div class="toggle-info-wrap">
-                    <span class="toggle-icon-wrap">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <polyline points="12 6 12 12 16 14"></polyline>
-                      </svg>
-                    </span>
-                    <div class="toggle-text">
-                      <strong>Vận hành theo lịch</strong>
-                      <small>Áp dụng hồ sơ ban đêm</small>
-                    </div>
-                  </div>
-                  <label class="switch-wrapper">
-                    <input type="checkbox" id="switchSchedule" checked>
-                    <span class="switch-slider"></span>
-                  </label>
-                </div>
-
-                <div class="toggle-option-card">
-                  <div class="toggle-info-wrap">
-                    <span class="toggle-icon-wrap" style="color: #ea580c;">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <polyline points="12 6 12 12 14 10"></polyline>
-                      </svg>
-                    </span>
-                    <div class="toggle-text">
-                      <strong>Ghi đè tạm thời</strong>
-                      <small>Hoàn nguyên sau 15 phút</small>
-                    </div>
-                  </div>
-                  <label class="switch-wrapper">
-                    <input type="checkbox" id="switchOverride">
-                    <span class="switch-slider"></span>
-                  </label>
-                </div>
-              </div>
-            </section>
+            <div class="hes-tree-footer-info">
+              <span>Chọn 1 đối tượng: <strong>Tủ / Tuyến / Đèn</strong></span>
+              <strong style="color: #2563EB;" id="treeSelectedTypeText">--</strong>
+            </div>
           </div>
 
-          <!-- ==================== COLUMN 2: ĐIỂM ĐÈN ĐIỀU KHIỂN & XÁC NHẬN ==================== -->
-          <div class="ctrl-col-2">
-            <!-- Card 1: Bảng danh sách các điểm đèn -->
-            <section class="ctrl-card" style="padding-bottom: 8px;">
-              <div class="ctrl-card-header" style="border-bottom: 1px solid #f1f5f9; padding-bottom: 14px;">
-                <div class="ctrl-card-title-group">
-                  <div class="ctrl-header-icon">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <line x1="8" y1="6" x2="21" y2="6"></line>
-                      <line x1="8" y1="12" x2="21" y2="12"></line>
-                      <line x1="8" y1="18" x2="21" y2="18"></line>
-                      <line x1="3" y1="6" x2="3.01" y2="6"></line>
-                      <line x1="3" y1="12" x2="3.01" y2="12"></line>
-                      <line x1="3" y1="18" x2="3.01" y2="18"></line>
-                    </svg>
-                  </div>
-                  <h3 class="ctrl-card-title">Điểm đèn điều khiển</h3>
-                  <span class="ctrl-badge-info" style="margin-left: 4px;">12/185</span>
-                </div>
-                <a href="map.html" class="btn-text-subtle" style="display: flex; align-items: center; gap: 4px;">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon>
+          <!-- CỘT 2: THÔNG TIN CHI TIẾT ĐỐI TƯỢNG -->
+          <div class="hes-ctrl-card">
+            <div>
+              <div class="hes-ctrl-card-header">
+                <div class="hes-ctrl-card-title-group">
+                  <svg viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="16" x2="12" y2="12"></line>
+                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
                   </svg>
-                  <span>Xem bản đồ</span>
-                </a>
+                  <h3 class="hes-ctrl-card-title">THÔNG TIN CHI TIẾT ĐỐI TƯỢNG</h3>
+                </div>
+                <span class="hes-badge-primary-top" id="detailTargetBadge">ID: --</span>
               </div>
 
-              <!-- Table -->
-              <div class="ctrl-table-responsive">
-                <table class="ctrl-table">
-                  <thead>
-                    <tr>
-                      <th style="width: 32px;">
-                        <input type="checkbox" id="checkAllTable" checked>
-                      </th>
-                      <th>MÃ ĐÈN</th>
-                      <th>VỊ TRÍ</th>
-                      <th>TRẠNG THÁI</th>
-                      <th>MỨC SÁNG</th>
-                      <th style="text-align: right;">KẾT NỐI</th>
-                    </tr>
-                  </thead>
-                  <tbody id="tableSelectedLights">
-                    <!-- Row 1 -->
-                    <tr>
-                      <td><input type="checkbox" class="row-checkbox" checked></td>
-                      <td class="col-dev-code">DD-0876</td>
-                      <td>Ngã tư Bạch Đằng – Lê Duẩn</td>
-                      <td>
-                        <span class="badge-light-status status-on">
-                          <span class="chip-dot dot-active" style="width: 6px; height: 6px;"></span>
-                          <span>Bật</span>
-                        </span>
-                      </td>
-                      <td>
-                        <div class="progress-dim-wrap">
-                          <div class="progress-dim-bar"><div class="progress-dim-fill" style="width: 80%;"></div></div>
-                          <span class="dim-percent-num">80%</span>
-                        </div>
-                      </td>
-                      <td style="text-align: right;">
-                        <span class="online-wifi-status">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/>
-                          </svg>
-                          <span>Online</span>
-                        </span>
-                      </td>
-                    </tr>
-
-                    <!-- Row 2 -->
-                    <tr>
-                      <td><input type="checkbox" class="row-checkbox" checked></td>
-                      <td class="col-dev-code">DD-0877</td>
-                      <td>Đường Bạch Đằng (Cột 02)</td>
-                      <td>
-                        <span class="badge-light-status status-on">
-                          <span class="chip-dot dot-active" style="width: 6px; height: 6px;"></span>
-                          <span>Bật</span>
-                        </span>
-                      </td>
-                      <td>
-                        <div class="progress-dim-wrap">
-                          <div class="progress-dim-bar"><div class="progress-dim-fill" style="width: 80%;"></div></div>
-                          <span class="dim-percent-num">80%</span>
-                        </div>
-                      </td>
-                      <td style="text-align: right;">
-                        <span class="online-wifi-status">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/>
-                          </svg>
-                          <span>Online</span>
-                        </span>
-                      </td>
-                    </tr>
-
-                    <!-- Row 3 -->
-                    <tr>
-                      <td><input type="checkbox" class="row-checkbox" checked></td>
-                      <td class="col-dev-code">DD-0878</td>
-                      <td>Bạch Đằng – Nguyễn Văn Linh</td>
-                      <td>
-                        <span class="badge-light-status status-on">
-                          <span class="chip-dot dot-active" style="width: 6px; height: 6px;"></span>
-                          <span>Bật</span>
-                        </span>
-                      </td>
-                      <td>
-                        <div class="progress-dim-wrap">
-                          <div class="progress-dim-bar"><div class="progress-dim-fill" style="width: 80%;"></div></div>
-                          <span class="dim-percent-num">80%</span>
-                        </div>
-                      </td>
-                      <td style="text-align: right;">
-                        <span class="online-wifi-status">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/>
-                          </svg>
-                          <span>Online</span>
-                        </span>
-                      </td>
-                    </tr>
-
-                    <!-- Row 4 -->
-                    <tr>
-                      <td><input type="checkbox" class="row-checkbox" checked></td>
-                      <td class="col-dev-code">DD-0879</td>
-                      <td>Đường Trần Hưng Đạo (Cột 08)</td>
-                      <td>
-                        <span class="badge-light-status status-on">
-                          <span class="chip-dot dot-active" style="width: 6px; height: 6px;"></span>
-                          <span>Bật</span>
-                        </span>
-                      </td>
-                      <td>
-                        <div class="progress-dim-wrap">
-                          <div class="progress-dim-bar"><div class="progress-dim-fill" style="width: 80%;"></div></div>
-                          <span class="dim-percent-num">80%</span>
-                        </div>
-                      </td>
-                      <td style="text-align: right;">
-                        <span class="online-wifi-status">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/>
-                          </svg>
-                          <span>Online</span>
-                        </span>
-                      </td>
-                    </tr>
-
-                    <!-- Row 5 -->
-                    <tr>
-                      <td><input type="checkbox" class="row-checkbox" checked></td>
-                      <td class="col-dev-code orange-code">DD-0881</td>
-                      <td>Đường Điện Biên Phủ (Cột 12)</td>
-                      <td>
-                        <span class="badge-light-status status-off">
-                          <span class="chip-dot dot-warning" style="width: 6px; height: 6px;"></span>
-                          <span>Tắt</span>
-                        </span>
-                      </td>
-                      <td>
-                        <div class="progress-dim-wrap">
-                          <div class="progress-dim-bar"><div class="progress-dim-fill" style="width: 0%;"></div></div>
-                          <span class="dim-percent-num" style="color: var(--text-light);">0%</span>
-                        </div>
-                      </td>
-                      <td style="text-align: right;">
-                        <span class="online-wifi-status">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/>
-                          </svg>
-                          <span>Online</span>
-                        </span>
-                      </td>
-                    </tr>
-
-                    <!-- Row 6 -->
-                    <tr>
-                      <td><input type="checkbox" class="row-checkbox" checked></td>
-                      <td class="col-dev-code">DD-0882</td>
-                      <td>Đường Võ Nguyên Giáp (Cột 04)</td>
-                      <td>
-                        <span class="badge-light-status status-on">
-                          <span class="chip-dot dot-active" style="width: 6px; height: 6px;"></span>
-                          <span>Bật</span>
-                        </span>
-                      </td>
-                      <td>
-                        <div class="progress-dim-wrap">
-                          <div class="progress-dim-bar"><div class="progress-dim-fill" style="width: 80%;"></div></div>
-                          <span class="dim-percent-num">80%</span>
-                        </div>
-                      </td>
-                      <td style="text-align: right;">
-                        <span class="online-wifi-status">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/>
-                          </svg>
-                          <span>Online</span>
-                        </span>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            <!-- Card 2: Xác nhận lệnh phát thanh -->
-            <section class="confirm-action-card" id="confirmActionCard">
-              <div class="confirm-header-row">
-                <div class="confirm-left-info">
-                  <div class="confirm-icon-box">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <line x1="22" y1="2" x2="11" y2="13"></line>
-                      <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+              <div class="hes-hero-lamp-box" id="detailHeroBox">
+                <div class="hes-hero-left">
+                  <div class="hes-lamp-avatar" id="detailHeroAvatar">
+                    <svg viewBox="0 0 24 24">
+                      <path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7z"></path>
+                      <line x1="9" y1="21" x2="15" y2="21"></line>
                     </svg>
                   </div>
                   <div>
-                    <h4 class="confirm-text-title">Xác nhận lệnh phát thanh</h4>
-                    <p class="confirm-text-sub">Gửi lệnh tức thời: <strong id="confirmCmdLabel">BẬT 12 điểm đèn</strong></p>
+                    <div class="hes-hero-label" id="detailHeroStatusLabel">TRẠNG THÁI HOẠT ĐỘNG</div>
+                    <div class="hes-hero-status-val" id="detailLampStatus">
+                      <span class="hes-status-dot-inline" style="background-color: #94A3B8;"></span>
+                      <span>ĐANG CẬP NHẬT</span>
+                    </div>
                   </div>
                 </div>
-                <span class="confirm-badge-param" id="confirmBadgeParam">Bạch Đằng • 80%</span>
+                <div class="hes-hero-right">
+                  <div class="hes-hero-label">MỨC ĐIỀU TIẾT (DIM)</div>
+                  <div class="hes-hero-dim-val" id="detailDimVal">-- %</div>
+                </div>
               </div>
 
-              <div class="confirm-actions-row">
-                <button type="button" class="btn-skip-action" id="btnSkipCommand">Bỏ qua</button>
-                <button type="button" class="btn-execute-action" id="btnExecuteCommand">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                  <span>Phát lệnh</span>
-                </button>
+              <div class="hes-attr-table">
+                <div class="hes-attr-row">
+                  <span class="hes-attr-label">
+                    <svg viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+                    Mã thiết bị:
+                  </span>
+                  <span class="hes-attr-val" id="attrCode" style="color: #2563EB; font-weight: 700;">--</span>
+                </div>
+                <div class="hes-attr-row">
+                  <span class="hes-attr-label">
+                    <svg viewBox="0 0 24 24"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg>
+                    Tên thiết bị:
+                  </span>
+                  <span class="hes-attr-val" id="attrName">--</span>
+                </div>
+                <div class="hes-attr-row">
+                  <span class="hes-attr-label">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path></svg>
+                    Phân cấp &amp; Thuộc tính:
+                  </span>
+                  <span class="hes-attr-val" id="attrType">--</span>
+                </div>
+                <div class="hes-attr-row">
+                  <span class="hes-attr-label">
+                    <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                    Công suất tiêu thụ:
+                  </span>
+                  <span class="hes-attr-val" id="attrPower">--</span>
+                </div>
+                <div class="hes-attr-row">
+                  <span class="hes-attr-label">
+                    <svg viewBox="0 0 24 24"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"></path></svg>
+                    Thông số đo kèm theo:
+                  </span>
+                  <span class="hes-attr-val" id="attrTemp">--</span>
+                </div>
+                <div class="hes-attr-row" style="border-bottom: none;">
+                  <span class="hes-attr-label">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                    Dữ liệu đo gần nhất:
+                  </span>
+                  <span class="hes-attr-val" id="attrLastSeen" style="color: #64748B;">--</span>
+                </div>
               </div>
-            </section>
+
+              <div class="hes-load-gauge-wrap">
+                <div class="hes-gauge-label-row">
+                  <span>Mức điều tiết công suất (Tải định mức)</span>
+                  <strong style="color: #2563EB;" id="gaugePercentText">0%</strong>
+                </div>
+                <div class="hes-gauge-track-lg">
+                  <div class="hes-gauge-fill-lg" id="gaugeFillBar" style="width: 0%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="hes-tree-footer-info">
+              <span>Giao thức: <strong>SCADA TCP / REST API</strong></span>
+              <span>Hệ thống: <strong>Live Sync</strong></span>
+            </div>
           </div>
 
-          <!-- ==================== COLUMN 3: LỆNH GẦN ĐÂY ==================== -->
-          <div class="ctrl-col-3">
-            <section class="ctrl-card" style="height: 100%;">
-              <div class="ctrl-card-header" style="border-bottom: 1px solid #f1f5f9; padding-bottom: 14px;">
-                <div class="ctrl-card-title-group">
-                  <div class="ctrl-header-icon">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <circle cx="12" cy="12" r="10"></circle>
-                      <polyline points="12 6 12 12 16 14"></polyline>
-                    </svg>
-                  </div>
-                  <h3 class="ctrl-card-title">Lệnh gần đây</h3>
+          <!-- CỘT 3: BẢNG ĐIỀU KHIỂN LỆNH -->
+          <div class="hes-ctrl-card">
+            <div>
+              <div class="hes-ctrl-card-header">
+                <div class="hes-ctrl-card-title-group">
+                  <svg viewBox="0 0 24 24">
+                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                  </svg>
+                  <h3 class="hes-ctrl-card-title">BẢNG ĐIỀU KHIỂN LỆNH</h3>
                 </div>
-                <a href="#all-commands" class="btn-text-subtle" style="display: flex; align-items: center; gap: 4px;">
-                  <span>Tất cả</span>
-                  <span>→</span>
-                </a>
+                <span class="hes-badge-admin-only" id="ctrlPanelRoleTag">ADMIN / VẬN HÀNH</span>
               </div>
 
-              <!-- Timeline event list -->
-              <div class="recent-commands-list">
-                <!-- Event 1 -->
-                <div class="timeline-event-card">
-                  <div class="event-meta-top">
-                    <span class="event-time-code">14:28 • Tuyến Bạch Đằng</span>
-                    <span class="event-status-tag status-success">Thành công</span>
+              <div class="hes-cmd-layout">
+                <div class="hes-cmd-col-left">
+                  <div class="hes-safety-box">
+                    <div class="hes-safety-title">
+                      <svg viewBox="0 0 24 24">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                      </svg>
+                      <span>Cơ chế an toàn 2 lớp (Safety Interlock)</span>
+                    </div>
+                    <div class="hes-safety-desc" id="ctrlTargetNotice">
+                      Chọn một Tủ, Tuyến hoặc Điểm đèn trong cây bên trái để phát lệnh điều khiển qua mạng SCADA.
+                    </div>
                   </div>
-                  <strong class="event-desc-title">Bật 12 điểm đèn (80%)</strong>
+
+                  <div class="hes-offline-warn" id="ctrlOfflineWarning">
+                    ⚠️ <strong>Cảnh báo:</strong> Tủ điều khiển hiện đang <strong>Mất kết nối TCP (Offline)</strong>. Lệnh sẽ lưu vào hàng đợi SQL và phát khi tủ kết nối lại.
+                  </div>
+
+                  <div class="hes-target-summary">
+                    <span style="color: #64748B; font-weight: 600;">MỤC TIÊU LỆNH:</span>
+                    <strong id="ctrlTargetLabel" style="color: #073B63; font-size: 12.5px; text-align: right; flex: 1;">Chưa chọn đối tượng</strong>
+                  </div>
+
+                  <div class="hes-section-label">ĐIỀU KHIỂN ĐÓNG CẮT NGUỒN ĐIỆN:</div>
+                  <div class="hes-switch-btn-grid">
+                    <button type="button" class="hes-btn-power hes-btn-turn-on" id="btnPowerOn">
+                      <div class="hes-btn-power-title">
+                        <svg viewBox="0 0 24 24">
+                          <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+                          <line x1="12" y1="2" x2="12" y2="12"></line>
+                        </svg>
+                        <span id="btnPowerOnText">BẬT THIẾT BỊ</span>
+                      </div>
+                    </button>
+
+                    <button type="button" class="hes-btn-power hes-btn-turn-off" id="btnPowerOff">
+                      <div class="hes-btn-power-title">
+                        <svg viewBox="0 0 24 24">
+                          <line x1="1" y1="1" x2="23" y2="23"></line>
+                          <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
+                          <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
+                          <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+                          <line x1="12" y1="20" x2="12.01" y2="20"></line>
+                        </svg>
+                        <span id="btnPowerOffText">TẮT THIẾT BỊ</span>
+                      </div>
+                      <div class="hes-btn-power-sub">LỆNH: CẮT TẢI</div>
+                    </button>
+                  </div>
                 </div>
 
-                <!-- Event 2 -->
-                <div class="timeline-event-card">
-                  <div class="event-meta-top">
-                    <span class="event-time-code">14:15 • Phường Hải Châu</span>
-                    <span class="event-status-tag status-success">Thành công</span>
-                  </div>
-                  <strong class="event-desc-title">Điều chỉnh mức sáng 50%</strong>
-                </div>
+                <div class="hes-dim-setting-box">
+                  <div>
+                    <div class="hes-dim-header-row">
+                      <span class="hes-dim-title">
+                        <svg viewBox="0 0 24 24">
+                          <circle cx="12" cy="12" r="3"></circle>
+                          <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+                        </svg>
+                        <span>Cài đặt mức sáng (DIM):</span>
+                      </span>
+                      <div class="hes-dim-stepper">
+                        <input type="number" id="dimNumberInput" min="0" max="100" value="70">
+                        <span>%</span>
+                      </div>
+                    </div>
 
-                <!-- Event 3 -->
-                <div class="timeline-event-card">
-                  <div class="event-meta-top">
-                    <span class="event-time-code">13:42 • Phường Hòa Cường</span>
-                    <span class="event-status-tag status-success">Thành công</span>
+                    <div class="hes-slider-container">
+                      <div class="hes-slider-wrap">
+                        <input type="range" class="hes-range-slider" id="dimRangeSlider" min="0" max="100" value="70" style="--dim-level: 70%;">
+                      </div>
+                      <div class="hes-slider-ticks">
+                        <button type="button" data-dim-level="0">0%</button>
+                        <button type="button" data-dim-level="25">25%</button>
+                        <button type="button" data-dim-level="50">50%</button>
+                        <button type="button" data-dim-level="75">75%</button>
+                        <button type="button" data-dim-level="100">100%</button>
+                      </div>
+                    </div>
                   </div>
-                  <strong class="event-desc-title">Tắt 5 điểm đèn</strong>
-                </div>
 
-                <!-- Event 4 (Pending) -->
-                <div class="timeline-event-card">
-                  <div class="event-meta-top">
-                    <span class="event-time-code">11:18 • Tuyến Điện Biên Phủ</span>
-                    <span class="event-status-tag status-pending">
-                      <span class="chip-dot dot-active" style="width: 5px; height: 5px;"></span>
-                      <span>Đang chờ</span>
-                    </span>
-                  </div>
-                  <strong class="event-desc-title">Đặt mức sáng 30%</strong>
-                </div>
-
-                <!-- Event 5 (Failed) -->
-                <div class="timeline-event-card">
-                  <div class="event-meta-top">
-                    <span class="event-time-code">09:21 • Phường Thanh Khê</span>
-                    <span class="event-status-tag status-failed">Lỗi gateway</span>
-                  </div>
-                  <strong class="event-desc-title">Tắt 3 điểm đèn (Timeout)</strong>
+                  <button type="button" class="hes-btn-send-dim" id="btnSendDim">
+                    <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                    <span id="btnSendDimLabel">GỬI LỆNH DIM (70%)</span>
+                  </button>
                 </div>
               </div>
+            </div>
 
-              <!-- Footer stat -->
-              <div class="timeline-footer-stat">
-                <span>Tỷ lệ hoàn thành 24h</span>
-                <strong>98.4%</strong>
+            <div class="hes-tree-footer-info">
+              <span>API: <strong>POST /api/LenhDieuKhien</strong></span>
+              <span>Kênh: <strong>SmartLight SCADA</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- C. HÀNG 2: BẢNG NHẬT KÝ LỆNH ĐIỀU KHIỂN THỜI GIAN THỰC -->
+        <div class="hes-table-card">
+          <div class="hes-table-toolbar">
+            <div class="hes-table-title-group">
+              <div class="hes-dash-icon-box" style="width: 30px; height: 30px;">
+                <svg viewBox="0 0 24 24" style="width: 15px; height: 15px;"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
               </div>
-            </section>
+              <h3 class="hes-card-title">NHẬT KÝ LỆNH ĐIỀU KHIỂN THỜI GIAN THỰC</h3>
+              <span class="hes-badge-primary-top">Đồng bộ tự động</span>
+            </div>
+
+            <div class="hes-table-actions">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 12px; color: #64748B; font-weight: 600;">Lọc đối tượng:</span>
+                <select class="hes-elec-select" id="filterTargetLog">
+                  <option value="ALL">Tất cả thiết bị</option>
+                </select>
+              </div>
+              <button type="button" class="hes-btn-filter" id="btnExportCmdCsv">
+                <svg viewBox="0 0 24 24">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Xuất CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <div style="overflow-x: auto; width: 100%;">
+            <table class="hes-data-table" id="cmdLogTable">
+              <thead>
+                <tr>
+                  <th>MÃ LỆNH</th>
+                  <th>THIẾT BỊ ĐÍCH</th>
+                  <th style="text-align: center;">HÀNH ĐỘNG</th>
+                  <th style="text-align: center;">MỨC SÁNG</th>
+                  <th style="text-align: center;">THỜI GIAN GỬI</th>
+                  <th style="text-align: center;">TRẠNG THÁI LỆNH</th>
+                  <th>KẾT QUẢ / PHẢN HỒI</th>
+                  <th>NGƯỜI GỬI</th>
+                </tr>
+              </thead>
+              <tbody id="cmdLogTableBody">
+                <tr>
+                  <td colspan="8" style="text-align: center; color: #94A3B8; padding: 24px;">
+                    Đang tải lịch sử lệnh điều khiển từ CSDL...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </main>
     </div>
   </div>
 
-  <!-- Toast Notification Container -->
-  <div class="toast-container" id="toastContainer"></div>
+  <!-- MODAL XÁC NHẬN AN TOÀN 2 LỚP -->
+  <div class="hes-modal-backdrop" id="safetyModalBackdrop">
+    <div class="hes-modal-dialog">
+      <div class="hes-modal-header">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+        </svg>
+        <h4 class="hes-modal-title">XÁC NHẬN PHÁT LỆNH ĐIỀU KHIỂN SCADA</h4>
+      </div>
+      <div class="hes-modal-body">
+        <div>Bạn đang yêu cầu phát tín hiệu điều khiển tức thời tới thiết bị hiện trường:</div>
 
-  <!-- Mobile Overlay Backdrop -->
+        <div class="hes-modal-cmd-preview">
+          <div class="hes-modal-cmd-row">
+            <span style="color: #64748B;">Thiết bị nhận:</span>
+            <strong id="modalTargetCode" style="text-align: right;">--</strong>
+          </div>
+          <div class="hes-modal-cmd-row">
+            <span style="color: #64748B;">Lệnh thực thi:</span>
+            <strong id="modalCmdType" style="color: #2563EB;">--</strong>
+          </div>
+          <div class="hes-modal-cmd-row">
+            <span style="color: #64748B;">Phương thức truyền:</span>
+            <span>SCADA API → HES TCP Core</span>
+          </div>
+        </div>
+
+        <div id="modalOfflineWarning" style="display: none; color: #DC2626; font-size: 12px; margin-top: 8px; font-weight: 600;">
+          ⚠️ Chú ý: Tủ điều khiển hiện đang Mất kết nối TCP. Lệnh sẽ chuyển sang trạng thái "Đang chờ" và tự động phát khi tủ kết nối lại.
+        </div>
+      </div>
+      <div class="hes-modal-footer">
+        <button type="button" class="hes-btn-modal-cancel" id="btnModalCancel">Hủy bỏ</button>
+        <button type="button" class="hes-btn-modal-confirm" id="btnModalConfirm">Xác nhận phát lệnh</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
   <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
-  <!-- Control Script -->
   <script src="js/api-config.js"></script>
   <script src="js/control.js"></script>
 </body>

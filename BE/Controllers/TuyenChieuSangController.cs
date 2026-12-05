@@ -110,12 +110,12 @@ public class TuyenChieuSangController : ControllerBase
         }
     }
 
-    // POST: api/TuyenChieuSang (Admin & Operator)
+    // POST: api/TuyenChieuSang
     [HttpPost]
     public async Task<ActionResult<TuyenChieuSang>> Create([FromBody] TuyenChieuSang model)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN, RbacHelper.ROLE_OPERATOR }, "Thêm mới tuyến chiếu sáng");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_ROUTES, requireUpdate: true, "Thêm mới tuyến chiếu sáng");
         if (forbidden != null) return forbidden;
 
         if (string.IsNullOrWhiteSpace(model.MaTuyen) || string.IsNullOrWhiteSpace(model.MaTu))
@@ -160,12 +160,12 @@ public class TuyenChieuSangController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = model.MaTuyen }, model);
     }
 
-    // PUT: api/TuyenChieuSang/TCS00001 (Admin & Operator)
+    // PUT: api/TuyenChieuSang/TCS00001
     [HttpPut("{id}")]
     public async Task<ActionResult<TuyenChieuSang>> Update(string id, [FromBody] UpdateTuyenChieuSangRequest model)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN, RbacHelper.ROLE_OPERATOR }, "Cập nhật thông tin tuyến chiếu sáng");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_ROUTES, requireUpdate: true, "Cập nhật thông tin tuyến chiếu sáng");
         if (forbidden != null) return forbidden;
 
         var item = await _context.TuyenChieuSang.FirstOrDefaultAsync(x => x.MaTuyen == id);
@@ -216,12 +216,12 @@ public class TuyenChieuSangController : ControllerBase
         return Ok(item);
     }
 
-    // DELETE: api/TuyenChieuSang/TCS00001 (Admin & Operator)
+    // DELETE: api/TuyenChieuSang/TCS00001
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(string id)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN, RbacHelper.ROLE_OPERATOR }, "Xóa tuyến chiếu sáng");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_ROUTES, requireUpdate: true, "Xóa tuyến chiếu sáng");
         if (forbidden != null) return forbidden;
 
         var item = await _context.TuyenChieuSang.FirstOrDefaultAsync(x => x.MaTuyen == id);

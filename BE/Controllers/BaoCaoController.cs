@@ -27,8 +27,6 @@ public class BaoCaoController : ControllerBase
         "Tổng hợp vận hành", "Tiêu thụ điện năng", "Sự cố thiết bị", "Phân bổ khu vực"
     };
 
-    private static readonly int[] RolesAllowed = { RbacHelper.ROLE_ADMIN, RbacHelper.ROLE_OPERATOR };
-
     private readonly SmartLightDbContext _context;
 
     public BaoCaoController(SmartLightDbContext context)
@@ -93,6 +91,32 @@ public class BaoCaoController : ControllerBase
         public Dictionary<string, int> SuCoTheoKhuVuc { get; set; } = new();
     }
 
+    private async Task<(Dictionary<string, string> TuyenMap, Dictionary<string, string> DenToTuyen)> GetTopologyMapsAsync()
+    {
+        var tuyenToTu = await _context.TuyenChieuSang.AsNoTracking()
+            .Select(t => new { t.MaTuyen, t.MaTu }).ToListAsync();
+        var tuyenMap = tuyenToTu.ToDictionary(x => x.MaTuyen.Trim(), x => x.MaTu.Trim());
+        var denToTuyen = (await _context.DiemDen.AsNoTracking()
+            .Select(d => new { d.MaDen, d.MaTuyen }).ToListAsync())
+            .ToDictionary(x => x.MaDen.Trim(), x => x.MaTuyen.Trim());
+        return (tuyenMap, denToTuyen);
+    }
+
+    private static string? ResolveCabinetId(
+        string? maTu,
+        string? maTuyen,
+        string? maDen,
+        Dictionary<string, string> tuyenMap,
+        Dictionary<string, string> denToTuyen)
+    {
+        var tu = string.IsNullOrWhiteSpace(maTu) ? null : maTu.Trim();
+        if (tu == null && !string.IsNullOrWhiteSpace(maTuyen))
+            tuyenMap.TryGetValue(maTuyen.Trim(), out tu);
+        if (tu == null && !string.IsNullOrWhiteSpace(maDen) && denToTuyen.TryGetValue(maDen.Trim(), out var tuyen))
+            tuyenMap.TryGetValue(tuyen, out tu);
+        return tu;
+    }
+
     private async Task<Snapshot> BuildSnapshotAsync(DateTime from, DateTime to, HashSet<string>? cabinets, Dictionary<string, string> tuToKv)
     {
         var snap = new Snapshot();
@@ -126,19 +150,11 @@ public class BaoCaoController : ControllerBase
             .Select(c => new { c.MaTu, c.MaTuyen, c.MaDen })
             .ToListAsync();
 
-        var tuyenToTu = await _context.TuyenChieuSang.AsNoTracking()
-            .Select(t => new { t.MaTuyen, t.MaTu }).ToListAsync();
-        var tuyenMap = tuyenToTu.ToDictionary(x => x.MaTuyen.Trim(), x => x.MaTu.Trim());
-        var denToTuyen = (await _context.DiemDen.AsNoTracking()
-            .Select(d => new { d.MaDen, d.MaTuyen }).ToListAsync())
-            .ToDictionary(x => x.MaDen.Trim(), x => x.MaTuyen.Trim());
+        var (tuyenMap, denToTuyen) = await GetTopologyMapsAsync();
 
         foreach (var a in alerts)
         {
-            var tu = a.MaTu?.Trim();
-            if (tu == null && a.MaTuyen != null) tuyenMap.TryGetValue(a.MaTuyen.Trim(), out tu);
-            if (tu == null && a.MaDen != null && denToTuyen.TryGetValue(a.MaDen.Trim(), out var tuyen)) tuyenMap.TryGetValue(tuyen, out tu);
-
+            var tu = ResolveCabinetId(a.MaTu, a.MaTuyen, a.MaDen, tuyenMap, denToTuyen);
             if (cabinets != null && (tu == null || !cabinets.Contains(tu))) continue;
             snap.SuCo++;
             var kv = tu != null && tuToKv.TryGetValue(tu, out var k) ? k : "?";
@@ -159,7 +175,7 @@ public class BaoCaoController : ControllerBase
     [HttpGet("tong-quan")]
     public async Task<ActionResult> TongQuan([FromQuery] DateTime? tuNgay, [FromQuery] DateTime? denNgay, [FromQuery] string? maKhuVuc)
     {
-        var (_, forbidden) = await RbacHelper.EnforceRolesAsync(_context, Request, RolesAllowed, "Xem báo cáo thống kê");
+        var (_, forbidden) = await RbacHelper.EnforcePermissionAsync(_context, Request, RbacHelper.PERM_REPORTS, requireUpdate: false, "Xem báo cáo thống kê");
         if (forbidden != null) return forbidden;
 
         var (from, to) = NormalizeRange(tuNgay, denNgay);
@@ -207,11 +223,16 @@ public class BaoCaoController : ControllerBase
         }
         else
         {
-            foreach (var g in current.TheoNgay.GroupBy(x => new DateTime(x.Key.Year, x.Key.Month, 1)).OrderBy(g => g.Key))
+            var byMonth = current.TheoNgay
+                .GroupBy(x => new DateTime(x.Key.Year, x.Key.Month, 1))
+                .ToDictionary(g => g.Key, g => g.Sum(x => x.Value));
+            var startMonth = new DateTime(from.Year, from.Month, 1);
+            var endMonth = new DateTime(to.Year, to.Month, 1);
+            for (var m = startMonth; m <= endMonth; m = m.AddMonths(1))
             {
-                var daysInMonth = DateTime.DaysInMonth(g.Key.Year, g.Key.Month);
-                series.Add(new { nhan = $"T.{g.Key.Month}", ngay = g.Key.ToString("yyyy-MM-01"),
-                    thucTe = Math.Round(g.Sum(x => x.Value), 1), keHoach = Math.Round(keHoachNgay * daysInMonth, 1) });
+                var daysInMonth = DateTime.DaysInMonth(m.Year, m.Month);
+                series.Add(new { nhan = $"T.{m.Month}", ngay = m.ToString("yyyy-MM-01"),
+                    thucTe = Math.Round(byMonth.GetValueOrDefault(m), 1), keHoach = Math.Round(keHoachNgay * daysInMonth, 1) });
             }
         }
 
@@ -263,7 +284,7 @@ public class BaoCaoController : ControllerBase
         [FromQuery] DateTime? tuNgay, [FromQuery] DateTime? denNgay,
         [FromQuery] string? tuKhoa, [FromQuery] int page = 1, [FromQuery] int pageSize = 4)
     {
-        var (_, forbidden) = await RbacHelper.EnforceRolesAsync(_context, Request, RolesAllowed, "Xem danh sách báo cáo");
+        var (_, forbidden) = await RbacHelper.EnforcePermissionAsync(_context, Request, RbacHelper.PERM_REPORTS, requireUpdate: false, "Xem danh sách báo cáo");
         if (forbidden != null) return forbidden;
 
         page = Math.Max(1, page);
@@ -324,7 +345,7 @@ public class BaoCaoController : ControllerBase
     [HttpPost("tao-bao-cao")]
     public async Task<ActionResult> TaoBaoCao([FromBody] TaoBaoCaoRequest req)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(_context, Request, RolesAllowed, "Tạo báo cáo thống kê");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(_context, Request, RbacHelper.PERM_REPORTS, requireUpdate: true, "Tạo báo cáo thống kê");
         if (forbidden != null) return forbidden;
 
         var ten = (req.Ten ?? "").Trim();
@@ -374,12 +395,17 @@ public class BaoCaoController : ControllerBase
         });
     }
 
-    // ---------------------------------------------------------------- GET xuat (CSV)
-    // GET: api/BaoCao/xuat?loai=Tiêu thụ điện năng&tuNgay=...&denNgay=...&maKhuVuc=...
+    // ---------------------------------------------------------------- GET xuat (CSV / JSON)
+    // GET: api/BaoCao/xuat?loai=Tiêu thụ điện năng&tuNgay=...&denNgay=...&maKhuVuc=...&format=csv|json
     [HttpGet("xuat")]
-    public async Task<IActionResult> Xuat([FromQuery] string? loai, [FromQuery] DateTime? tuNgay, [FromQuery] DateTime? denNgay, [FromQuery] string? maKhuVuc)
+    public async Task<IActionResult> Xuat(
+        [FromQuery] string? loai,
+        [FromQuery] DateTime? tuNgay,
+        [FromQuery] DateTime? denNgay,
+        [FromQuery] string? maKhuVuc,
+        [FromQuery] string? format = null)
     {
-        var (_, forbidden) = await RbacHelper.EnforceRolesAsync(_context, Request, RolesAllowed, "Xuất báo cáo thống kê");
+        var (_, forbidden) = await RbacHelper.EnforcePermissionAsync(_context, Request, RbacHelper.PERM_REPORTS, requireUpdate: false, "Xuất báo cáo thống kê");
         if (forbidden != null) return forbidden;
 
         loai = string.IsNullOrWhiteSpace(loai) ? LoaiBaoCao[0] : loai.Trim();
@@ -387,12 +413,62 @@ public class BaoCaoController : ControllerBase
 
         var (from, to) = NormalizeRange(tuNgay, denNgay);
         var area = CleanArea(maKhuVuc);
+        var areaLabel = area;
         var cabinets = await GetCabinetIdsAsync(area);
         var tuToKv = (await _context.TuChieuSang.AsNoTracking().Where(t => !t.DaXoa)
             .Select(t => new { t.MaTu, t.MaKhuVuc }).ToListAsync())
             .ToDictionary(x => x.MaTu.Trim(), x => x.MaKhuVuc.Trim());
         var nameMap = (await _context.KhuVuc.AsNoTracking().Select(k => new { k.MaKhuVuc, k.TenPhuongXa }).ToListAsync())
             .ToDictionary(x => x.MaKhuVuc.Trim(), x => x.TenPhuongXa);
+        areaLabel = area != null ? nameMap.GetValueOrDefault(area, area) : "Toàn thành phố";
+
+        var snap = await BuildSnapshotAsync(from, to, cabinets, tuToKv);
+        var (tuyenMap, denToTuyen) = await GetTopologyMapsAsync();
+
+        var filteredAlerts = new List<(string ThoiGian, string ThietBi, string NoiDung, string MucDo, string TrangThai)>();
+        if (loai == "Sự cố thiết bị" || loai == "Tổng hợp vận hành")
+        {
+            var alerts = await _context.CanhBao.AsNoTracking()
+                .Where(c => c.ThoiGianPhatSinh >= from && c.ThoiGianPhatSinh <= to)
+                .OrderByDescending(c => c.ThoiGianPhatSinh).Take(1000).ToListAsync();
+            foreach (var a in alerts)
+            {
+                var tu = ResolveCabinetId(a.MaTu, a.MaTuyen, a.MaDen, tuyenMap, denToTuyen);
+                if (cabinets != null && (tu == null || !cabinets.Contains(tu))) continue;
+                filteredAlerts.Add((
+                    a.ThoiGianPhatSinh.ToString("dd/MM/yyyy HH:mm"),
+                    a.MaDen?.Trim() ?? a.MaTuyen?.Trim() ?? tu ?? "",
+                    a.NoiDung,
+                    a.MucDo switch { 3 => "Nghiêm trọng", 2 => "Cảnh báo", _ => "Thông tin" },
+                    a.TrangThaiXuLy switch { 2 => "Đã xử lý", 1 => "Đang xử lý", _ => "Mới" }
+                ));
+            }
+        }
+
+        if (string.Equals(format?.Trim(), "json", StringComparison.OrdinalIgnoreCase))
+        {
+            return Ok(new
+            {
+                loai,
+                kyDuLieu = FormatKy(from, to),
+                khuVuc = areaLabel,
+                thoiDiemXuat = DateTime.Now.ToString("dd/MM/yyyy HH:mm"),
+                tongDienNang = Math.Round(snap.DienNang, 2),
+                dienNangTheoNgay = snap.TheoNgay.OrderBy(x => x.Key)
+                    .Select(d => new { ngay = d.Key.ToString("dd/MM/yyyy"), dienNang = Math.Round(d.Value, 2) }).ToList(),
+                tongSuCo = snap.SuCo,
+                suCoTheoKhuVuc = snap.SuCoTheoKhuVuc.OrderByDescending(x => x.Value)
+                    .Select(kv => new { khuVuc = nameMap.GetValueOrDefault(kv.Key, "Chưa xác định"), soCa = kv.Value }).ToList(),
+                danhSachSuCo = filteredAlerts.Select(x => new
+                {
+                    thoiGian = x.ThoiGian,
+                    thietBi = x.ThietBi,
+                    noiDung = x.NoiDung,
+                    mucDo = x.MucDo,
+                    trangThai = x.TrangThai
+                }).ToList()
+            });
+        }
 
         var sb = new StringBuilder();
         void Row(params object?[] cells) =>
@@ -400,11 +476,9 @@ public class BaoCaoController : ControllerBase
 
         Row("Báo cáo", loai);
         Row("Kỳ dữ liệu", FormatKy(from, to));
-        Row("Khu vực", area != null ? nameMap.GetValueOrDefault(area, area) : "Toàn thành phố");
+        Row("Khu vực", areaLabel);
         Row("Thời điểm xuất", DateTime.Now.ToString("dd/MM/yyyy HH:mm"));
         sb.AppendLine();
-
-        var snap = await BuildSnapshotAsync(from, to, cabinets, tuToKv);
 
         if (loai == "Tiêu thụ điện năng" || loai == "Tổng hợp vận hành")
         {
@@ -427,19 +501,10 @@ public class BaoCaoController : ControllerBase
 
             if (loai == "Sự cố thiết bị" || loai == "Tổng hợp vận hành")
             {
-                var alerts = await _context.CanhBao.AsNoTracking()
-                    .Where(c => c.ThoiGianPhatSinh >= from && c.ThoiGianPhatSinh <= to)
-                    .OrderByDescending(c => c.ThoiGianPhatSinh).Take(1000).ToListAsync();
                 Row("Thời gian", "Thiết bị", "Nội dung", "Mức độ", "Trạng thái xử lý");
-                foreach (var a in alerts)
+                foreach (var item in filteredAlerts)
                 {
-                    var tu = a.MaTu?.Trim();
-                    if (cabinets != null && tu != null && !cabinets.Contains(tu)) continue;
-                    Row(a.ThoiGianPhatSinh.ToString("dd/MM/yyyy HH:mm"),
-                        a.MaDen?.Trim() ?? a.MaTuyen?.Trim() ?? tu ?? "",
-                        a.NoiDung,
-                        a.MucDo switch { 3 => "Nghiêm trọng", 2 => "Cảnh báo", _ => "Thông tin" },
-                        a.TrangThaiXuLy switch { 2 => "Đã xử lý", 1 => "Đang xử lý", _ => "Mới" });
+                    Row(item.ThoiGian, item.ThietBi, item.NoiDung, item.MucDo, item.TrangThai);
                 }
             }
         }

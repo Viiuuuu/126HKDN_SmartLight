@@ -71,12 +71,12 @@ public class LenhDieuKhienController : ControllerBase
         return Ok(item);
     }
 
-    // POST: api/LenhDieuKhien (Admin & Operator)
+    // POST: api/LenhDieuKhien
     [HttpPost]
     public async Task<ActionResult<LenhDieuKhien>> Create([FromBody] CreateLenhDieuKhienRequest request)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN, RbacHelper.ROLE_OPERATOR }, "Gửi lệnh điều khiển chiếu sáng");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_CONTROL, requireUpdate: true, "Gửi lệnh điều khiển chiếu sáng");
         if (forbidden != null) return forbidden;
 
         var targetCount = new[] { request.MaTu, request.MaTuyen, request.MaDen }.Count(value => !string.IsNullOrWhiteSpace(value));
@@ -125,115 +125,46 @@ public class LenhDieuKhienController : ControllerBase
             return BadRequest(new { message = "Không xác định được người dùng đang đăng nhập; hãy đăng nhập lại bằng tài khoản hợp lệ." });
         }
 
-        if (request.MaTu is not null &&
-            !await _context.TuChieuSang.AnyAsync(item => item.MaTu == request.MaTu && !item.DaXoa))
+        var maTu = string.IsNullOrWhiteSpace(request.MaTu) ? null : request.MaTu.Trim();
+        var maTuyen = string.IsNullOrWhiteSpace(request.MaTuyen) ? null : request.MaTuyen.Trim();
+        var maDen = string.IsNullOrWhiteSpace(request.MaDen) ? null : request.MaDen.Trim();
+
+        if (maTu is not null &&
+            !await _context.TuChieuSang.AnyAsync(item => item.MaTu == maTu && !item.DaXoa))
         {
-            return BadRequest(new { message = $"Không tìm thấy tủ chiếu sáng '{request.MaTu}'." });
+            return BadRequest(new { message = $"Không tìm thấy tủ chiếu sáng '{maTu}'." });
         }
 
-        if (request.MaTuyen is not null &&
-            !await _context.TuyenChieuSang.AnyAsync(item => item.MaTuyen == request.MaTuyen && !item.DaXoa))
+        if (maTuyen is not null &&
+            !await _context.TuyenChieuSang.AnyAsync(item => item.MaTuyen == maTuyen && !item.DaXoa))
         {
-            return BadRequest(new { message = $"Không tìm thấy tuyến chiếu sáng '{request.MaTuyen}'." });
+            return BadRequest(new { message = $"Không tìm thấy tuyến chiếu sáng '{maTuyen}'." });
         }
 
-        if (request.MaDen is not null &&
-            !await _context.DiemDen.AnyAsync(item => item.MaDen == request.MaDen && !item.DaXoa))
+        if (maDen is not null &&
+            !await _context.DiemDen.AnyAsync(item => item.MaDen == maDen && !item.DaXoa))
         {
-            return BadRequest(new { message = $"Không tìm thấy điểm đèn '{request.MaDen}'." });
+            return BadRequest(new { message = $"Không tìm thấy điểm đèn '{maDen}'." });
         }
 
         var command = new LenhDieuKhien
         {
-            MaTu = request.MaTu,
-            MaTuyen = request.MaTuyen,
-            MaDen = request.MaDen,
+            MaTu = maTu,
+            MaTuyen = maTuyen,
+            MaDen = maDen,
             HanhDong = action,
             MucSang = request.MucSang,
             NguonLenh = 1,
-            TrangThaiLenh = 1, // 1: Da tiep nhan / Dang thuc hien
+            TrangThaiLenh = 0, // 0: Cho SmartLight.HesService gui qua TCP xuong thiet bi
             ThoiGianTao = DateTime.Now,
-            ThoiGianGui = DateTime.Now,
+            ThoiGianGui = null,
             MaNguoiDung = userId
         };
 
         _context.LenhDieuKhien.Add(command);
-
-        // Cap nhat ngay trang thai thiet bi trong co so du lieu
-        if (request.MaDen is not null)
-        {
-            var lamp = await _context.DiemDen.FirstOrDefaultAsync(x => x.MaDen == request.MaDen && !x.DaXoa);
-            if (lamp != null)
-            {
-                if (action == "BAT")
-                {
-                    lamp.TrangThaiHoatDong = 1;
-                    lamp.DoSang = 100;
-                }
-                else if (action == "TAT")
-                {
-                    lamp.TrangThaiHoatDong = 2;
-                    lamp.DoSang = 0;
-                }
-                else if (action == "DIM" && request.MucSang.HasValue)
-                {
-                    lamp.TrangThaiHoatDong = request.MucSang.Value > 0 ? (byte)1 : (byte)2;
-                    lamp.DoSang = request.MucSang.Value;
-                }
-                lamp.NgayCapNhat = DateTime.Now;
-            }
-        }
-        else if (request.MaTuyen is not null)
-        {
-            var route = await _context.TuyenChieuSang.FirstOrDefaultAsync(x => x.MaTuyen == request.MaTuyen && !x.DaXoa);
-            if (route != null)
-            {
-                if (action == "BAT")
-                {
-                    route.TrangThaiHoatDong = 1;
-                    route.MucSangHienTai = 100;
-                }
-                else if (action == "TAT")
-                {
-                    route.TrangThaiHoatDong = 2;
-                    route.MucSangHienTai = 0;
-                }
-                else if (action == "DIM" && request.MucSang.HasValue)
-                {
-                    route.TrangThaiHoatDong = request.MucSang.Value > 0 ? (byte)1 : (byte)2;
-                    route.MucSangHienTai = request.MucSang.Value;
-                }
-                route.NgayCapNhat = DateTime.Now;
-
-                // Dong bo cac den truc thuoc tuyen
-                var routeLamps = await _context.DiemDen.Where(d => d.MaTuyen == route.MaTuyen && !d.DaXoa).ToListAsync();
-                foreach (var l in routeLamps)
-                {
-                    if (action == "BAT") { l.TrangThaiHoatDong = 1; l.DoSang = 100; }
-                    else if (action == "TAT") { l.TrangThaiHoatDong = 2; l.DoSang = 0; }
-                    else if (action == "DIM" && request.MucSang.HasValue)
-                    {
-                        l.TrangThaiHoatDong = request.MucSang.Value > 0 ? (byte)1 : (byte)2;
-                        l.DoSang = request.MucSang.Value;
-                    }
-                    l.NgayCapNhat = DateTime.Now;
-                }
-            }
-        }
-        else if (request.MaTu is not null)
-        {
-            var cabinet = await _context.TuChieuSang.FirstOrDefaultAsync(x => x.MaTu == request.MaTu && !x.DaXoa);
-            if (cabinet != null)
-            {
-                if (action == "BAT") cabinet.TrangThaiNguon = "ON";
-                else if (action == "TAT") cabinet.TrangThaiNguon = "OFF";
-                cabinet.NgayCapNhat = DateTime.Now;
-            }
-        }
-
         await _context.SaveChangesAsync();
 
-        var targetCode = request.MaTu ?? request.MaTuyen ?? request.MaDen;
+        var targetCode = maTu ?? maTuyen ?? maDen;
         await RbacHelper.LogActivityAsync(
             _context, userId, "DIEU_KHIEN_CHIEU_SANG", "LenhDieuKhien", targetCode,
             $"Gửi lệnh điều khiển [{action}{(request.MucSang.HasValue ? $" {request.MucSang}%" : "")}] tới thiết bị {targetCode}.");

@@ -76,12 +76,12 @@ public class TuChieuSangController : ControllerBase
         }
     }
 
-    // POST: api/TuChieuSang (Admin & Operator)
+    // POST: api/TuChieuSang
     [HttpPost]
     public async Task<ActionResult<TuChieuSang>> Create([FromBody] TuChieuSang model)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN, RbacHelper.ROLE_OPERATOR }, "Thêm mới tủ chiếu sáng");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_CABINETS, requireUpdate: true, "Thêm mới tủ chiếu sáng");
         if (forbidden != null) return forbidden;
 
         if (string.IsNullOrWhiteSpace(model.MaTu) || string.IsNullOrWhiteSpace(model.MaKhuVuc))
@@ -117,12 +117,12 @@ public class TuChieuSangController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = model.MaTu }, model);
     }
 
-    // PUT: api/TuChieuSang/TC00001 (Admin & Operator)
+    // PUT: api/TuChieuSang/TC00001
     [HttpPut("{id}")]
     public async Task<ActionResult<TuChieuSang>> Update(string id, [FromBody] UpdateTuChieuSangRequest model)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN, RbacHelper.ROLE_OPERATOR }, "Cập nhật thông tin tủ chiếu sáng");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_CABINETS, requireUpdate: true, "Cập nhật thông tin tủ chiếu sáng");
         if (forbidden != null) return forbidden;
 
         var item = await _context.TuChieuSang.FirstOrDefaultAsync(x => x.MaTu == id);
@@ -174,12 +174,12 @@ public class TuChieuSangController : ControllerBase
         return Ok(item);
     }
 
-    // DELETE: api/TuChieuSang/TC00001 (Admin & Operator)
+    // DELETE: api/TuChieuSang/TC00001
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(string id)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN, RbacHelper.ROLE_OPERATOR }, "Xóa tủ chiếu sáng");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_CABINETS, requireUpdate: true, "Xóa tủ chiếu sáng");
         if (forbidden != null) return forbidden;
 
         var item = await _context.TuChieuSang.FirstOrDefaultAsync(x => x.MaTu == id);

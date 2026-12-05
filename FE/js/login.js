@@ -223,6 +223,7 @@ document.addEventListener('DOMContentLoaded', () => {
         role: roleStandard,
         maVaiTro: result.maVaiTro,
         maKhuVuc: result.maKhuVuc,
+        danhSachQuyen: Array.isArray(result.danhSachQuyen) ? result.danhSachQuyen : [],
         token: result.token,
         loginTime: new Date().toISOString(),
         expiresAt: result.thoiGianHetHan

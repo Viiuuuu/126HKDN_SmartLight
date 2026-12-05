@@ -206,18 +206,14 @@ public class PhienDangNhapController : ControllerBase
             .Select(r => r.TenVaiTro)
             .FirstOrDefaultAsync() ?? RbacHelper.GetDefaultRoleName(user.MaVaiTro);
 
-        var danhSachQuyen = await (
-            from vq in _context.VaiTroQuyenHan.AsNoTracking()
-            join q in _context.QuyenHan.AsNoTracking() on vq.MaQuyenHan equals q.MaQuyenHan
-            where vq.MaVaiTro == user.MaVaiTro && !q.DaXoa
-            select new QuyenHanSessionDto
-            {
-                MaQuyenHan = q.MaQuyenHan,
-                TenQuyenHan = q.TenQuyenHan,
-                DuocXem = true,
-                DuocCapNhat = user.MaVaiTro == RbacHelper.ROLE_ADMIN || vq.DuocCapNhat
-            }
-        ).ToListAsync();
+        var rawPerms = await RbacHelper.GetRolePermissionsAsync(_context, user.MaVaiTro);
+        var danhSachQuyen = rawPerms.Select(p => new QuyenHanSessionDto
+        {
+            MaQuyenHan = p.MaQuyenHan,
+            TenQuyenHan = p.TenQuyenHan,
+            DuocXem = p.DuocXem,
+            DuocCapNhat = p.DuocCapNhat
+        }).ToList();
 
         // 6. ATTT Cấp độ 3: Ghi nhận nhật ký kiểm toán (Audit Trail)
         _context.NhatKyHeThong.Add(new NhatKyHeThong
@@ -261,18 +257,14 @@ public class PhienDangNhapController : ControllerBase
         }
 
         var user = caller.User!;
-        var danhSachQuyen = await (
-            from vq in _context.VaiTroQuyenHan.AsNoTracking()
-            join q in _context.QuyenHan.AsNoTracking() on vq.MaQuyenHan equals q.MaQuyenHan
-            where vq.MaVaiTro == user.MaVaiTro && !q.DaXoa
-            select new QuyenHanSessionDto
-            {
-                MaQuyenHan = q.MaQuyenHan,
-                TenQuyenHan = q.TenQuyenHan,
-                DuocXem = true,
-                DuocCapNhat = user.MaVaiTro == RbacHelper.ROLE_ADMIN || vq.DuocCapNhat
-            }
-        ).ToListAsync();
+        var rawPerms = await RbacHelper.GetRolePermissionsAsync(_context, user.MaVaiTro);
+        var danhSachQuyen = rawPerms.Select(p => new QuyenHanSessionDto
+        {
+            MaQuyenHan = p.MaQuyenHan,
+            TenQuyenHan = p.TenQuyenHan,
+            DuocXem = p.DuocXem,
+            DuocCapNhat = p.DuocCapNhat
+        }).ToList();
 
         return Ok(new
         {

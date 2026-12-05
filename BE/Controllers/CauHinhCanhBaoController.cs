@@ -43,14 +43,15 @@ public class CauHinhCanhBaoController : ControllerBase
         return Ok(item);
     }
 
-    // POST: api/CauHinhCanhBao (Admin & Operator)
+    // POST: api/CauHinhCanhBao
     [HttpPost]
     public async Task<ActionResult<CauHinhCanhBao>> Create([FromBody] CauHinhCanhBao model)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
             _context,
             Request,
-            new[] { RbacHelper.ROLE_ADMIN, RbacHelper.ROLE_OPERATOR },
+            RbacHelper.PERM_ALERTS,
+            requireUpdate: true,
             "Thêm cấu hình cảnh báo");
         if (forbidden != null) return forbidden;
 
@@ -77,14 +78,15 @@ public class CauHinhCanhBaoController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = model.MaCauHinh }, model);
     }
 
-    // PUT: api/CauHinhCanhBao/1 (Admin & Operator)
+    // PUT: api/CauHinhCanhBao/1
     [HttpPut("{id:int}")]
     public async Task<ActionResult<CauHinhCanhBao>> Update(int id, [FromBody] CauHinhCanhBao model)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
             _context,
             Request,
-            new[] { RbacHelper.ROLE_ADMIN, RbacHelper.ROLE_OPERATOR },
+            RbacHelper.PERM_ALERTS,
+            requireUpdate: true,
             "Cập nhật cấu hình cảnh báo");
         if (forbidden != null) return forbidden;
 

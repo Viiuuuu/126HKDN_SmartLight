@@ -460,30 +460,6 @@
         </div>
     </div>
 
-    <!-- ==========================================================================
-         F. FOOTER STATUS STRIP THEO CHUẨN SCADA
-         ========================================================================== -->
-    <div class="hes-bottom-status-strip">
-        <div class="hes-bottom-status-left">
-            <span class="hes-status-dot-green"></span>
-            <span class="hes-engine-badge">Engine .NET 8.0</span>
-            <span class="hes-badge-arch">x64</span>
-            <span class="hes-gateway-text">HES Gateway Server v3.4.1</span>
-        </div>
-        <div class="hes-bottom-status-middle">
-            <span>HES Service: Hoạt động liên tục (PID: 4092)</span>
-            <span class="hes-status-sep">&bull;</span>
-            <span>SQL Server: Đã kết nối (dbSmartLight)</span>
-            <span class="hes-status-sep">&bull;</span>
-            <span>TCP Server: Đang lắng nghe Port 8088 (3 Tủ Online)</span>
-            <span class="hes-status-sep">&bull;</span>
-            <span id="hesLastSyncTime">Đồng bộ lần cuối: 14:32:05 24/10/2024</span>
-        </div>
-        <div class="hes-bottom-status-right">
-            <span class="hes-badge-ready">READY</span>
-        </div>
-    </div>
-
     <!-- Script tương tác tức thời cho trang giám sát thông số điện -->
     <script type="text/javascript">
         function viewRecordDetail(recordId) {

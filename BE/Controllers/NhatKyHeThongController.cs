@@ -28,17 +28,25 @@ public class NhatKyHeThongController : ControllerBase
         [FromQuery] byte? ketQua,
         [FromQuery] int? limit)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context,
-            Request,
-            new[] { RbacHelper.ROLE_ADMIN, RbacHelper.ROLE_OPERATOR },
-            "Xem nhật ký hoạt động");
-        if (forbidden != null) return forbidden;
+        var caller = await RbacHelper.ResolveCallerAsync(_context, Request);
+        if (caller.ErrorResult != null) return caller.ErrorResult;
+
+        bool canViewAllLogs = caller.User == null
+            || caller.IsAdmin
+            || await RbacHelper.HasPermissionAsync(_context, caller.MaVaiTro, RbacHelper.PERM_USERS, requireUpdate: false);
+
+        if (caller.User != null && !canViewAllLogs && !caller.IsOperator)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = $"Vai trò [{caller.RoleName}] không có quyền xem nhật ký hoạt động hệ thống."
+            });
+        }
 
         var query = _context.NhatKyHeThong.AsNoTracking().AsQueryable();
 
-        // Nếu là Nhân viên vận hành, bắt buộc giới hạn trong phạm vi tài khoản cá nhân
-        if (caller.IsOperator && caller.User != null)
+        // Nếu chỉ là Nhân viên vận hành (không được cấp quyền Quản lý người dùng), chỉ xem nhật ký cá nhân
+        if (caller.User != null && !canViewAllLogs && caller.IsOperator)
         {
             var selfId = caller.User.MaNguoiDung.Trim();
             query = query.Where(x => x.MaNguoiDung == selfId);
@@ -73,12 +81,20 @@ public class NhatKyHeThongController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<NhatKyHeThong>> GetById(long id)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context,
-            Request,
-            new[] { RbacHelper.ROLE_ADMIN, RbacHelper.ROLE_OPERATOR },
-            "Xem chi tiết nhật ký hoạt động");
-        if (forbidden != null) return forbidden;
+        var caller = await RbacHelper.ResolveCallerAsync(_context, Request);
+        if (caller.ErrorResult != null) return caller.ErrorResult;
+
+        bool canViewAllLogs = caller.User == null
+            || caller.IsAdmin
+            || await RbacHelper.HasPermissionAsync(_context, caller.MaVaiTro, RbacHelper.PERM_USERS, requireUpdate: false);
+
+        if (caller.User != null && !canViewAllLogs && !caller.IsOperator)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = $"Vai trò [{caller.RoleName}] không có quyền xem chi tiết nhật ký hoạt động."
+            });
+        }
 
         var item = await _context.NhatKyHeThong.AsNoTracking().FirstOrDefaultAsync(x => x.MaNhatKy == id);
         if (item == null)
@@ -86,7 +102,7 @@ public class NhatKyHeThongController : ControllerBase
             return NotFound(new { message = $"Không tìm thấy nhật ký hệ thống với mã: {id}" });
         }
 
-        if (caller.IsOperator && caller.User != null && item.MaNguoiDung?.Trim() != caller.User.MaNguoiDung.Trim())
+        if (caller.User != null && !canViewAllLogs && caller.IsOperator && item.MaNguoiDung?.Trim() != caller.User.MaNguoiDung.Trim())
         {
             return StatusCode(StatusCodes.Status403Forbidden, new
             {

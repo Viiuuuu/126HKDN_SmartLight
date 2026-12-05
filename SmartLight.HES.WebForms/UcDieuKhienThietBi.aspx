@@ -377,30 +377,6 @@
     </div>
 
     <!-- ==========================================================================
-         D. CHÂN TRANG TRẠNG THÁI SCADA CHUẨN
-         ========================================================================== -->
-    <div class="hes-bottom-status-strip">
-        <div class="hes-bottom-status-left">
-            <span class="hes-status-dot-green"></span>
-            <span class="hes-engine-badge">Core Engine .NET 8</span>
-            <span class="hes-badge-arch" style="background-color: #ECFDF5; color: #059669;">RUNNING</span>
-            <span class="hes-gateway-text">SmartLight HES Gateway Service</span>
-        </div>
-        <div class="hes-bottom-status-middle">
-            <span>HES Service: Hoạt động liên tục</span>
-            <span class="hes-status-sep">&bull;</span>
-            <span>SQL Server: dbSmartLight</span>
-            <span class="hes-status-sep">&bull;</span>
-            <span id="hesBottomTcpInfo">TCP Server: Port 8088</span>
-            <span class="hes-status-sep">&bull;</span>
-            <span id="hesBottomSyncTime">Đồng bộ: Đang kết nối...</span>
-        </div>
-        <div class="hes-bottom-status-right">
-            <span class="hes-badge-ready">READY</span>
-        </div>
-    </div>
-
-    <!-- ==========================================================================
          E. MODAL HỘP THOẠI XÁC NHẬN AN TOÀN 2 LỚP (SAFETY INTERLOCK DIALOG)
          ========================================================================== -->
     <div class="hes-modal-backdrop" id="safetyModalBackdrop">

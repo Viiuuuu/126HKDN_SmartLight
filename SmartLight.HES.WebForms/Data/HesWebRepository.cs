@@ -148,9 +148,33 @@ namespace SmartLight.HES.WebForms.Data
             };
         }
 
+        private const string CabinetFaultSql = @"
+            CASE WHEN
+                EXISTS (
+                    SELECT 1
+                    FROM dbo.CanhBao c
+                    LEFT JOIN dbo.TuyenChieuSang cty ON c.maTuyen = cty.maTuyen AND cty.daXoa = 0
+                    LEFT JOIN dbo.DiemDen cd ON c.maDen = cd.maDen AND cd.daXoa = 0
+                    LEFT JOIN dbo.TuyenChieuSang cdty ON cd.maTuyen = cdty.maTuyen AND cdty.daXoa = 0
+                    WHERE c.trangThaiXuLy IN (0, 1)
+                      AND (c.maTu = t.maTu OR cty.maTu = t.maTu OR cdty.maTu = t.maTu)
+                )
+                OR EXISTS (
+                    SELECT 1
+                    FROM dbo.TuyenChieuSang ty
+                    WHERE ty.maTu = t.maTu AND ty.daXoa = 0 AND ty.trangThaiHoatDong = 3
+                )
+                OR EXISTS (
+                    SELECT 1
+                    FROM dbo.DiemDen d
+                    INNER JOIN dbo.TuyenChieuSang ty ON d.maTuyen = ty.maTuyen
+                    WHERE ty.maTu = t.maTu AND ty.daXoa = 0 AND d.daXoa = 0 AND d.trangThaiHoatDong = 3
+                )
+            THEN 1 ELSE 0 END";
+
         public object GetOverviewData(string keyword = null)
         {
-            var cabinets = QueryRows(@"
+            var cabinets = QueryRows($@"
                 SELECT
                     RTRIM(t.maTu) AS maTu,
                     t.tenTu,
@@ -161,6 +185,7 @@ namespace SmartLight.HES.WebForms.Data
                     t.trangThaiNguon,
                     t.cheDoVanHanh,
                     t.lanKetNoiCuoi,
+                    ({CabinetFaultSql}) AS coSuCo,
                     dl.dienApPha1,
                     dl.dienApPha2,
                     dl.dienApPha3,
@@ -503,9 +528,10 @@ namespace SmartLight.HES.WebForms.Data
 
         public object GetDeviceTreeAndLogs()
         {
-            var cabinets = QueryRows(@"
+            var cabinets = QueryRows($@"
                 SELECT RTRIM(t.maTu) AS maTu, t.tenTu, t.diaChi, ISNULL(RTRIM(t.maThietBi), '') AS maThietBi,
                        CAST(t.trangThaiKetNoi AS INT) AS trangThaiKetNoi, t.trangThaiNguon, t.lanKetNoiCuoi,
+                       ({CabinetFaultSql}) AS coSuCo,
                        dl.congSuat, dl.dienApPha1
                 FROM dbo.TuChieuSang t
                 OUTER APPLY (
@@ -673,17 +699,43 @@ namespace SmartLight.HES.WebForms.Data
             };
         }
 
-        public object GetCommStreamData(int limit = 100, string direction = "ALL", string type = "ALL", string maTu = "")
+        public object GetCommStreamData(int? page = null, int pageSize = 10, string direction = "ALL", string type = "ALL", string maTu = "")
         {
+            pageSize = Math.Min(50, Math.Max(5, pageSize));
+
             var query = string.Format(
-                "/hes/frames?limit={0}&direction={1}&type={2}&maTu={3}",
-                Math.Min(500, Math.Max(10, limit)),
+                "/hes/frames?limit=500&direction={0}&type={1}&maTu={2}",
                 Uri.EscapeDataString(direction ?? "ALL"),
                 Uri.EscapeDataString(type ?? "ALL"),
                 Uri.EscapeDataString(maTu ?? string.Empty));
 
             var hesFrames = RequestHesJson("GET", query);
             var hesStatus = RequestHesJson("GET", "/hes/status");
+
+            var allFrames = (hesFrames != null && hesFrames["frames"] is JArray arr) ? arr : new JArray();
+            var totalRecords = allFrames.Count;
+            var totalPages = Math.Max(1, (int)Math.Ceiling((double)totalRecords / pageSize));
+            var effectivePage = (page == null || page.Value <= 0 || page.Value > totalPages)
+                ? totalPages
+                : page.Value;
+
+            var startIdx = (effectivePage - 1) * pageSize + 1;
+            var endIdx = Math.Min(totalRecords, effectivePage * pageSize);
+            var fetchCount = totalRecords > 0 ? (endIdx - startIdx + 1) : 0;
+            var offset = Math.Max(0, totalRecords - endIdx);
+
+            var pagedFrames = new JArray();
+            for (var i = 0; i < fetchCount && (offset + i) < allFrames.Count; i++)
+            {
+                pagedFrames.Add(allFrames[offset + i]);
+            }
+
+            var cabinets = QueryRows(@"
+                SELECT RTRIM(maTu) AS maTu, tenTu, ISNULL(RTRIM(maThietBi), '') AS maThietBi,
+                       CAST(trangThaiKetNoi AS INT) AS trangThaiKetNoi
+                FROM dbo.TuChieuSang
+                WHERE daXoa = 0
+                ORDER BY RTRIM(maTu) ASC;");
 
             var filterTu = string.IsNullOrWhiteSpace(maTu) ? null : maTu.Trim();
             var latestTu = QueryRows(@"
@@ -718,8 +770,13 @@ namespace SmartLight.HES.WebForms.Data
             {
                 hesOnline = hesFrames != null,
                 snapshot = hesFrames != null ? hesFrames["snapshot"] : null,
-                frames = hesFrames != null ? hesFrames["frames"] : new JArray(),
+                frames = pagedFrames,
+                totalRecords,
+                page = effectivePage,
+                totalPages,
+                pageSize,
                 sessions = hesStatus != null ? hesStatus["sessions"] : new JArray(),
+                cabinets,
                 selectedCabinet = latestTu.Count > 0 ? latestTu[0] : null,
                 contactors,
                 systemStatus = GetSystemStatus()
@@ -872,37 +929,6 @@ namespace SmartLight.HES.WebForms.Data
                 var updated = cmd.ExecuteNonQuery();
                 return new { updated };
             }
-        }
-
-        public object GetConfigState()
-        {
-            var builder = new SqlConnectionStringBuilder(_connectionString);
-            var status = GetSystemStatus();
-            var cfg = RequestHesJson("GET", "/hes/config");
-
-            return new
-            {
-                sql = new
-                {
-                    server = builder.DataSource,
-                    database = builder.InitialCatalog,
-                    integratedSecurity = builder.IntegratedSecurity,
-                    username = builder.UserID
-                },
-                hesConfig = cfg,
-                systemStatus = status
-            };
-        }
-
-        public object SaveRuntimeConfig(JObject payload)
-        {
-            var resp = RequestHesJson("POST", "/hes/config", payload);
-            return new
-            {
-                saved = resp != null,
-                hesResponse = resp,
-                systemStatus = GetSystemStatus()
-            };
         }
     }
 }

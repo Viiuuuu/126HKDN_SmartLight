@@ -3,22 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta content="width=device-width, initial-scale=1.0" name="viewport">
-  <title>Quản lý khu vực chiếu sáng - SmartLight IoT Municipal System</title>
-  
-  <!-- Google Fonts: Plus Jakarta Sans & Material Symbols Outlined -->
+  <title>Quản lý khu vực chiếu sáng - SmartLight IoT System</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
-  
-  <!-- Canonical App Styles -->
-  <script>try{const s=JSON.parse(sessionStorage.getItem('smartlight_user_session')||'{}'),r=String(s.maVaiTro||s.role||s.vaiTro||'').toLowerCase();if(r==='3'||r.includes('kỹ thuật')||r.includes('ky thuat')||r.includes('tech'))document.documentElement.dataset.rbacRole='technician';else if(r==='2'||r.includes('vận hành')||r.includes('van hanh')||r==='operator')document.documentElement.dataset.rbacRole='operator';}catch(e){}</script><link rel="stylesheet" href="css/style.css">
-  
-  <!-- Tailwind CSS CDN with configuration -->
+  <script>try{const s=JSON.parse(sessionStorage.getItem('smartlight_user_session')||'{}'),r=String(s.maVaiTro||s.role||s.vaiTro||'').toLowerCase();if(r==='3'||r.includes('kỹ thuật')||r.includes('ky thuat')||r.includes('tech'))document.documentElement.dataset.rbacRole='technician';else if(r==='2'||r.includes('vận hành')||r.includes('van hanh')||r==='operator')document.documentElement.dataset.rbacRole='operator';}catch(e){}</script>
+  <link rel="stylesheet" href="css/style.css">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
-      darkMode: "class",
       theme: {
         extend: {
           colors: {
@@ -42,17 +36,12 @@
       }
     };
   </script>
-  <!-- Areas Custom Styles -->
   <link rel="stylesheet" href="css/areas.css">
 </head>
-
 <body>
-
   <div class="dashboard-wrapper w-full flex">
-    
     <!-- ==================== SIDEBAR ==================== -->
     <aside class="sidebar" id="sidebar">
-      <!-- Brand / Logo -->
       <div class="sidebar-brand">
         <div class="brand-logo-wrap">
           <img src="images/logo.png" alt="SmartLight EVNCPC Logo" class="brand-logo-img">
@@ -64,11 +53,9 @@
         <button class="btn-close-sidebar" id="btnCloseSidebar" aria-label="Đóng menu">✕</button>
       </div>
 
-      <!-- Navigation Menus -->
       <nav class="sidebar-nav">
-        <!-- Section 1: GIÁM SÁT & ĐIỀU HÀNH -->
         <div class="nav-group">
-          <div class="nav-group-title">GIÁM SÁT & ĐIỀU HÀNH</div>
+          <div class="nav-group-title">GIÁM SÁT &amp; ĐIỀU HÀNH</div>
           <ul class="nav-list">
             <li>
               <a href="index.html" class="nav-link" data-nav="dashboard">
@@ -136,13 +123,12 @@
                   </svg>
                 </span>
                 <span class="nav-label">Cảnh báo sự cố</span>
-                <span class="nav-badge" id="sidebarAlertCount">18</span>
+                <span class="nav-badge" id="sidebarAlertCount">0</span>
               </a>
             </li>
           </ul>
         </div>
 
-        <!-- Section 2: HẠ TẦNG CHIẾU SÁNG -->
         <div class="nav-group">
           <div class="nav-group-title">HẠ TẦNG CHIẾU SÁNG</div>
           <ul class="nav-list">
@@ -201,9 +187,8 @@
           </ul>
         </div>
 
-        <!-- Section 3: QUẢN TRỊ & BÁO CÁO -->
         <div class="nav-group">
-          <div class="nav-group-title">QUẢN TRỊ & BÁO CÁO</div>
+          <div class="nav-group-title">QUẢN TRỊ &amp; BÁO CÁO</div>
           <ul class="nav-list">
             <li>
               <a href="users.html" class="nav-link" data-nav="users">
@@ -237,7 +222,7 @@
                     <line x1="6" y1="20" x2="6" y2="14"></line>
                   </svg>
                 </span>
-                <span class="nav-label">Báo cáo & thống kê</span>
+                <span class="nav-label">Báo cáo &amp; thống kê</span>
               </a>
             </li>
             <li>
@@ -255,13 +240,10 @@
         </div>
       </nav>
     </aside>
-    <!-- END: Sidebar -->
-    <!-- BEGIN: Main Content Area -->
+
+    <!-- ==================== MAIN CONTENT ==================== -->
     <div class="main-container">
-      
-      <!-- Topbar Header -->
-      <header class="topbar" data-purpose="topbar">
-        <!-- Search & Mobile Toggle in Topbar -->
+      <header class="topbar">
         <div class="topbar-left">
           <button class="mobile-menu-btn" id="btnToggleMobileSidebar" aria-label="Mở menu">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -270,53 +252,76 @@
               <line x1="3" y1="18" x2="21" y2="18"></line>
             </svg>
           </button>
-          <div class="search-box">
-            <span class="search-icon material-symbols-outlined">search</span>
-            <input id="topSearchInput" class="search-input" placeholder="Tìm nhanh trạm, tủ điện, lộ đèn, sự cố (Ctrl+K)..." type="text">
+          <div class="page-breadcrumb" style="font-size: 13px; color: #64748b;">
+            Hạ tầng chiếu sáng / <strong style="color: #0f172a;">Khu vực chiếu sáng</strong>
           </div>
         </div>
 
-        <!-- Right Side Info & Profile -->
         <div class="topbar-right">
-          <!-- System Clock -->
           <div class="system-time-display">
-            <span class="material-symbols-outlined">schedule</span>
-            <span id="liveClockDisplay">Thứ Năm, 22/10/2026</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+            <span id="liveClockDisplay">--:--:--</span>
           </div>
 
-          <!-- Notification Bell -->
-          <a href="alerts.html" class="btn-icon-topbar" title="Xem 18 cảnh báo sự cố">
-            <span class="material-symbols-outlined text-[22px]">notifications</span>
-            <span class="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white shadow-sm ring-2 ring-white">5</span>
-          </a>
+          <div class="notification-wrapper">
+            <button class="btn-icon-topbar" id="btnNotifications" aria-label="Thông báo hệ thống" title="Thông báo hệ thống">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+              </svg>
+              <span class="notification-badge-dot" style="display: none;"></span>
+            </button>
+            <div class="notification-dropdown" id="notificationDropdown">
+              <div class="dropdown-header">
+                <strong>Thông báo mới (0)</strong>
+                <button class="btn-text-subtle" id="btnMarkAllRead" type="button">Đọc tất cả</button>
+              </div>
+              <ul class="dropdown-list"></ul>
+            </div>
+          </div>
 
-          <!-- User Profile Dropdown -->
           <div class="user-profile-wrapper">
-            <div class="user-profile-btn">
+            <button class="user-profile-btn" id="btnUserProfile" aria-label="Hồ sơ người dùng">
               <div class="user-avatar">
-                <span class="material-symbols-outlined">person</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="12" cy="7" r="4"></circle>
+                </svg>
               </div>
               <div class="user-meta">
-                <div class="user-name">Nguyễn Văn Minh</div>
-                <div class="user-role">Quản trị hệ thống</div>
+                <span class="user-name" id="topbarUserName">Đang tải...</span>
+                <span class="user-role">--</span>
               </div>
-              <span class="user-action-icon material-symbols-outlined">expand_more</span>
+            </button>
+            <div class="user-dropdown" id="userDropdown">
+              <div class="user-dropdown-info">
+                <strong>--</strong>
+                <small>--</small>
+              </div>
+              <hr class="dropdown-divider">
+              <a href="#profile" class="user-menu-item">Hồ sơ cá nhân</a>
+              <a href="login.html" class="user-menu-item text-danger" id="btnLogout">Đăng xuất</a>
             </div>
           </div>
         </div>
       </header>
 
-      <!-- Scrollable Main Content -->
-      <main class="page-content flex-1 overflow-y-auto space-y-6">
-        
-        <!-- Top Action & Title Bar -->
+      <main class="page-content flex-1 overflow-y-auto space-y-5">
+        <!-- Title & Action -->
         <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 class="page-main-title">Quản lý khu vực chiếu sáng</h1>
-            <p class="text-xs text-slate-500 font-medium mt-1">Quản lý danh sách các khu vực chiếu sáng trên toàn thành phố Đà Nẵng</p>
+            <h1 class="page-main-title">Khu vực chiếu sáng</h1>
+            <p class="text-xs text-slate-500 font-medium mt-1">Chọn một khu vực để xem chi tiết danh sách tủ, tuyến chiếu sáng và điểm đèn trực thuộc.</p>
           </div>
 
-          <div>
+          <div class="flex items-center gap-2">
+            <button id="btnRefreshAreas" class="h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition-all flex items-center gap-1.5 text-xs font-semibold shadow-sm" type="button">
+              <span class="material-symbols-outlined text-[18px]">refresh</span>
+              <span>Làm mới</span>
+            </button>
             <button id="btnOpenAddAreaModal" class="h-10 px-4 rounded-xl bg-primary text-white hover:bg-primary-container transition-all flex items-center gap-1.5 shadow-sm text-xs font-bold" type="button">
               <span class="material-symbols-outlined text-[18px]">add</span>
               <span>Thêm khu vực</span>
@@ -324,259 +329,123 @@
           </div>
         </section>
 
-        <!-- KPI Metric Cards (4 Cards) -->
-        <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          <!-- Card 1: Tổng khu vực -->
-          <div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex flex-col justify-between hover:border-slate-300 transition">
-            <div class="flex items-start justify-between">
-              <div>
-                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">TỔNG KHU VỰC</span>
-                <div class="text-3xl font-extrabold text-slate-900 tracking-tight mt-1" id="statTotalAreas">6</div>
-              </div>
-              <div class="w-11 h-11 rounded-xl bg-sky-100 text-primary flex items-center justify-center shadow-sm">
-                <span class="material-symbols-outlined text-[24px]">location_on</span>
-              </div>
+        <!-- 4 Summary Cards -->
+        <section class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+          <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Tổng khu vực</span>
+              <div class="text-2xl font-extrabold text-slate-900 mt-1" id="statTotalAreas">—</div>
             </div>
-            <div class="flex items-center gap-1 mt-3 pt-2 border-t border-slate-100 text-xs text-slate-400">
-              <span>— 0% so với tháng trước</span>
+            <div class="w-10 h-10 rounded-xl bg-sky-50 text-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-[22px]">location_city</span>
             </div>
           </div>
 
-          <!-- Card 2: Đang hoạt động -->
-          <div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex flex-col justify-between hover:border-slate-300 transition">
-            <div class="flex items-start justify-between">
-              <div>
-                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">ĐANG HOẠT ĐỘNG</span>
-                <div class="text-3xl font-extrabold text-primary tracking-tight mt-1" id="statActiveAreas">5</div>
-              </div>
-              <div class="w-11 h-11 rounded-xl bg-sky-50 text-brand-600 flex items-center justify-center shadow-sm">
-                <span class="material-symbols-outlined text-[24px]">power_settings_new</span>
-              </div>
+          <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Tủ chiếu sáng</span>
+              <div class="text-2xl font-extrabold text-slate-900 mt-1" id="statTotalCabinets">—</div>
             </div>
-            <div class="flex items-center gap-1 mt-3 pt-2 border-t border-slate-100 text-xs text-emerald-600 font-semibold">
-              <span class="material-symbols-outlined text-[16px]">arrow_upward</span>
-              <span>+17% so với tháng trước</span>
+            <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <span class="material-symbols-outlined text-[22px]">electric_meter</span>
             </div>
           </div>
 
-          <!-- Card 3: Bảo trì -->
-          <div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex flex-col justify-between hover:border-slate-300 transition">
-            <div class="flex items-start justify-between">
-              <div>
-                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">BẢO TRÌ</span>
-                <div class="text-3xl font-extrabold text-amber-700 tracking-tight mt-1" id="statMaintenanceAreas">1</div>
-              </div>
-              <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shadow-sm">
-                <span class="material-symbols-outlined text-[24px]">build</span>
-              </div>
+          <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Tuyến chiếu sáng</span>
+              <div class="text-2xl font-extrabold text-slate-900 mt-1" id="statTotalRoutes">—</div>
             </div>
-            <div class="flex items-center gap-1 mt-3 pt-2 border-t border-slate-100 text-xs text-slate-400">
-              <span>— 0% so với tháng trước</span>
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <span class="material-symbols-outlined text-[22px]">alt_route</span>
             </div>
           </div>
 
-          <!-- Card 4: Có cảnh báo -->
-          <div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex flex-col justify-between hover:border-slate-300 transition">
-            <div class="flex items-start justify-between">
-              <div>
-                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">CÓ CẢNH BÁO</span>
-                <div class="text-3xl font-extrabold text-rose-600 tracking-tight mt-1" id="statAlertAreas">1</div>
-              </div>
-              <div class="w-11 h-11 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shadow-sm">
-                <span class="material-symbols-outlined text-[24px]">warning</span>
-              </div>
+          <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Điểm đèn</span>
+              <div class="text-2xl font-extrabold text-slate-900 mt-1" id="statTotalLamps">—</div>
             </div>
-            <div class="flex items-center gap-1 mt-3 pt-2 border-t border-slate-100 text-xs text-slate-400">
-              <span>— 0% so với tháng trước</span>
+            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <span class="material-symbols-outlined text-[22px]">lightbulb</span>
             </div>
           </div>
         </section>
 
-        <!-- Filter & Search Toolbar -->
-        <section class="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <!-- Search input -->
-          <div class="relative flex-1 max-w-lg">
+        <!-- Search Bar -->
+        <section class="p-3.5 bg-white rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
+          <div class="relative flex-1 max-w-md">
             <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">search</span>
-            <input id="searchAreaInput" class="w-full h-10 pl-9 pr-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 placeholder:text-slate-400 text-xs focus:outline-none focus:border-primary focus:bg-white transition" placeholder="Tìm kiếm theo mã khu vực, tên khu vực, quận/huyện..." type="text">
+            <input id="searchAreaInput" class="w-full h-9 pl-9 pr-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 placeholder:text-slate-400 text-xs focus:outline-none focus:border-primary focus:bg-white transition" placeholder="Tìm theo mã khu vực, tên phường/xã, mô tả..." type="text">
           </div>
-
-          <!-- Filters -->
-          <div class="flex items-center gap-2.5">
-            <div class="relative min-w-[160px]">
-              <select id="filterStatus" class="w-full h-10 pl-3 pr-8 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium appearance-none focus:outline-none focus:border-primary focus:bg-white cursor-pointer transition">
-                <option value="all" selected>Tất cả trạng thái</option>
-                <option value="Hoạt động">Hoạt động</option>
-                <option value="Bảo trì">Bảo trì</option>
-                <option value="Có cảnh báo">Có cảnh báo</option>
-              </select>
-              <span class="material-symbols-outlined absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-[18px]">expand_more</span>
-            </div>
-
-            <button id="btnFilterToggle" class="h-10 px-4 rounded-xl bg-sky-50 border border-sky-200 text-primary hover:bg-sky-100 transition-all flex items-center gap-1.5 text-xs font-semibold" type="button">
-              <span class="material-symbols-outlined text-[18px]">tune</span>
-              <span>Bộ lọc</span>
-            </button>
-          </div>
+          <span class="text-xs text-slate-500 font-medium" id="areaCountLabel">Đang tải...</span>
         </section>
 
-        <!-- Areas Data Table (Full Width) -->
-        <section class="w-full flex flex-col bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <!-- Areas Table -->
+        <section class="w-full bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
               <thead>
-                <tr class="bg-slate-50/80 text-slate-500 font-bold uppercase tracking-wider text-[10.5px] border-b border-slate-200/70 select-none">
-                  <th class="py-3.5 px-4 text-center w-10">
-                    <input type="checkbox" id="selectAllCheckbox" class="rounded border-slate-300 text-primary focus:ring-primary/20">
-                  </th>
-                  <th class="py-3.5 px-4 cursor-pointer hover:text-slate-800" onclick="sortTable('id')">
-                    <div class="flex items-center gap-1">MÃ KHU VỰC <span class="material-symbols-outlined text-[14px]">unfold_more</span></div>
-                  </th>
-                  <th class="py-3.5 px-4 cursor-pointer hover:text-slate-800" onclick="sortTable('name')">
-                    <div class="flex items-center gap-1">TÊN KHU VỰC <span class="material-symbols-outlined text-[14px]">unfold_more</span></div>
-                  </th>
-                  <th class="py-3.5 px-4 cursor-pointer hover:text-slate-800" onclick="sortTable('district')">
-                    <div class="flex items-center gap-1">QUẬN/HUYỆN <span class="material-symbols-outlined text-[14px]">unfold_more</span></div>
-                  </th>
-                  <th class="py-3.5 px-4 text-center cursor-pointer hover:text-slate-800" onclick="sortTable('cabinets')">
-                    <div class="flex items-center justify-center gap-1">SỐ TỦ <span class="material-symbols-outlined text-[14px]">unfold_more</span></div>
-                  </th>
-                  <th class="py-3.5 px-4 text-center cursor-pointer hover:text-slate-800" onclick="sortTable('routes')">
-                    <div class="flex items-center justify-center gap-1">SỐ TUYẾN <span class="material-symbols-outlined text-[14px]">unfold_more</span></div>
-                  </th>
-                  <th class="py-3.5 px-4 text-right cursor-pointer hover:text-slate-800" onclick="sortTable('lamps')">
-                    <div class="flex items-center justify-end gap-1">SỐ ĐIỂM ĐÈN <span class="material-symbols-outlined text-[14px]">unfold_more</span></div>
-                  </th>
-                  <th class="py-3.5 px-4 text-center cursor-pointer hover:text-slate-800" onclick="sortTable('rate')">
-                    <div class="flex items-center justify-center gap-1">TỶ LỆ HOẠT ĐỘNG <span class="material-symbols-outlined text-[14px]">unfold_more</span></div>
-                  </th>
-                  <th class="py-3.5 px-4 text-center cursor-pointer hover:text-slate-800" onclick="sortTable('alerts')">
-                    <div class="flex items-center justify-center gap-1">CẢNH BÁO <span class="material-symbols-outlined text-[14px]">unfold_more</span></div>
-                  </th>
-                  <th class="py-3.5 px-4 text-center cursor-pointer hover:text-slate-800" onclick="sortTable('status')">
-                    <div class="flex items-center justify-center gap-1">TRẠNG THÁI <span class="material-symbols-outlined text-[14px]">unfold_more</span></div>
-                  </th>
-                  <th class="py-3.5 px-4 text-center cursor-pointer hover:text-slate-800" onclick="sortTable('updated')">
-                    <div class="flex items-center justify-center gap-1">CẬP NHẬT CUỐI <span class="material-symbols-outlined text-[14px]">unfold_more</span></div>
-                  </th>
-                  <th class="py-3.5 px-4 text-center w-28">THAO TÁC</th>
+                <tr class="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider text-[10.5px] border-b border-slate-200/70">
+                  <th class="py-3.5 px-4">Mã khu vực</th>
+                  <th class="py-3.5 px-4">Tên phường / xã</th>
+                  <th class="py-3.5 px-4">Mô tả</th>
+                  <th class="py-3.5 px-4 text-center">Tủ (Online/Tổng)</th>
+                  <th class="py-3.5 px-4 text-center">Tuyến</th>
+                  <th class="py-3.5 px-4 text-center">Điểm đèn</th>
+                  <th class="py-3.5 px-4 text-center">Cảnh báo mở</th>
+                  <th class="py-3.5 px-4 text-center">Cập nhật</th>
+                  <th class="py-3.5 px-4 text-center w-28">Thao tác</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 text-slate-700" id="areasTableBody">
-                <!-- Rendered by JavaScript -->
+                <tr>
+                  <td colspan="9" class="py-10 text-center text-slate-400">Đang tải dữ liệu khu vực...</td>
+                </tr>
               </tbody>
             </table>
           </div>
-
-          <!-- Pagination Footer -->
-          <div class="p-4 px-5 bg-slate-50/50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <span class="text-xs text-slate-500">
-              Hiển thị <span class="font-bold text-slate-800" id="showingCount">1 - 6</span> của <span class="font-bold text-slate-800 pagination-footer-total">6</span> khu vực
-            </span>
-            <div class="flex items-center gap-3">
-              <div class="flex items-center gap-1.5 text-xs text-slate-500">
-                <span>Số hàng:</span>
-                <select class="h-8 px-2 rounded-lg bg-white border border-slate-200 text-xs">
-                  <option selected>10 / trang</option>
-                  <option>20 / trang</option>
-                  <option>50 / trang</option>
-                </select>
-              </div>
-              <div class="flex items-center gap-1">
-                <button class="w-8 h-8 rounded-lg flex items-center justify-center bg-white border border-slate-200 text-slate-400 disabled:opacity-40" disabled type="button">
-                  <span class="material-symbols-outlined text-[18px]">chevron_left</span>
-                </button>
-                <button class="w-8 h-8 rounded-lg flex items-center justify-center bg-primary text-white font-bold text-xs shadow-sm" type="button">
-                  1
-                </button>
-                <button class="w-8 h-8 rounded-lg flex items-center justify-center bg-white border border-slate-200 text-slate-400 disabled:opacity-40" disabled type="button">
-                  <span class="material-symbols-outlined text-[18px]">chevron_right</span>
-                </button>
-              </div>
-            </div>
-          </div>
         </section>
-
-        <!-- Footer -->
-        <footer class="pt-4 pb-6 text-center text-xs text-slate-400">
-          SmartLight IoT v1.0.0 © 2024. Tất cả quyền được bảo lưu. Hệ thống quản lý vận hành năng lượng đô thị thông minh.
-        </footer>
       </main>
     </div>
-    <!-- END: Main Content Area -->
   </div>
-  <!-- END: dashboard-wrapper -->
 
-  <!-- ==================== MODALS ==================== -->
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
-  <!-- Modal: Thêm khu vực chiếu sáng mới -->
+  <!-- Modal: Thêm / Sửa khu vực -->
   <div id="modalAddArea" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-lg bg-sky-50 text-primary flex items-center justify-center">
-            <span class="material-symbols-outlined text-[20px]">add_location_alt</span>
-          </div>
-          <div>
-            <h3 id="areaModalTitle" class="text-sm font-bold text-slate-900">Thêm khu vực chiếu sáng mới</h3>
-            <p class="text-[11px] text-slate-400">Đăng ký địa bàn quản lý chiếu sáng công cộng TP. Đà Nẵng</p>
-          </div>
-        </div>
-        <button id="btnCloseAddAreaModal" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition">✕</button>
+        <h3 id="areaModalTitle" class="text-sm font-bold text-slate-900">Thêm khu vực chiếu sáng</h3>
+        <button id="btnCloseAddAreaModal" type="button" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition">✕</button>
       </div>
 
       <form id="formAddArea" class="p-6 space-y-4">
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Mã khu vực</label>
-            <input id="areaCodeInput" type="text" required value="KV-07" class="w-full text-xs font-mono border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 focus:bg-white focus:border-primary focus:outline-none">
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Tên khu vực</label>
-            <input id="areaNameInput" type="text" required placeholder="VD: Hòa Vang..." class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:border-primary focus:outline-none">
-          </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1" for="areaCodeInput">Mã khu vực (tối đa 5 ký tự)</label>
+          <input id="areaCodeInput" type="text" required maxlength="5" placeholder="VD: KV005" class="w-full text-xs font-mono border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 focus:bg-white focus:border-primary focus:outline-none">
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Quận / Huyện phụ trách</label>
-          <select id="areaDistrictInput" class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 bg-slate-50">
-            <option>Huyện Hòa Vang</option>
-            <option>Huyện Hoàng Sa</option>
-            <option>Quận Hải Châu</option>
-            <option>Quận Sơn Trà</option>
-            <option>Quận Thanh Khê</option>
-            <option>Quận Ngũ Hành Sơn</option>
-            <option>Quận Liên Chiểu</option>
-            <option>Quận Cẩm Lệ</option>
-          </select>
+          <label class="block text-xs font-semibold text-slate-700 mb-1" for="areaNameInput">Tên phường / xã</label>
+          <input id="areaNameInput" type="text" required maxlength="100" placeholder="VD: Phường Cẩm Lệ" class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:border-primary focus:outline-none">
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Đơn vị quản trị</label>
-            <input type="text" value="Cty CP Chiếu sáng ĐT Đà Nẵng" class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2">
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Trạng thái ban đầu</label>
-            <select id="areaStatusInput" class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 bg-slate-50">
-              <option selected>Hoạt động</option>
-              <option>Bảo trì</option>
-              <option>Có cảnh báo</option>
-            </select>
-          </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1" for="areaDescInput">Mô tả</label>
+          <textarea id="areaDescInput" rows="2" maxlength="255" placeholder="Ghi chú địa bàn quản lý..." class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:border-primary focus:outline-none"></textarea>
         </div>
 
         <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
           <button type="button" id="btnCancelAddAreaModal" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Hủy</button>
-          <button id="areaSubmitButton" type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-primary hover:bg-primary-container shadow-sm">Tạo khu vực</button>
+          <button id="areaSubmitButton" type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-primary hover:bg-primary-container shadow-sm">Lưu khu vực</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Toast Notification Container -->
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- Areas Management Logic -->
   <script src="js/api-config.js"></script>
   <script src="js/areas.js"></script>
 </body>

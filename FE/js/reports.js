@@ -40,6 +40,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const generatedReports = [];
   let activeReports = [...generatedReports, ...reports];
 
+  let showAllListMode = false;
+
   function showToast(message) {
     const toast = document.createElement('div');
     toast.className = 'report-toast';
@@ -48,19 +50,52 @@ document.addEventListener('DOMContentLoaded', () => {
     window.setTimeout(() => toast.remove(), 2800);
   }
 
+  function formatDateVi(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '';
+    const [y, m, d] = iso.split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  function updateChartSubtitle() {
+    const sub = document.getElementById('energyChartSubtitle');
+    if (!sub) return;
+    if (period === '7') sub.textContent = 'Sản lượng tiêu thụ (kWh) theo 7 ngày gần nhất';
+    else if (period === '30') sub.textContent = 'Sản lượng tiêu thụ (kWh) theo 30 ngày gần nhất';
+    else if (period === 'quarter') sub.textContent = 'Sản lượng tiêu thụ (kWh) từ đầu quý đến hiện tại';
+    else if (period === 'year') sub.textContent = 'Sản lượng tiêu thụ (kWh) theo từng tháng trong năm';
+    else {
+      const from = document.getElementById('dateFrom').value;
+      const to = document.getElementById('dateTo').value;
+      sub.textContent = from && to
+        ? `Sản lượng tiêu thụ (kWh) từ ${formatDateVi(from)} đến ${formatDateVi(to)}`
+        : 'Sản lượng tiêu thụ (kWh) theo kỳ dữ liệu đã chọn';
+    }
+  }
+
   function getFilteredReports() {
+    if (showAllListMode) {
+      const query = searchQuery.toLocaleLowerCase('vi-VN');
+      return activeReports.filter(report =>
+        !query || `${report.name} ${report.type} ${report.area} ${report.creator}`.toLocaleLowerCase('vi-VN').includes(query)
+      );
+    }
+
     const type = document.getElementById('reportType').value;
     const area = document.getElementById('reportArea').value;
     const start = document.getElementById('dateFrom').value;
     const end = document.getElementById('dateTo').value;
     const query = searchQuery.toLocaleLowerCase('vi-VN');
-    return activeReports.filter(report =>
-      (!type || report.type === type) &&
-      (!area || (useBackend ? report.areaCode === area : report.area === area)) &&
-      (useBackend || !start || report.date >= start) &&
-      (useBackend || !end || report.date <= end) &&
-      (!query || `${report.name} ${report.type} ${report.area} ${report.creator}`.toLocaleLowerCase('vi-VN').includes(query))
-    );
+    return activeReports.filter(report => {
+      const rStart = report.fromDate || report.date;
+      const rEnd = report.toDate || report.date;
+      const dateMatch = (!start || !rEnd || rEnd >= start) && (!end || !rStart || rStart <= end);
+      return (
+        (!type || report.type === type) &&
+        (!area || (useBackend ? report.areaCode === area : report.area === area)) &&
+        dateMatch &&
+        (!query || `${report.name} ${report.type} ${report.area} ${report.creator}`.toLocaleLowerCase('vi-VN').includes(query))
+      );
+    });
   }
 
   function makePageButton(label, page, { active = false, disabled = false, ariaLabel = label } = {}) {
@@ -125,7 +160,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const formatCell = document.createElement('td');
         const format = document.createElement('span');
-        format.className = `format-badge${report.format === 'XLSX' ? ' xlsx' : ''}`;
+        format.className = `format-badge${report.format === 'PDF' ? '' : ' xlsx'}`;
         format.textContent = report.format;
         formatCell.appendChild(format);
         row.appendChild(formatCell);
@@ -181,7 +216,82 @@ document.addEventListener('DOMContentLoaded', () => {
       ${actual.map((value, index) => `<circle class="chart-actual-point" cx="${x(index)}" cy="${y(value)}" r="3"/>`).join('')}
       ${labels.map((label, index) => index % labelStep === 0 ? `<text class="chart-axis-label" text-anchor="middle" x="${x(index)}" y="211">${label}</text>` : '').join('')}
     `;
-    chart.setAttribute('aria-label', `Biểu đồ sản lượng điện theo khoảng ${period === '7' ? '7 ngày' : period === '30' ? '30 ngày' : period === 'quarter' ? 'quý này' : 'năm nay'}`);
+    chart.setAttribute('aria-label', `Biểu đồ sản lượng điện theo khoảng ${period === '7' ? '7 ngày' : period === '30' ? '30 ngày' : period === 'quarter' ? 'quý này' : period === 'year' ? 'năm nay' : 'tùy chỉnh'}`);
+    updateChartSubtitle();
+  }
+
+  const escapeHtml = str => String(str ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+  async function downloadCsvFromServer(params, downloadName) {
+    const response = await fetch(buildApiUrl('/BaoCao/xuat', params), { headers: getAuthHeaders() });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = downloadName;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function openPrintableReportWindow(reportName, payload) {
+    const win = window.open('', '_blank', 'width=960,height=740');
+    if (!win) return false;
+    const energyRows = (payload.dienNangTheoNgay || []).map(d =>
+      `<tr><td>${escapeHtml(d.ngay)}</td><td style="text-align:right">${fmtNumber(d.dienNang, 2)} kWh</td></tr>`
+    ).join('');
+    const areaRows = (payload.suCoTheoKhuVuc || []).map(a =>
+      `<tr><td>${escapeHtml(a.khuVuc)}</td><td style="text-align:right">${fmtNumber(a.soCa)} ca</td></tr>`
+    ).join('');
+    const alertRows = (payload.danhSachSuCo || []).map(s =>
+      `<tr><td>${escapeHtml(s.thoiGian)}</td><td>${escapeHtml(s.thietBi)}</td><td>${escapeHtml(s.noiDung)}</td><td>${escapeHtml(s.mucDo)}</td><td>${escapeHtml(s.trangThai)}</td></tr>`
+    ).join('');
+
+    win.document.open();
+    win.document.write(`<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>${escapeHtml(reportName)}</title>
+  <style>
+    body{font-family:'Segoe UI',Arial,sans-serif;color:#17233b;margin:28px;font-size:13px;line-height:1.45}
+    .hdr{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #203d91;padding-bottom:12px;margin-bottom:16px}
+    h1{margin:0;font-size:20px;color:#203d91}
+    .meta{color:#4b5870;font-size:12px;margin-top:4px}
+    .kpis{display:flex;gap:14px;margin-bottom:18px}
+    .kpi{flex:1;padding:10px 14px;border:1px solid #dfe6f2;border-radius:8px;background:#f7f9fd}
+    .kpi small{display:block;color:#64748b;font-size:11px;text-transform:uppercase}
+    .kpi strong{font-size:18px;color:#17233b}
+    h2{font-size:14px;margin:18px 0 8px;color:#203d91}
+    table{width:100%;border-collapse:collapse;margin-bottom:12px}
+    th,td{border:1px solid #dfe6f2;padding:6px 9px;text-align:left;font-size:12px}
+    th{background:#eef2fb;font-weight:700}
+    .no-print{margin-bottom:14px}
+    .btn-print{background:#203d91;color:#fff;border:none;padding:8px 14px;border-radius:6px;cursor:pointer;font-weight:600}
+    @media print{.no-print{display:none}body{margin:12px}}
+  </style>
+</head>
+<body>
+  <div class="no-print"><button class="btn-print" onclick="window.print()">In / Lưu thành PDF</button></div>
+  <div class="hdr">
+    <div>
+      <h1>${escapeHtml(reportName)}</h1>
+      <div class="meta">Loại: <strong>${escapeHtml(payload.loai)}</strong> | Kỳ dữ liệu: <strong>${escapeHtml(payload.kyDuLieu)}</strong> | Khu vực: <strong>${escapeHtml(payload.khuVuc)}</strong></div>
+    </div>
+    <div class="meta">Xuất lúc: ${escapeHtml(payload.thoiDiemXuat)}</div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><small>Tổng điện năng tiêu thụ</small><strong>${fmtNumber(payload.tongDienNang, 2)} kWh</strong></div>
+    <div class="kpi"><small>Tổng số sự cố phát sinh</small><strong>${fmtNumber(payload.tongSuCo)} ca</strong></div>
+  </div>
+  ${energyRows ? `<h2>Sản lượng tiêu thụ điện theo ngày</h2><table><thead><tr><th>Ngày</th><th style="text-align:right">Điện năng (kWh)</th></tr></thead><tbody>${energyRows}</tbody></table>` : ''}
+  ${areaRows ? `<h2>Phân bổ sự cố theo khu vực</h2><table><thead><tr><th>Khu vực</th><th style="text-align:right">Số sự cố</th></tr></thead><tbody>${areaRows}</tbody></table>` : ''}
+  ${alertRows ? `<h2>Chi tiết sự cố trong kỳ</h2><table><thead><tr><th>Thời gian</th><th>Thiết bị</th><th>Nội dung</th><th>Mức độ</th><th>Trạng thái</th></tr></thead><tbody>${alertRows}</tbody></table>` : ''}
+</body>
+</html>`);
+    win.document.close();
+    win.focus();
+    window.setTimeout(() => { try { win.print(); } catch {} }, 250);
+    return true;
   }
 
   async function downloadReport(report) {
@@ -192,17 +302,21 @@ document.addEventListener('DOMContentLoaded', () => {
     if (useBackend && typeof buildApiUrl === 'function') {
       try {
         const params = { loai: report.type, tuNgay: report.fromDate, denNgay: report.toDate, maKhuVuc: report.areaCode };
-        const response = await fetch(buildApiUrl('/BaoCao/xuat', params), { headers: getAuthHeaders() });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const url = URL.createObjectURL(await response.blob());
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `${report.name.replace(/[\\/:*?"<>|]/g, '-')}.csv`;
-        link.click();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        const safeName = report.name.replace(/[\\/:*?"<>|]/g, '-');
+        if (String(report.format || '').toUpperCase() === 'PDF') {
+          const payload = await window.api.get('/BaoCao/xuat', { ...params, format: 'json' });
+          if (openPrintableReportWindow(report.name, payload)) {
+            showToast(`Đã mở bản in / lưu PDF cho "${report.name}".`);
+            return;
+          }
+          await downloadCsvFromServer(params, `${safeName}.csv`);
+          showToast(`Trình duyệt chặn cửa sổ in, đã tải bản CSV thay thế cho "${report.name}".`);
+          return;
+        }
+        await downloadCsvFromServer(params, `${safeName}.csv`);
         showToast(`Đã tải báo cáo "${report.name}".`);
       } catch (error) {
-        showToast('Không tải được báo cáo từ máy chủ.');
+        showToast(error?.message || 'Không tải được báo cáo từ máy chủ.');
       }
       return;
     }
@@ -220,7 +334,21 @@ document.addEventListener('DOMContentLoaded', () => {
     showToast(`Đã tải báo cáo "${report.name}".`);
   }
 
-  function exportReports() {
+  async function exportReports() {
+    if (useBackend && typeof buildApiUrl === 'function') {
+      try {
+        const type = document.getElementById('reportType').value || 'Tổng hợp vận hành';
+        const from = document.getElementById('dateFrom').value || null;
+        const to = document.getElementById('dateTo').value || null;
+        const area = document.getElementById('reportArea').value || null;
+        const fileTag = `${from || 'all'}-${to || 'all'}`;
+        await downloadCsvFromServer({ loai: type, tuNgay: from, denNgay: to, maKhuVuc: area }, `bao-cao-${fileTag}.csv`);
+        showToast(`Đã xuất số liệu "${type}" ra tệp CSV.`);
+      } catch (error) {
+        showToast(error?.message || 'Không thể xuất file báo cáo từ máy chủ.');
+      }
+      return;
+    }
     const filtered = getFilteredReports();
     if (!filtered.length) {
       showToast('Không có báo cáo phù hợp để xuất.');
@@ -240,11 +368,28 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const dialog = document.getElementById('createReportDialog');
-  document.getElementById('btnCreateReport').addEventListener('click', () => dialog.showModal());
+  document.getElementById('btnCreateReport').addEventListener('click', () => {
+    const fromVal = document.getElementById('dateFrom').value || isoDate(new Date());
+    const toVal = document.getElementById('dateTo').value || isoDate(new Date());
+    const areaVal = document.getElementById('reportArea').value;
+    document.getElementById('newReportFrom').value = fromVal;
+    document.getElementById('newReportTo').value = toVal;
+    document.getElementById('newReportArea').value = areaVal || 'Toàn thành phố';
+    dialog.showModal();
+  });
   document.getElementById('btnCloseCreateDialog').addEventListener('click', () => dialog.close());
   document.getElementById('btnCancelCreateDialog').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) dialog.close();
+  });
   document.getElementById('createReportForm').addEventListener('submit', async event => {
     event.preventDefault();
+    const newFrom = document.getElementById('newReportFrom').value;
+    const newTo = document.getElementById('newReportTo').value;
+    if (newFrom && newTo && newFrom > newTo) {
+      showToast('Ngày bắt đầu không được lớn hơn ngày kết thúc.');
+      return;
+    }
     if (useBackend) {
       try {
         const areaSelect = document.getElementById('newReportArea');
@@ -253,11 +398,12 @@ document.addEventListener('DOMContentLoaded', () => {
           loai: document.getElementById('newReportType').value,
           dinhDang: document.getElementById('newReportFormat').value,
           maKhuVuc: areaSelect.value === 'Toàn thành phố' ? null : areaSelect.value,
-          tuNgay: document.getElementById('dateFrom').value || null,
-          denNgay: document.getElementById('dateTo').value || null
+          tuNgay: newFrom || null,
+          denNgay: newTo || null
         });
         event.target.reset();
         dialog.close();
+        showAllListMode = false;
         currentPage = 1;
         await loadReportList();
         await loadOverview();
@@ -273,8 +419,10 @@ document.addEventListener('DOMContentLoaded', () => {
       id: `new-${Date.now()}`,
       name: document.getElementById('newReportName').value.trim(),
       type: document.getElementById('newReportType').value,
-      period: 'Tùy chỉnh',
+      period: newFrom && newTo ? `${formatDateVi(newFrom)} – ${formatDateVi(newTo)}` : 'Tùy chỉnh',
       date: new Date().toISOString().slice(0, 10),
+      fromDate: newFrom || null,
+      toDate: newTo || null,
       created,
       creator: (document.querySelector('.user-profile-btn .user-name')?.textContent || 'Người dùng').trim(),
       format: document.getElementById('newReportFormat').value,
@@ -283,12 +431,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     generatedReports.unshift(report);
     activeReports = [...generatedReports, ...reports];
-    document.getElementById('reportType').value = '';
-    document.getElementById('reportArea').value = '';
-    document.getElementById('dateFrom').value = '';
-    document.getElementById('dateTo').value = '';
-    document.getElementById('topSearchInput').value = '';
-    searchQuery = '';
+    showAllListMode = true;
     currentPage = 1;
     event.target.reset();
     dialog.close();
@@ -297,18 +440,27 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   document.getElementById('btnExportReports').addEventListener('click', exportReports);
   document.getElementById('btnApplyFilters').addEventListener('click', () => {
+    showAllListMode = false;
     currentPage = 1;
     renderReports();
     if (useBackend) loadOverview();
   });
   ['reportType', 'reportArea', 'dateFrom', 'dateTo'].forEach(id => {
     document.getElementById(id).addEventListener('change', () => {
+      showAllListMode = false;
+      if (id === 'dateFrom' || id === 'dateTo') {
+        period = 'custom';
+        document.querySelectorAll('.period-buttons button').forEach(item => item.classList.remove('selected'));
+        updateChartSubtitle();
+      }
       currentPage = 1;
       renderReports();
+      if (useBackend && id !== 'reportType') loadOverview();
     });
   });
   document.querySelectorAll('.period-buttons button').forEach(button => {
     button.addEventListener('click', () => {
+      showAllListMode = false;
       period = button.dataset.period;
       document.querySelectorAll('.period-buttons button').forEach(item => item.classList.toggle('selected', item === button));
       const end = new Date();
@@ -323,14 +475,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
   document.getElementById('btnViewAllReports').addEventListener('click', () => {
+    showAllListMode = true;
     document.getElementById('reportType').value = '';
-    document.getElementById('reportArea').value = '';
-    document.getElementById('dateFrom').value = '';
-    document.getElementById('dateTo').value = '';
     document.getElementById('topSearchInput').value = '';
     searchQuery = '';
     currentPage = 1;
-    renderReports();
+    if (useBackend) loadReportList(); else renderReports();
   });
   document.getElementById('topSearchInput').addEventListener('input', event => {
     searchQuery = event.target.value.trim();
@@ -457,7 +607,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function loadReportList() {
-    const data = await window.api.get('/BaoCao/danh-sach', { pageSize: 100 });
+    const data = await window.api.get('/BaoCao/danh-sach', { pageSize: 500 });
     const fmt = value => {
       const d = new Date(value);
       const pad = n => String(n).padStart(2, '0');
@@ -503,8 +653,6 @@ document.addEventListener('DOMContentLoaded', () => {
       await loadAreaOptions();
       await loadOverview();
       useBackend = true;
-      document.getElementById('reportArea').addEventListener('change', () => loadOverview());
-      ['dateFrom', 'dateTo'].forEach(id => document.getElementById(id).addEventListener('change', () => loadOverview()));
       document.querySelector('.report-demo-note')?.remove();
       await loadReportList();
     } catch (error) {

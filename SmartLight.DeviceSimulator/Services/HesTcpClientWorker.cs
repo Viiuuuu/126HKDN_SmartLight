@@ -27,6 +27,7 @@ public sealed class HesTcpClientWorker
 
     public bool IsConnected => _isConnected;
     public bool IsManualOffline => _manualOffline;
+    private string DeviceTag => $"{_engine.MaThietBi} ({_engine.MaTu})";
 
     public HesTcpClientWorker(
         CabinetSimulationEngine engine,
@@ -66,7 +67,7 @@ public sealed class HesTcpClientWorker
             }
             catch (Exception ex)
             {
-                _log($"[TCP] Kết nối gián đoạn: {ex.Message}");
+                _log($"[TCP] [{DeviceTag}] Kết nối gián đoạn: {ex.Message}");
             }
             finally
             {
@@ -75,7 +76,7 @@ public sealed class HesTcpClientWorker
 
             if (!stoppingToken.IsCancellationRequested && !_manualOffline)
             {
-                _log($"[TCP] Thử kết nối lại tới {_host}:{_port} sau {_reconnectDelay.TotalSeconds:0.#}s...");
+                _log($"[TCP] [{DeviceTag}] Thử kết nối lại tới {_host}:{_port} sau {_reconnectDelay.TotalSeconds:0.#}s...");
                 await DelayQuietlyAsync(_reconnectDelay, stoppingToken);
             }
         }
@@ -86,12 +87,12 @@ public sealed class HesTcpClientWorker
         _manualOffline = !_manualOffline;
         if (_manualOffline)
         {
-            _log("[TCP] Đã chuyển sang chế độ OFFLINE chủ động (ngắt kết nối TCP).");
+            _log($"[TCP] [{DeviceTag}] Đã chuyển sang chế độ OFFLINE chủ động (ngắt kết nối TCP).");
             CancelActiveSession();
         }
         else
         {
-            _log("[TCP] Đã bật lại ONLINE, đang kết nối tới HES Server...");
+            _log($"[TCP] [{DeviceTag}] Đã bật lại ONLINE, đang kết nối tới HES Server...");
         }
     }
 
@@ -99,13 +100,14 @@ public sealed class HesTcpClientWorker
     {
         if (!_isConnected || _activeWriter is null)
         {
-            _log("[TELEMETRY] Chưa kết nối tới HES Server, không thể gửi bản tin.");
+            _log($"[TELEMETRY] [{DeviceTag}] Chưa kết nối tới HES Server, không thể gửi bản tin.");
             return false;
         }
 
         var packet = _engine.SampleTelemetry();
         await SendJsonLineAsync(packet, cancellationToken);
-        _log($"[TELEMETRY -> HES] P={packet.Tu.CongSuat:F3}kW | E={packet.Tu.DienNang:F3}kWh | Đèn={packet.Den.Count}");
+        var lampCodes = string.Join(", ", packet.Den.Select(d => d.MaDen));
+        _log($"[TELEMETRY -> HES] {DeviceTag} | P={packet.Tu.CongSuat:F3}kW | E={packet.Tu.DienNang:F3}kWh | Đèn={packet.Den.Count} ({lampCodes})");
         return true;
     }
 
@@ -116,7 +118,7 @@ public sealed class HesTcpClientWorker
         _sessionCts = sessionCts;
         _activeClient = client;
 
-        _log($"[TCP] Đang kết nối tới HES Server {_host}:{_port}...");
+        _log($"[TCP] [{DeviceTag}] Đang kết nối tới HES Server {_host}:{_port}...");
         await client.ConnectAsync(_host, _port, sessionCts.Token);
 
         using var stream = client.GetStream();
@@ -129,7 +131,7 @@ public sealed class HesTcpClientWorker
 
         _activeWriter = writer;
         _isConnected = true;
-        _log($"[TCP] Đã kết nối tới {_host}:{_port}.");
+        _log($"[TCP] [{DeviceTag}] Đã kết nối tới {_host}:{_port}.");
 
         var hello = _engine.CreateHelloMessage();
         await SendJsonLineAsync(hello, sessionCts.Token);
@@ -167,7 +169,7 @@ public sealed class HesTcpClientWorker
             var line = await reader.ReadLineAsync(ct);
             if (line is null)
             {
-                _log("[TCP] HES Server đã đóng kết nối.");
+                _log($"[TCP] [{DeviceTag}] HES Server đã đóng kết nối.");
                 break;
             }
 
@@ -187,14 +189,14 @@ public sealed class HesTcpClientWorker
             using var doc = JsonDocument.Parse(jsonLine);
             if (!doc.RootElement.TryGetProperty("type", out var typeProp))
             {
-                _log($"[HES -> SIM] Gói tin thiếu trường 'type': {jsonLine}");
+                _log($"[HES -> SIM] [{DeviceTag}] Gói tin thiếu trường 'type': {jsonLine}");
                 return;
             }
 
             var msgType = (typeProp.GetString() ?? string.Empty).Trim().ToUpperInvariant();
             if (msgType != HesMessageTypes.Command)
             {
-                _log($"[HES -> SIM] Nhận gói '{msgType}': {jsonLine}");
+                _log($"[HES -> SIM] [{DeviceTag}] Nhận gói '{msgType}': {jsonLine}");
                 return;
             }
 
@@ -204,7 +206,7 @@ public sealed class HesTcpClientWorker
                 return;
             }
 
-            _log($"[CMD <- HES] MaLenh=#{cmd.MaLenh} | {cmd.TargetType}:{cmd.TargetCode} | {cmd.HanhDong}" +
+            _log($"[CMD <- HES] {DeviceTag} | MaLenh=#{cmd.MaLenh} | {cmd.TargetType}:{cmd.TargetCode} | {cmd.HanhDong}" +
                  (cmd.MucSang.HasValue ? $" ({cmd.MucSang}%)" : string.Empty));
 
             if (_engine.SimulatedCommandDelay > TimeSpan.Zero)
@@ -215,16 +217,16 @@ public sealed class HesTcpClientWorker
             var ack = _engine.ProcessCommand(cmd);
             if (ack is null)
             {
-                _log($"[SILENT] Chế độ SilentTimeout đang bật -> KHÔNG gửi ACK cho lệnh #{cmd.MaLenh}.");
+                _log($"[SILENT] {DeviceTag} | Chế độ SilentTimeout đang bật -> KHÔNG gửi ACK cho lệnh #{cmd.MaLenh}.");
                 return;
             }
 
             await SendJsonLineAsync(ack, ct);
-            _log($"[ACK -> HES] MaLenh=#{ack.MaLenh} | Success={ack.Success} | {ack.Message}");
+            _log($"[ACK -> HES] {DeviceTag} | MaLenh=#{ack.MaLenh} | Success={ack.Success} | {ack.Message}");
         }
         catch (JsonException ex)
         {
-            _log($"[PARSE ERR] JSON không hợp lệ: {ex.Message}");
+            _log($"[PARSE ERR] [{DeviceTag}] JSON không hợp lệ: {ex.Message}");
         }
     }
 
@@ -235,7 +237,7 @@ public sealed class HesTcpClientWorker
         {
             var hb = _engine.CreateHeartbeatMessage();
             await SendJsonLineAsync(hb, ct);
-            _log($"[HEARTBEAT -> HES] {hb.MaThietBi}");
+            _log($"[HEARTBEAT -> HES] {DeviceTag}");
         }
     }
 
