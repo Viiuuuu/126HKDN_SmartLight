@@ -226,21 +226,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function getAlertStatusBadge(trangThaiXuLy) {
     const s = Number(trangThaiXuLy);
-    if (s === 0) {
-      return {
-        text: 'Chưa xử lý',
-        badgeClass: 'badge-incident',
-        badgeHtml: '<span class="badge-status badge-incident">Chưa xử lý</span>'
-      };
-    }
     if (s === 1) {
-      return {
-        text: 'Đang xử lý',
-        badgeClass: 'badge-warning',
-        badgeHtml: '<span class="badge-status badge-warning">Đang xử lý</span>'
-      };
-    }
-    if (s === 2) {
       return {
         text: 'Đã xử lý',
         badgeClass: 'badge-lost',
@@ -248,9 +234,9 @@ document.addEventListener('DOMContentLoaded', () => {
       };
     }
     return {
-      text: 'Không rõ',
-      badgeClass: 'badge-lost',
-      badgeHtml: '<span class="badge-status">Không rõ</span>'
+      text: 'Chưa xử lý',
+      badgeClass: 'badge-incident',
+      badgeHtml: '<span class="badge-status badge-incident">Chưa xử lý</span>'
     };
   }
 
@@ -384,8 +370,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (valRoutes) valRoutes.textContent = formatNumber(state.routes.length);
     if (valLights) valLights.textContent = formatNumber(state.lights.length);
 
-    // Sự cố chưa xử lý hoặc đang xử lý (trangThaiXuLy !== 2)
-    const activeIncidents = state.alerts.filter(a => Number(a.trangThaiXuLy) !== 2);
+    // Sự cố chưa xử lý (trangThaiXuLy !== 1)
+    const activeIncidents = state.alerts.filter(a => Number(a.trangThaiXuLy) !== 1);
     const incidentCount = activeIncidents.length;
 
     if (valIncidents) valIncidents.textContent = formatNumber(incidentCount);
@@ -412,14 +398,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const lightIds = new Set(cabLights.map(l => String(l.maDen || l.MaDen || '').trim()));
 
     const hasOpenAlert = state.alerts.some(a => {
-      if (Number(a.trangThaiXuLy) === 2) return false;
+      if (Number(a.trangThaiXuLy) === 1) return false;
       const aTu = String(a.maTu || '').trim();
       const aTuyen = String(a.maTuyen || '').trim();
       const aDen = String(a.maDen || '').trim();
       return aTu === cabinetId || (aTuyen && routeIds.has(aTuyen)) || (aDen && lightIds.has(aDen));
     });
-    const hasRouteFault = cabRoutes.some(r => Number(r.trangThaiHoatDong) === 3);
-    const hasLightFault = cabLights.some(l => Number(l.trangThaiHoatDong) === 3);
+    const hasRouteFault = cabRoutes.some(r => Number(r.trangThaiHoatDong) === 2);
+    const hasLightFault = cabLights.some(l => Number(l.trangThaiHoatDong) === 2);
     return hasOpenAlert || hasRouteFault || hasLightFault;
   }
 
@@ -427,7 +413,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!cabinetsOverviewBody) return;
 
     const cabs = state.cabinets || [];
-    const onlineTotal = cabs.filter(c => Boolean(c.trangThaiKetNoi)).length;
+    const onlineTotal = cabs.filter(c => window.getCabinetStateInfo(c).isOnline).length;
     const offlineTotal = Math.max(0, cabs.length - onlineTotal);
 
     if (cabOnlineCount) cabOnlineCount.textContent = formatNumber(onlineTotal);
@@ -448,29 +434,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
     cabinetsOverviewBody.innerHTML = cabs.map(c => {
       const maTu = String(c.maTu || '').trim();
-      const isOnline = Boolean(c.trangThaiKetNoi);
-      const powerOn = String(c.trangThaiNguon || '').toUpperCase() === 'ON';
+      const cabInfo = window.getCabinetStateInfo(c);
+      const isOnline = cabInfo.isOnline;
       const hasFault = checkCabinetHasFault(maTu);
       const reading = state.cabinetReadings[maTu] || null;
       const u1Raw = reading ? (reading.dienApPha1 ?? reading.DienApPha1) : null;
       const u1Text = u1Raw !== null && u1Raw !== undefined && !isNaN(Number(u1Raw))
         ? `${Number(u1Raw).toFixed(1)}V`
         : '--';
-      const pwrText = powerOn ? `Đang BẬT (${u1Text})` : `Đang TẮT (${u1Text})`;
-      const pwrCls = (hasFault && !powerOn) ? 'cab-power-fault' : (powerOn ? 'cab-power-on' : 'cab-power-off');
+      const pwrText = cabInfo.canRunLoads ? `${cabInfo.powerShort} (${u1Text})` : cabInfo.powerShort;
+      const pwrCls = cabInfo.powerTone === 'danger'
+        ? 'cab-power-fault'
+        : (cabInfo.powerTone === 'warning'
+          ? 'cab-power-warning'
+          : (isOnline ? 'cab-power-on' : 'cab-power-off'));
       const areaLabel = resolveAreaName(c.maKhuVuc);
       const areaText = areaLabel !== 'Chưa phân vùng' ? areaLabel : (c.diaChi || 'Chưa phân vùng');
       const faultBadge = hasFault ? '<span class="cab-pill cab-badge-fault">SỰ CỐ</span>' : '';
 
       return `
-        <tr class="cab-row" data-tu="${escapeHtml(maTu)}" data-conn="${isOnline ? 'online' : 'offline'}">
+        <tr class="cab-row" data-tu="${escapeHtml(maTu)}" data-conn="${isOnline ? 'online' : 'offline'}" title="${escapeHtml(cabInfo.powerDetail)}">
           <td class="cab-code-cell">${escapeHtml(maTu)}</td>
           <td><strong>${escapeHtml(c.tenTu || maTu)}</strong></td>
           <td>${escapeHtml(areaText)}</td>
           <td>
             <div class="cab-conn-wrap">
               <span class="cab-pill ${isOnline ? 'cab-badge-online' : 'cab-badge-offline'}">
-                <span class="cab-pill-dot"></span> ${isOnline ? 'Online' : 'Offline'}
+                <span class="cab-pill-dot"></span> ${cabInfo.connText}
               </span>
               ${faultBadge}
             </div>
@@ -589,7 +579,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderNotificationDropdown() {
     if (!notificationList) return;
 
-    const activeAlerts = state.alerts.filter(a => Number(a.trangThaiXuLy) !== 2).slice(0, 5);
+    const activeAlerts = state.alerts.filter(a => Number(a.trangThaiXuLy) !== 1).slice(0, 5);
 
     if (activeAlerts.length === 0) {
       notificationList.innerHTML = `
@@ -732,36 +722,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Nút Điều phối đội kỹ thuật
-  if (btnDispatchTech) {
-    btnDispatchTech.addEventListener('click', async () => {
-      if (!currentModalAlert) return;
-      btnDispatchTech.disabled = true;
-      btnDispatchTech.style.opacity = '0.6';
-
-      try {
-        await window.api.put(`/CanhBao/${currentModalAlert.maCanhBao}`, {
-          trangThaiXuLy: 1,
-          ghiChuXuLy: 'Đã điều phối đội kỹ thuật xử lý từ Dashboard'
-        });
-
-        currentModalAlert.trangThaiXuLy = 1;
-        showToast(`Đã điều phối kỹ thuật xử lý cảnh báo #${currentModalAlert.maCanhBao}`, 'success');
-        updateKpis();
-        renderCabinetsOverview();
-        renderRecentAlertsTable();
-        renderNotificationDropdown();
-        closeModal();
-      } catch (err) {
-        console.error('[Dashboard] Lỗi điều phối:', err);
-        showToast('Lỗi cập nhật điều phối: ' + (err.message || 'Không thể gửi yêu cầu'), 'warning');
-      } finally {
-        btnDispatchTech.disabled = false;
-        btnDispatchTech.style.opacity = '1';
-      }
-    });
-  }
-
   // Nút Xác nhận đã xử lý
   if (btnAcknowledgeAlert) {
     btnAcknowledgeAlert.addEventListener('click', async () => {
@@ -771,11 +731,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
       try {
         await window.api.put(`/CanhBao/${currentModalAlert.maCanhBao}`, {
-          trangThaiXuLy: 2,
+          trangThaiXuLy: 1,
           ghiChuXuLy: 'Đã xác nhận xử lý xong từ Dashboard'
         });
 
-        currentModalAlert.trangThaiXuLy = 2;
+        currentModalAlert.trangThaiXuLy = 1;
         showToast(`Đã cập nhật trạng thái đã xử lý cho cảnh báo #${currentModalAlert.maCanhBao}`, 'success');
         updateKpis();
         renderCabinetsOverview();

@@ -124,10 +124,7 @@
     <Content Include="images\logo.svg" />
     <Content Include="UcTongQuan.aspx" />
     <Content Include="UcGiamSatDien.aspx" />
-    <Content Include="UcGiamSatThongSoDien.aspx" />
-    <Content Include="UcDieuKhienThietBi.aspx" />
     <Content Include="UcTheoDoiLenh.aspx" />
-    <Content Include="UcCanhBao&amp;NhatKy.aspx" />
     <Content Include="UcTruyenNhanDuLieu.aspx" />
     <Content Include="favicon.ico" />
     <Content Include="Global.asax" />
@@ -209,33 +206,12 @@
     <Compile Include="UcGiamSatDien.aspx.designer.cs">
       <DependentUpon>UcGiamSatDien.aspx</DependentUpon>
     </Compile>
-    <Compile Include="UcGiamSatThongSoDien.aspx.cs">
-      <DependentUpon>UcGiamSatThongSoDien.aspx</DependentUpon>
-      <SubType>ASPXCodeBehind</SubType>
-    </Compile>
-    <Compile Include="UcGiamSatThongSoDien.aspx.designer.cs">
-      <DependentUpon>UcGiamSatThongSoDien.aspx</DependentUpon>
-    </Compile>
-    <Compile Include="UcDieuKhienThietBi.aspx.cs">
-      <DependentUpon>UcDieuKhienThietBi.aspx</DependentUpon>
-      <SubType>ASPXCodeBehind</SubType>
-    </Compile>
-    <Compile Include="UcDieuKhienThietBi.aspx.designer.cs">
-      <DependentUpon>UcDieuKhienThietBi.aspx</DependentUpon>
-    </Compile>
     <Compile Include="UcTheoDoiLenh.aspx.cs">
       <DependentUpon>UcTheoDoiLenh.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>
     </Compile>
     <Compile Include="UcTheoDoiLenh.aspx.designer.cs">
       <DependentUpon>UcTheoDoiLenh.aspx</DependentUpon>
-    </Compile>
-    <Compile Include="UcCanhBao&amp;NhatKy.aspx.cs">
-      <DependentUpon>UcCanhBao&amp;NhatKy.aspx</DependentUpon>
-      <SubType>ASPXCodeBehind</SubType>
-    </Compile>
-    <Compile Include="UcCanhBao&amp;NhatKy.aspx.designer.cs">
-      <DependentUpon>UcCanhBao&amp;NhatKy.aspx</DependentUpon>
     </Compile>
     <Compile Include="UcTruyenNhanDuLieu.aspx.cs">
       <DependentUpon>UcTruyenNhanDuLieu.aspx</DependentUpon>

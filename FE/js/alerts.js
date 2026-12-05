@@ -74,14 +74,10 @@ function getSeverityBadge(mucDo) {
 
 function getStatusBadge(trangThai) {
   const s = Number(trangThai);
-  if (s === 0) {
-    return `<span class="inline-flex items-center px-2 py-0.5 rounded-full font-semibold text-[11px] bg-rose-50 text-rose-700 border border-rose-200">Chưa xử lý</span>`;
-  } else if (s === 1) {
-    return `<span class="inline-flex items-center px-2 py-0.5 rounded-full font-semibold text-[11px] bg-sky-50 text-primary border border-sky-200">Đang xử lý</span>`;
-  } else if (s === 2) {
+  if (s === 1) {
     return `<span class="inline-flex items-center px-2 py-0.5 rounded-full font-semibold text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200">Đã xử lý</span>`;
   }
-  return `<span class="inline-flex items-center px-2 py-0.5 rounded-full font-semibold text-[11px] bg-slate-100 text-slate-700">Không rõ</span>`;
+  return `<span class="inline-flex items-center px-2 py-0.5 rounded-full font-semibold text-[11px] bg-rose-50 text-rose-700 border border-rose-200">Chưa xử lý</span>`;
 }
 
 function getTargetInfo(item) {
@@ -242,7 +238,7 @@ function renderTable() {
       if (String(item.mucDo) !== filterSeverityVal) return false;
     }
 
-    // 3. Lọc theo trạng thái xử lý (trangThaiXuLy: 0, 1, 2)
+    // 3. Lọc theo trạng thái xử lý (trangThaiXuLy: 0, 1)
     if (filterStatusVal !== 'all') {
       if (String(item.trangThaiXuLy) !== filterStatusVal) return false;
     }
@@ -280,7 +276,7 @@ function renderTable() {
   if (statHigh) statHigh.textContent = String(alertsData.filter(x => Number(x.mucDo) === 3).length);
   if (statMedium) statMedium.textContent = String(alertsData.filter(x => Number(x.mucDo) === 2).length);
   if (statLow) statLow.textContent = String(alertsData.filter(x => Number(x.mucDo) === 1).length);
-  if (sidebarAlertCount) sidebarAlertCount.textContent = String(alertsData.filter(x => Number(x.trangThaiXuLy) !== 2).length);
+  if (sidebarAlertCount) sidebarAlertCount.textContent = String(alertsData.filter(x => Number(x.trangThaiXuLy) !== 1).length);
   if (tableRecordCount) tableRecordCount.textContent = `${filtered.length} bản ghi`;
 
   // Phân trang
@@ -300,7 +296,7 @@ function renderTable() {
   if (filtered.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="5" class="py-12 text-center text-slate-400">
+        <td colspan="6" class="py-12 text-center text-slate-400">
           <span class="material-symbols-outlined text-[36px] text-slate-300 mb-1">search_off</span>
           <p class="text-xs font-semibold">Không tìm thấy cảnh báo nào phù hợp với bộ lọc</p>
         </td>
@@ -309,7 +305,7 @@ function renderTable() {
     return;
   }
 
-  // Render các hàng dữ liệu (Đúng 5 trường theo yêu cầu: STT, Thời gian, Đối tượng, Loại cảnh báo, Mức độ)
+  // Render các hàng dữ liệu (STT, Thời gian, Đối tượng, Loại cảnh báo, Mức độ, Trạng thái)
   tbody.innerHTML = pageItems.map((item, idx) => {
     const stt = firstIndex + idx + 1;
     const cfg = alertConfigs.find(c => c.maCauHinh === item.maCauHinh);
@@ -317,6 +313,7 @@ function renderTable() {
     const timeFormatted = formatDate(item.thoiGianPhatSinh);
     const target = getTargetInfo(item);
     const sevBadge = getSeverityBadge(item.mucDo);
+    const statusBadge = getStatusBadge(item.trangThaiXuLy);
 
     return `
       <tr class="cursor-pointer hover:bg-sky-50/70 transition-colors group" onclick="openAlertDetail(${item.maCanhBao})" title="Nhấn để xem chi tiết cảnh báo #${item.maCanhBao}">
@@ -337,6 +334,7 @@ function renderTable() {
           ${typeName}
         </td>
         <td class="py-3.5 px-4 text-center whitespace-nowrap">${sevBadge}</td>
+        <td class="py-3.5 px-4 text-center whitespace-nowrap">${statusBadge}</td>
       </tr>
     `;
   }).join('');
@@ -403,7 +401,7 @@ function openAlertDetail(maCanhBao) {
     location: target.label,
     district: 'Đà Nẵng',
     severity: Number(item.mucDo) === 3 ? 'Cao' : Number(item.mucDo) === 2 ? 'Trung bình' : 'Thấp',
-    status: Number(item.trangThaiXuLy) === 0 ? 'Chưa xử lý' : Number(item.trangThaiXuLy) === 1 ? 'Đang xử lý' : 'Đã xử lý',
+    status: Number(item.trangThaiXuLy) === 1 ? 'Đã xử lý' : 'Chưa xử lý',
     headline: item.noiDung,
     description: item.noiDung + (item.ghiChuXuLy ? ` (Ghi chú: ${item.ghiChuXuLy})` : ''),
     maTu: item.maTu,
@@ -411,8 +409,7 @@ function openAlertDetail(maCanhBao) {
     maDen: item.maDen,
     thoiGianPhatSinh: item.thoiGianPhatSinh,
     thoiGianXuLy: item.thoiGianXuLy,
-    ghiChuXuLy: item.ghiChuXuLy,
-    maNguoiXuLy: item.maNguoiXuLy
+    ghiChuXuLy: item.ghiChuXuLy
   };
 
   try {
@@ -460,28 +457,11 @@ formUpdateStatus?.addEventListener('submit', async (e) => {
   const newStatus = Number(document.getElementById('editAlertStatus').value);
   const note = document.getElementById('editAlertNote').value.trim();
 
-  // Đọc thông tin người dùng đang đăng nhập
-  let currentUser = 'ND0001';
-  try {
-    const sessionRaw = sessionStorage.getItem('smartlight_user_session');
-    if (sessionRaw) {
-      const u = JSON.parse(sessionRaw);
-      currentUser = u.maNguoiDung || u.username || currentUser;
-    }
-  } catch (_) {}
-
-  const btnSave = document.getElementById('btnSaveStatus');
-  if (btnSave) {
-    btnSave.disabled = true;
-    btnSave.textContent = 'Đang lưu...';
-  }
-
   try {
     // Gọi REST API PUT: /api/CanhBao/{id}
     await api.put(`/CanhBao/${alertId}`, {
       trangThaiXuLy: newStatus,
-      ghiChuXuLy: note,
-      maNguoiXuLy: currentUser
+      ghiChuXuLy: note
     });
 
     // Cập nhật lại trong mảng local
@@ -489,10 +469,7 @@ formUpdateStatus?.addEventListener('submit', async (e) => {
     if (target) {
       target.trangThaiXuLy = newStatus;
       target.ghiChuXuLy = note;
-      target.maNguoiXuLy = currentUser;
-      if (newStatus === 2) {
-        target.thoiGianXuLy = new Date().toISOString();
-      }
+      target.thoiGianXuLy = newStatus === 1 ? new Date().toISOString() : null;
     }
 
     closeStatusModal();
@@ -548,13 +525,13 @@ document.getElementById('btnConfirmExport')?.addEventListener('click', () => {
   }
 
   // Tạo tệp CSV có BOM UTF-8 hỗ trợ Excel hiển thị tiếng Việt có dấu chuẩn 100%
-  const headers = ['STT', 'Mã Cảnh Báo', 'Thời Gian Phát Sinh', 'Loại Cảnh Báo', 'Đối Tượng', 'Nội Dung', 'Mức Độ', 'Trạng Thái', 'Người Xử Lý', 'Ghi Chú'];
+  const headers = ['STT', 'Mã Cảnh Báo', 'Thời Gian Phát Sinh', 'Loại Cảnh Báo', 'Đối Tượng', 'Nội Dung', 'Mức Độ', 'Trạng Thái', 'Thời Gian Xử Lý', 'Ghi Chú'];
   const rows = exportItems.map((item, idx) => {
     const cfg = alertConfigs.find(c => c.maCauHinh === item.maCauHinh);
     const typeName = cfg ? (cfg.tenCanhBao || cfg.loaiCanhBao) : 'Cảnh báo';
     const target = getTargetInfo(item);
     const sevLabel = Number(item.mucDo) === 3 ? 'Nghiêm trọng (3)' : Number(item.mucDo) === 2 ? 'Trung bình (2)' : 'Thấp (1)';
-    const statusLabel = Number(item.trangThaiXuLy) === 0 ? 'Chưa xử lý' : Number(item.trangThaiXuLy) === 1 ? 'Đang xử lý' : 'Đã xử lý';
+    const statusLabel = Number(item.trangThaiXuLy) === 1 ? 'Đã xử lý' : 'Chưa xử lý';
 
     return [
       idx + 1,
@@ -565,7 +542,7 @@ document.getElementById('btnConfirmExport')?.addEventListener('click', () => {
       `"${(item.noiDung || '').replace(/"/g, '""')}"`,
       `"${sevLabel}"`,
       `"${statusLabel}"`,
-      item.maNguoiXuLy || '',
+      item.thoiGianXuLy ? formatDate(item.thoiGianXuLy) : '',
       `"${(item.ghiChuXuLy || '').replace(/"/g, '""')}"`
     ].join(',');
   });

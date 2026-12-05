@@ -121,6 +121,10 @@
               <span class="material-symbols-outlined text-[18px]">refresh</span>
               <span>Làm mới</span>
             </button>
+            <button id="btnBulkDeleteLamps" class="h-10 px-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 disabled:opacity-45 disabled:cursor-not-allowed transition-all flex items-center gap-1.5 shadow-sm text-xs font-bold" type="button" disabled>
+              <span class="material-symbols-outlined text-[18px]">delete_sweep</span>
+              <span id="bulkDeleteLampsLabel">Xóa đã chọn</span>
+            </button>
             <button id="btnOpenAddLampModal" class="h-10 px-4 rounded-xl bg-primary text-white hover:bg-primary-container transition-all flex items-center gap-1.5 shadow-sm text-xs font-bold" type="button">
               <span class="material-symbols-outlined text-[18px]">add</span>
               <span>Thêm điểm đèn</span>
@@ -171,64 +175,15 @@
           </div>
         </section>
 
-        <!-- Selected Lamp Detail Panel (hiện khi click vào 1 đèn hoặc mở ?id=...) -->
-        <section id="selectedLampPanel" class="hidden p-5 bg-white rounded-2xl border-2 border-brand-200 shadow-sm space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-            <div class="flex flex-wrap items-center gap-2.5">
-              <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-primary border border-blue-200 font-mono text-xs font-bold" id="detailLampCode">—</span>
-              <h2 class="text-base font-extrabold text-slate-900" id="detailLampTitle">—</h2>
-              <span id="detailLampStatusBadge"></span>
-            </div>
-            <div class="flex items-center gap-2">
-              <a href="control.html" class="h-8 px-3 rounded-lg bg-primary text-white text-xs font-bold inline-flex items-center gap-1 hover:bg-primary-container transition">Điều khiển</a>
-              <button id="btnCloseDetailPanel" type="button" class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 text-xs font-semibold">✕ Đóng</button>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
-              <div class="text-slate-400 font-medium">Độ sáng</div>
-              <div class="text-base font-extrabold font-mono text-primary mt-0.5" id="detailLampDim">—</div>
-            </div>
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
-              <div class="text-slate-400 font-medium">Điện áp</div>
-              <div class="text-base font-extrabold font-mono text-slate-900 mt-0.5" id="detailLampVoltage">—</div>
-            </div>
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
-              <div class="text-slate-400 font-medium">Dòng điện</div>
-              <div class="text-base font-extrabold font-mono text-slate-900 mt-0.5" id="detailLampCurrent">—</div>
-            </div>
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
-              <div class="text-slate-400 font-medium">Công suất thực / ĐM</div>
-              <div class="text-base font-extrabold font-mono text-slate-900 mt-0.5" id="detailLampPower">—</div>
-            </div>
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
-              <div class="text-slate-400 font-medium">Nhiệt độ LED</div>
-              <div class="text-base font-extrabold font-mono text-slate-900 mt-0.5" id="detailLampTemp">—</div>
-            </div>
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
-              <div class="text-slate-400 font-medium">Đo gần nhất</div>
-              <div class="text-xs font-bold font-mono text-slate-700 mt-1" id="detailLampLastMeasure">—</div>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 pt-1">
-            <span>Tuyến: <a id="detailLampRouteLink" href="routes.html" class="font-bold text-primary hover:underline">—</a></span>
-            <span class="text-slate-300">•</span>
-            <span>Tủ: <a id="detailLampCabinetLink" href="cabinets.html" class="font-bold text-primary hover:underline">—</a></span>
-            <span class="text-slate-300">•</span>
-            <span>Khu vực: <a id="detailLampAreaLink" href="areas.html" class="font-bold text-primary hover:underline">—</a></span>
-            <span class="text-slate-300">•</span>
-            <span>Vị trí: <strong class="text-slate-800" id="detailLampLocation">—</strong></span>
-          </div>
-        </section>
+        <!-- Grid 4 cards ở trên -->
+        <!-- Danh sách & Bộ lọc ở dưới (Chi tiết hiển thị bằng dialog khi click vào đèn) -->
 
         <!-- Search & Cascading Filters (Khu vực -> Tủ -> Tuyến -> Trạng thái) -->
         <section class="p-3.5 bg-white rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
             <div class="relative">
               <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">search</span>
-              <input id="searchLampInput" type="text" placeholder="Tìm mã đèn, tên đèn, vị trí..." class="w-full h-9 pl-9 pr-3 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-primary focus:bg-white">
+              <input id="searchLampInput" type="text" placeholder="Tìm mã đèn, mã IMEI, tên đèn, vị trí..." class="w-full h-9 pl-9 pr-3 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-primary focus:bg-white">
             </div>
 
             <select id="filterAreaSelect" class="h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700" aria-label="Lọc theo khu vực">
@@ -245,10 +200,9 @@
 
             <select id="filterStatusSelect" class="h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700" aria-label="Lọc theo trạng thái">
               <option value="all">Tất cả trạng thái</option>
-              <option value="1">Đang bật</option>
-              <option value="2">Đang tắt</option>
-              <option value="3">Sự cố</option>
-              <option value="0">Chưa xác định</option>
+              <option value="1">Hoạt động</option>
+              <option value="0">Không hoạt động</option>
+              <option value="2">Sự cố</option>
             </select>
           </div>
 
@@ -264,7 +218,11 @@
             <table class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider text-[10.5px] border-b border-slate-200/70">
+                  <th id="thSelectAllLamps" class="py-3.5 px-3 w-10 text-center">
+                    <input id="selectAllLampsCheckbox" type="checkbox" class="w-4 h-4 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer" title="Chọn tất cả điểm đèn đang hiển thị" aria-label="Chọn tất cả điểm đèn">
+                  </th>
                   <th class="py-3.5 px-4">Mã đèn</th>
+                  <th class="py-3.5 px-4">Mã IMEI</th>
                   <th class="py-3.5 px-4">Tên điểm đèn</th>
                   <th class="py-3.5 px-4">Tuyến</th>
                   <th class="py-3.5 px-4">Tủ</th>
@@ -274,12 +232,11 @@
                   <th class="py-3.5 px-4 text-center">Nhiệt độ</th>
                   <th class="py-3.5 px-4 text-center">Điện áp / Dòng</th>
                   <th class="py-3.5 px-4 text-center">Trạng thái</th>
-                  <th class="py-3.5 px-4 text-center w-28">Thao tác</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 text-slate-700" id="lampsTableBody">
                 <tr>
-                  <td colspan="11" class="py-10 text-center text-slate-400">Đang tải danh sách điểm đèn...</td>
+                  <td colspan="12" class="py-10 text-center text-slate-400">Đang tải danh sách điểm đèn...</td>
                 </tr>
               </tbody>
             </table>
@@ -291,62 +248,183 @@
 
   <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
+  <!-- Modal: Chi tiết Điểm đèn -->
+  <div id="modalLampDetail" class="fixed inset-0 z-[1100] bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl my-auto max-h-[90vh] overflow-y-auto">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-3 sticky top-0 bg-white/95 backdrop-blur-sm z-10">
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-lg bg-blue-50 text-primary border border-blue-200 font-mono text-xs font-bold" id="detailLampCode">—</span>
+            <span class="px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-mono text-xs font-semibold" id="detailLampImei">IMEI: —</span>
+            <span id="detailLampStatusBadge"></span>
+          </div>
+          <h3 class="text-base font-extrabold text-slate-900" id="detailLampTitle">—</h3>
+        </div>
+        <button id="btnCloseDetailPanel" type="button" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition shrink-0" aria-label="Đóng hộp thoại chi tiết">✕</button>
+      </div>
+
+      <div class="p-6 space-y-5 text-xs">
+        <div>
+          <h4 class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2.5">Thông số vận hành hiện tại</h4>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div class="p-3 rounded-xl bg-blue-50/50 border border-blue-100">
+              <div class="text-slate-500 font-medium">Độ sáng</div>
+              <div class="text-lg font-extrabold font-mono text-primary mt-0.5" id="detailLampDim">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Điện áp</div>
+              <div class="text-lg font-extrabold font-mono text-slate-900 mt-0.5" id="detailLampVoltage">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Dòng điện</div>
+              <div class="text-lg font-extrabold font-mono text-slate-900 mt-0.5" id="detailLampCurrent">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Công suất thực / ĐM</div>
+              <div class="text-base font-extrabold font-mono text-slate-900 mt-1" id="detailLampPower">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Nhiệt độ LED</div>
+              <div class="text-base font-extrabold font-mono text-slate-900 mt-1" id="detailLampTemp">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Đo gần nhất</div>
+              <div class="text-xs font-bold font-mono text-slate-700 mt-1.5" id="detailLampLastMeasure">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h4 class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2.5">Thông tin hạ tầng &amp; Lắp đặt</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200/70">
+            <div>
+              <span class="text-slate-400 block mb-0.5">Tuyến chiếu sáng</span>
+              <a id="detailLampRouteLink" href="routes.html" class="font-bold text-primary hover:underline">—</a>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Tủ chiếu sáng</span>
+              <a id="detailLampCabinetLink" href="cabinets.html" class="font-bold text-primary hover:underline">—</a>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Khu vực quản lý</span>
+              <a id="detailLampAreaLink" href="areas.html" class="font-bold text-primary hover:underline">—</a>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Loại bóng đèn</span>
+              <strong class="text-slate-800" id="detailLampType">—</strong>
+            </div>
+            <div class="sm:col-span-2">
+              <span class="text-slate-400 block mb-0.5">Vị trí lắp đặt</span>
+              <strong class="text-slate-800" id="detailLampLocation">—</strong>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Tọa độ bản đồ (Vĩ độ, Kinh độ)</span>
+              <strong class="font-mono text-slate-800" id="detailLampCoords">—</strong>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Mô tả / Ghi chú</span>
+              <span class="text-slate-700 font-medium" id="detailLampDescription">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5 sticky bottom-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <a id="btnDetailControlLamp" href="control.html" class="h-9 px-3.5 rounded-xl bg-primary text-white text-xs font-bold inline-flex items-center gap-1.5 hover:bg-primary-container shadow-sm transition">
+            <span class="material-symbols-outlined text-[16px]">tune</span>
+            <span>Điều khiển</span>
+          </a>
+          <button id="btnReplaceLampImeiDetail" type="button" class="h-9 px-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 text-xs font-bold inline-flex items-center gap-1.5 transition">
+            <span class="material-symbols-outlined text-[16px]">swap_horiz</span>
+            <span>Đổi IMEI</span>
+          </button>
+          <button id="btnDetailEditLamp" type="button" class="h-9 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-bold inline-flex items-center gap-1.5 transition">
+            <span class="material-symbols-outlined text-[16px]">edit</span>
+            <span>Sửa</span>
+          </button>
+          <button id="btnDetailDeleteLamp" type="button" class="h-9 px-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 text-xs font-bold inline-flex items-center gap-1.5 transition">
+            <span class="material-symbols-outlined text-[16px]">delete</span>
+            <span>Xóa đèn</span>
+          </button>
+        </div>
+        <button id="btnCloseDetailFooter" type="button" class="h-9 px-4 rounded-xl bg-slate-200/80 text-slate-700 hover:bg-slate-200 text-xs font-semibold transition">Đóng</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Thêm / Sửa Điểm đèn -->
-  <div id="modalLampForm" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg">
-      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-        <h3 id="lampModalTitle" class="text-sm font-bold text-slate-900">Thêm điểm đèn mới</h3>
+  <div id="modalLampForm" class="fixed inset-0 z-[1100] bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-xl my-auto max-h-[90vh] overflow-y-auto">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white/95 backdrop-blur-sm z-10">
+        <div>
+          <h3 id="lampModalTitle" class="text-sm font-bold text-slate-900">Thêm điểm đèn mới</h3>
+          <p id="lampModalSubtitle" class="text-[11px] text-slate-500 mt-0.5">Mã đèn tự động tăng; đèn mới tạo mặc định ở trạng thái chưa hoạt động.</p>
+        </div>
         <button id="btnCloseLampModal" type="button" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition">✕</button>
       </div>
 
       <form id="formLamp" class="p-6 space-y-4">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1" for="lampCodeInput">Mã đèn (tối đa 10 ký tự)</label>
-            <input id="lampCodeInput" type="text" required maxlength="10" placeholder="VD: DEN00009" class="w-full text-xs font-mono border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 focus:bg-white focus:border-primary focus:outline-none">
+            <label class="block text-xs font-semibold text-slate-700 mb-1" for="lampCodeInput">Mã đèn <span class="text-slate-400 font-normal">(Tự động tăng)</span></label>
+            <input id="lampCodeInput" type="text" readonly maxlength="10" placeholder="Tự động tạo (VD: DEN00009)" class="w-full text-xs font-mono font-bold text-slate-600 border border-slate-200 rounded-xl px-3 py-2.5 bg-slate-100 cursor-not-allowed focus:outline-none">
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1" for="lampRouteInput">Thuộc tuyến chiếu sáng</label>
-            <select id="lampRouteInput" required class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 focus:bg-white focus:border-primary focus:outline-none">
+            <label class="block text-xs font-semibold text-slate-700 mb-1" for="lampRouteInput">Thuộc tuyến chiếu sáng *</label>
+            <select id="lampRouteInput" required class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 bg-slate-50 focus:bg-white focus:border-primary focus:outline-none">
               <option value="">Chọn tuyến...</option>
             </select>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1" for="lampNameInput">Tên điểm đèn</label>
-            <input id="lampNameInput" type="text" required maxlength="100" placeholder="VD: Đèn Bạch Đằng 04" class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:border-primary focus:outline-none">
+            <label class="block text-xs font-semibold text-slate-700 mb-1" for="lampNameInput">Tên điểm đèn *</label>
+            <input id="lampNameInput" type="text" required maxlength="100" placeholder="VD: Đèn Bạch Đằng 04" class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 focus:border-primary focus:outline-none">
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1" for="lampTypeInput">Loại bóng đèn</label>
-            <input id="lampTypeInput" type="text" maxlength="50" value="LED" class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:border-primary focus:outline-none">
+            <input id="lampTypeInput" type="text" maxlength="50" value="LED" class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 focus:border-primary focus:outline-none">
           </div>
         </div>
 
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1" for="lampLocationInput">Vị trí lắp đặt</label>
-          <input id="lampLocationInput" type="text" required maxlength="255" placeholder="VD: Đường Bạch Đằng..." class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:border-primary focus:outline-none">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1" for="lampImeiInput">Mã IMEI thiết bị</label>
+            <input id="lampImeiInput" type="text" maxlength="50" placeholder="VD: SIM-DEN-009 (nếu có)" class="w-full text-xs font-mono border border-slate-200 rounded-xl px-3 py-2.5 focus:border-primary focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1" for="lampLocationInput">Vị trí lắp đặt *</label>
+            <input id="lampLocationInput" type="text" required maxlength="255" placeholder="VD: Đường Bạch Đằng..." class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 focus:border-primary focus:outline-none">
+          </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1" for="lampPowerInput">Công suất ĐM (W)</label>
-            <input id="lampPowerInput" type="number" step="0.01" min="1" value="120" class="w-full text-xs font-mono border border-slate-200 rounded-xl px-3 py-2 focus:border-primary focus:outline-none">
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">Công suất &amp; Tọa độ hiển thị bản đồ</span>
+            <button id="btnSuggestLampCoords" type="button" class="text-[11px] font-semibold text-primary hover:underline">Gợi ý tọa độ theo tuyến</button>
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1" for="lampLatInput">Vĩ độ (tùy chọn)</label>
-            <input id="lampLatInput" type="number" step="any" placeholder="16.067..." class="w-full text-xs font-mono border border-slate-200 rounded-xl px-3 py-2 focus:border-primary focus:outline-none">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1" for="lampPowerInput">Công suất ĐM (W)</label>
+              <input id="lampPowerInput" type="number" step="0.01" min="1" value="120" class="w-full text-xs font-mono border border-slate-200 rounded-xl px-3 py-2 bg-white focus:border-primary focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1" for="lampLatInput">Vĩ độ (Bản đồ)</label>
+              <input id="lampLatInput" type="number" step="any" placeholder="Tự gợi ý theo tuyến" class="w-full text-xs font-mono border border-slate-200 rounded-xl px-3 py-2 bg-white focus:border-primary focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1" for="lampLngInput">Kinh độ (Bản đồ)</label>
+              <input id="lampLngInput" type="number" step="any" placeholder="Tự gợi ý theo tuyến" class="w-full text-xs font-mono border border-slate-200 rounded-xl px-3 py-2 bg-white focus:border-primary focus:outline-none">
+            </div>
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1" for="lampLngInput">Kinh độ (tùy chọn)</label>
-            <input id="lampLngInput" type="number" step="any" placeholder="108.224..." class="w-full text-xs font-mono border border-slate-200 rounded-xl px-3 py-2 focus:border-primary focus:outline-none">
-          </div>
+          <p class="text-[11px] text-slate-500">Nếu để trống tọa độ, hệ thống tự đặt vị trí dọc theo tuyến đã chọn để điểm đèn hiển thị ngay trên bản đồ.</p>
         </div>
 
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1" for="lampDescInput">Mô tả</label>
-          <input id="lampDescInput" type="text" maxlength="255" placeholder="Ghi chú..." class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:border-primary focus:outline-none">
+          <input id="lampDescInput" type="text" maxlength="255" placeholder="Ghi chú..." class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 focus:border-primary focus:outline-none">
         </div>
 
         <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
@@ -357,7 +435,39 @@
     </div>
   </div>
 
-  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <!-- Modal: Thay thiết bị / Đổi IMEI Điểm đèn -->
+  <div id="modalReplaceLampImei" class="fixed inset-0 z-[1100] bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md my-auto max-h-[90vh] overflow-y-auto">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Thay thiết bị điểm đèn (Đổi mã IMEI)</h3>
+        <button id="btnCloseReplaceLampModal" type="button" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition">✕</button>
+      </div>
+      <form id="formReplaceLampImei" class="p-6 space-y-4 text-xs">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+          <div class="text-slate-500">IMEI hiện tại của điểm đèn <strong id="replaceLampCodeLabel" class="font-mono text-slate-800">—</strong>:</div>
+          <div id="replaceLampOldImei" class="font-mono font-bold text-slate-700">—</div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1" for="replaceLampNewImei">Mã IMEI mới *</label>
+          <input id="replaceLampNewImei" type="text" required maxlength="50" placeholder="VD: SIM-DEN-099 hoặc 860123..." class="w-full font-mono border border-slate-200 rounded-xl px-3 py-2 focus:border-primary focus:outline-none">
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1" for="replaceLampNote">Lý do / Ghi chú thay thế</label>
+          <input id="replaceLampNote" type="text" maxlength="200" placeholder="VD: Hư bộ điều khiển / bóng đèn, thay mới..." class="w-full border border-slate-200 rounded-xl px-3 py-2 focus:border-primary focus:outline-none">
+        </div>
+        <label class="flex items-center gap-2 text-slate-600">
+          <input type="checkbox" id="replaceLampResetState" checked class="rounded border-slate-300 text-primary">
+          <span>Xóa trạng thái Sự cố (đưa về Tắt) sau khi lắp đèn mới</span>
+        </label>
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button type="button" id="btnCancelReplaceLampModal" class="px-4 py-2 rounded-xl font-semibold text-slate-600 hover:bg-slate-100">Hủy</button>
+          <button id="btnConfirmReplaceLampImei" type="submit" class="px-5 py-2 rounded-xl font-bold text-white bg-primary hover:bg-primary-container shadow-sm">Xác nhận đổi IMEI</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[1200] flex flex-col gap-2 pointer-events-none"></div>
 
   <script src="js/api-config.js"></script>
   <script src="js/light-detail.js"></script>

@@ -11,7 +11,7 @@ namespace SmartLight.HesService.Services;
 public sealed record HesSessionDto(
     long SessionId,
     string MaTu,
-    string MaThietBi,
+    string MaIMEI,
     string RemoteEndPoint,
     DateTime ConnectedAtUtc,
     DateTime LastSeenUtc,
@@ -42,7 +42,7 @@ public sealed class CabinetSession : IDisposable
     public DateTime ConnectedAtUtc { get; }
     public SemaphoreSlim WriteLock { get; } = new(1, 1);
     public string MaTu { get; set; } = string.Empty;
-    public string MaThietBi { get; set; } = string.Empty;
+    public string MaIMEI { get; set; } = string.Empty;
     public bool AuthenticatedHello { get; set; }
 
     public DateTime LastSeenUtc
@@ -70,7 +70,7 @@ public sealed class CabinetSession : IDisposable
     public HesSessionDto ToDto() => new(
         SessionId,
         MaTu,
-        MaThietBi,
+        MaIMEI,
         RemoteEndPoint,
         ConnectedAtUtc,
         LastSeenUtc,
@@ -140,7 +140,7 @@ public sealed class TcpGatewayHostedService : BackgroundService
         if (!TryGetSession(cmd.OwnerMaTu, out var session) || session is null || !session.Client.Connected)
         {
             return new CommandDispatchOutcome(false, DateTime.Now,
-                $"Tủ {cmd.OwnerMaTu} ({cmd.OwnerMaThietBi}) chưa kết nối TCP với HES.");
+                $"Tủ {cmd.OwnerMaTu} ({cmd.OwnerMaIMEI}) chưa kết nối TCP với HES.");
         }
 
         var message = new CommandMessage
@@ -151,6 +151,8 @@ public sealed class TcpGatewayHostedService : BackgroundService
             TargetCode = cmd.TargetCode,
             HanhDong = cmd.HanhDong,
             MucSang = cmd.MucSang,
+            RouteCode = cmd.RouteCode,
+            RatedPower = cmd.RatedPower,
             Timestamp = DateTime.UtcNow
         };
 
@@ -176,7 +178,7 @@ public sealed class TcpGatewayHostedService : BackgroundService
                 "TX",
                 HesMessageTypes.Command,
                 cmd.OwnerMaTu,
-                cmd.OwnerMaThietBi,
+                cmd.OwnerMaIMEI,
                 session.RemoteEndPoint,
                 $"CMD #{cmd.MaLenh}: {cmd.HanhDong} {cmd.TargetType}={cmd.TargetCode}" +
                 (cmd.MucSang.HasValue ? $" ({cmd.MucSang}%)" : string.Empty),
@@ -213,6 +215,7 @@ public sealed class TcpGatewayHostedService : BackgroundService
     {
         try
         {
+            await _repository.EnsureRequiredAlertConfigsAsync(stoppingToken);
             await _repository.ResetAllCabinetsOfflineAsync(stoppingToken);
         }
         catch (Exception ex)
@@ -332,8 +335,9 @@ public sealed class TcpGatewayHostedService : BackgroundService
                 _sessionsByMaTu.TryRemove(new KeyValuePair<string, CabinetSession>(session.MaTu, session));
                 try
                 {
-                    await _repository.SetCabinetConnectionStateAsync(session.MaTu, false, DateTime.Now, CancellationToken.None);
-                    _logger.LogInformation("Cabinet offline: {MaTu} ({MaThietBi})", session.MaTu, session.MaThietBi);
+                    var raiseAlert = !stoppingToken.IsCancellationRequested;
+                    await _repository.SetCabinetConnectionStateAsync(session.MaTu, false, DateTime.Now, CancellationToken.None, raiseAlert);
+                    _logger.LogInformation("Cabinet offline: {MaTu} ({MaIMEI}) (raiseAlert={RaiseAlert})", session.MaTu, session.MaIMEI, raiseAlert);
                 }
                 catch (Exception ex)
                 {
@@ -353,7 +357,7 @@ public sealed class TcpGatewayHostedService : BackgroundService
         catch (JsonException ex)
         {
             _logger.LogWarning(ex, "Malformed JSON frame from {Remote}: {Raw}", session.RemoteEndPoint, rawJson);
-            _frameBuffer.Record("RX", "INVALID", session.MaTu, session.MaThietBi, session.RemoteEndPoint, $"JSON lỗi: {ex.Message}", rawJson);
+            _frameBuffer.Record("RX", "INVALID", session.MaTu, session.MaIMEI, session.RemoteEndPoint, $"JSON lỗi: {ex.Message}", rawJson);
             return;
         }
 
@@ -378,7 +382,7 @@ public sealed class TcpGatewayHostedService : BackgroundService
 
             default:
                 _frameBuffer.Record("RX", msgType.Length == 0 ? "UNKNOWN" : msgType,
-                    session.MaTu, session.MaThietBi, session.RemoteEndPoint, $"Loại gói không hỗ trợ: {msgType}", rawJson);
+                    session.MaTu, session.MaIMEI, session.RemoteEndPoint, $"Loại gói không hỗ trợ: {msgType}", rawJson);
                 break;
         }
     }
@@ -388,12 +392,12 @@ public sealed class TcpGatewayHostedService : BackgroundService
         var msg = HesJson.Deserialize<HelloMessage>(rawJson);
         if (msg is null) return;
 
-        var resolved = await _repository.ResolveCabinetAsync(msg.MaThietBi, msg.MaTu, ct);
+        var resolved = await _repository.ResolveCabinetAsync(msg.MaIMEI, msg.MaTu, ct);
         var maTu = resolved?.MaTu ?? msg.MaTu.Trim();
-        var maThietBi = resolved?.MaThietBi ?? msg.MaThietBi.Trim();
+        var maIMEI = resolved?.MaIMEI ?? msg.MaIMEI.Trim();
 
         session.MaTu = maTu;
-        session.MaThietBi = maThietBi;
+        session.MaIMEI = maIMEI;
         session.AuthenticatedHello = true;
 
         if (!string.IsNullOrEmpty(maTu))
@@ -409,42 +413,56 @@ public sealed class TcpGatewayHostedService : BackgroundService
                 return session;
             });
 
-            await _repository.SetCabinetConnectionStateAsync(maTu, true, DateTime.Now, ct);
+            try
+            {
+                await _repository.SetCabinetConnectionStateAsync(maTu, true, DateTime.Now, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Transient SQL error updating Online state on HELLO for {MaTu}", maTu);
+            }
         }
 
         var summary = resolved is null
-            ? $"HELLO từ thiết bị chưa khai báo DB: {maThietBi} ({maTu})"
-            : $"HELLO xác thực tủ {maTu} ({maThietBi}) thành công";
+            ? $"HELLO từ thiết bị chưa khai báo DB: {maIMEI} ({maTu})"
+            : $"HELLO xác thực tủ {maTu} ({maIMEI}) thành công";
 
-        _frameBuffer.Record("RX", HesMessageTypes.Hello, maTu, maThietBi, session.RemoteEndPoint, summary, rawJson);
-        _logger.LogInformation("[RX HELLO] {MaTu} ({MaThietBi}) from {Remote}", maTu, maThietBi, session.RemoteEndPoint);
+        _frameBuffer.Record("RX", HesMessageTypes.Hello, maTu, maIMEI, session.RemoteEndPoint, summary, rawJson);
+        _logger.LogInformation("[RX HELLO] {MaTu} ({MaIMEI}) from {Remote}", maTu, maIMEI, session.RemoteEndPoint);
     }
 
     private async Task HandleHeartbeatAsync(CabinetSession session, string rawJson, CancellationToken ct)
     {
         var msg = HesJson.Deserialize<HeartbeatMessage>(rawJson);
-        var maThietBi = string.IsNullOrEmpty(session.MaThietBi) ? (msg?.MaThietBi ?? string.Empty).Trim() : session.MaThietBi;
+        var maIMEI = string.IsNullOrEmpty(session.MaIMEI) ? (msg?.MaIMEI ?? string.Empty).Trim() : session.MaIMEI;
         var maTu = session.MaTu;
 
-        if (string.IsNullOrEmpty(maTu) && !string.IsNullOrEmpty(maThietBi))
+        if (string.IsNullOrEmpty(maTu) && !string.IsNullOrEmpty(maIMEI))
         {
-            var resolved = await _repository.ResolveCabinetAsync(maThietBi, null, ct);
+            var resolved = await _repository.ResolveCabinetAsync(maIMEI, null, ct);
             if (resolved is not null)
             {
                 maTu = resolved.MaTu;
                 session.MaTu = resolved.MaTu;
-                session.MaThietBi = resolved.MaThietBi;
+                session.MaIMEI = resolved.MaIMEI;
                 _sessionsByMaTu[maTu] = session;
             }
         }
 
         if (!string.IsNullOrEmpty(maTu))
         {
-            await _repository.SetCabinetConnectionStateAsync(maTu, true, DateTime.Now, ct);
+            try
+            {
+                await _repository.SetCabinetConnectionStateAsync(maTu, true, DateTime.Now, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Transient SQL error updating Online state on HEARTBEAT for {MaTu}", maTu);
+            }
         }
 
-        _frameBuffer.Record("RX", HesMessageTypes.Heartbeat, maTu, maThietBi, session.RemoteEndPoint,
-            $"HEARTBEAT OK từ {maTu} ({maThietBi})", rawJson);
+        _frameBuffer.Record("RX", HesMessageTypes.Heartbeat, maTu, maIMEI, session.RemoteEndPoint,
+            $"HEARTBEAT OK từ {maTu} ({maIMEI})", rawJson);
     }
 
     private async Task HandleAckAsync(CabinetSession session, string rawJson, CancellationToken ct)
@@ -453,10 +471,10 @@ public sealed class TcpGatewayHostedService : BackgroundService
         if (ack is null) return;
 
         var maTu = session.MaTu;
-        var maThietBi = string.IsNullOrEmpty(session.MaThietBi) ? ack.MaThietBi.Trim() : session.MaThietBi;
+        var maIMEI = string.IsNullOrEmpty(session.MaIMEI) ? ack.MaIMEI.Trim() : session.MaIMEI;
         var resultLabel = ack.Success ? "OK" : "ERR";
 
-        _frameBuffer.Record("RX", HesMessageTypes.Ack, maTu, maThietBi, session.RemoteEndPoint,
+        _frameBuffer.Record("RX", HesMessageTypes.Ack, maTu, maIMEI, session.RemoteEndPoint,
             $"ACK #{ack.MaLenh} [{resultLabel}]: {ack.Message}", rawJson);
 
         try
@@ -483,27 +501,31 @@ public sealed class TcpGatewayHostedService : BackgroundService
         if (msg is null) return;
 
         var resolved = string.IsNullOrEmpty(session.MaTu)
-            ? await _repository.ResolveCabinetAsync(msg.MaThietBi, msg.MaTu, ct)
+            ? await _repository.ResolveCabinetAsync(msg.MaIMEI, msg.MaTu, ct)
             : null;
 
         var maTu = !string.IsNullOrEmpty(session.MaTu)
             ? session.MaTu
             : (resolved?.MaTu ?? msg.MaTu.Trim());
-        var maThietBi = !string.IsNullOrEmpty(session.MaThietBi)
-            ? session.MaThietBi
-            : (resolved?.MaThietBi ?? msg.MaThietBi.Trim());
+        var maIMEI = !string.IsNullOrEmpty(session.MaIMEI)
+            ? session.MaIMEI
+            : (resolved?.MaIMEI ?? msg.MaIMEI.Trim());
 
         if (string.IsNullOrEmpty(session.MaTu) && !string.IsNullOrEmpty(maTu))
         {
             session.MaTu = maTu;
-            session.MaThietBi = maThietBi;
+            session.MaIMEI = maIMEI;
             _sessionsByMaTu[maTu] = session;
         }
 
         session.LastTelemetryUtc = DateTime.UtcNow;
 
-        var powerText = msg.Tu is null ? "?" : $"{msg.Tu.TrangThaiNguon} P={msg.Tu.CongSuat:0.000}kW";
-        _frameBuffer.Record("RX", HesMessageTypes.Telemetry, maTu, maThietBi, session.RemoteEndPoint,
+        var powerText = msg.Tu is null
+            ? "?"
+            : msg.Tu.NguonChinh
+                ? $"Lưới(1,0) P={msg.Tu.CongSuat:0.000}kW"
+                : $"Ắc quy(0,{msg.Tu.NguonPhu}) P={msg.Tu.CongSuat:0.000}kW";
+        _frameBuffer.Record("RX", HesMessageTypes.Telemetry, maTu, maIMEI, session.RemoteEndPoint,
             $"TELEMETRY {maTu}: {powerText}, {msg.Tuyen.Count} tuyến, {msg.Den.Count} đèn", rawJson);
 
         if (string.IsNullOrEmpty(maTu)) return;
@@ -548,6 +570,23 @@ public sealed class TcpGatewayHostedService : BackgroundService
                         session.SessionId, session.MaTu, session.LastSeenUtc);
                     try { session.Client.Close(); } catch { }
                 }
+            }
+
+            try
+            {
+                var activeMaTus = _sessionsByMaTu
+                    .Where(kv => kv.Value.Client.Connected)
+                    .Select(kv => kv.Key)
+                    .ToList();
+                await _repository.ReconcileDisconnectedCabinetsAsync(activeMaTus, DateTime.Now, stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to reconcile disconnected cabinet states.");
             }
         }
     }

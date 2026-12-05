@@ -48,7 +48,7 @@ public sealed class CabinetSimulationEngine
 
     public string MaTu => _cabinet.MaTu;
     public string TenTu => _cabinet.TenTu;
-    public string MaThietBi => _cabinet.MaThietBi;
+    public string MaIMEI => _cabinet.MaIMEI;
 
     public CabinetSimulationEngine(SimulatedCabinet cabinet, int? randomSeed = null)
     {
@@ -61,7 +61,7 @@ public sealed class CabinetSimulationEngine
     {
         lock (_sync)
         {
-            return new HelloMessage(_cabinet.MaThietBi, _cabinet.MaTu, DateTime.Now);
+            return new HelloMessage(_cabinet.MaIMEI, _cabinet.MaTu, DateTime.Now);
         }
     }
 
@@ -69,7 +69,7 @@ public sealed class CabinetSimulationEngine
     {
         lock (_sync)
         {
-            return new HeartbeatMessage(_cabinet.MaThietBi, DateTime.Now);
+            return new HeartbeatMessage(_cabinet.MaIMEI, DateTime.Now);
         }
     }
 
@@ -93,7 +93,7 @@ public sealed class CabinetSimulationEngine
             {
                 return new AckMessage(
                     command.MaLenh,
-                    _cabinet.MaThietBi,
+                    _cabinet.MaIMEI,
                     Success: false,
                     $"[SIM] Giả lập thiết bị báo lỗi khi thực thi {action} trên {targetType} {targetCode}.",
                     DateTime.Now);
@@ -113,23 +113,27 @@ public sealed class CabinetSimulationEngine
             switch (targetType)
             {
                 case "TU":
-                    if (!_cabinet.MaTu.Equals(targetCode, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return CreateFailureAck(command.MaLenh, $"Mã tủ '{targetCode}' không khớp với thiết bị {_cabinet.MaTu}.");
-                    }
-                    foreach (var lamp in _cabinet.AllLamps)
-                    {
-                        ApplyActionToLamp(lamp, action, command.MucSang);
-                    }
-                    resultDescription = $"Đã thực thi {FormatAction(action, command.MucSang)} toàn bộ tủ {_cabinet.MaTu}.";
-                    break;
+                    return CreateFailureAck(command.MaLenh,
+                        $"Không được phép bật/tắt nguồn tủ {_cabinet.MaTu} trên phần mềm (tủ vận hành liên tục 24/7).");
 
                 case "TUYEN":
+                    if (!_cabinet.NguonChinh || _cabinet.NguonPhu != 0)
+                    {
+                        return CreateFailureAck(command.MaLenh,
+                            $"Tủ {_cabinet.MaTu} đang mất điện lưới (chạy ắc quy), tuyến {targetCode} không thể vận hành.");
+                    }
                     var route = _cabinet.Routes.FirstOrDefault(r =>
                         r.MaTuyen.Equals(targetCode, StringComparison.OrdinalIgnoreCase));
                     if (route is null)
                     {
-                        return CreateFailureAck(command.MaLenh, $"Không tìm thấy tuyến '{targetCode}' thuộc tủ {_cabinet.MaTu}.");
+                        route = new SimulatedRoute
+                        {
+                            MaTuyen = targetCode,
+                            TenTuyen = $"Tuyến {targetCode}",
+                            IsOn = true,
+                            MucSangHienTai = 0
+                        };
+                        _cabinet.Routes.Add(route);
                     }
                     foreach (var lamp in route.Lamps)
                     {
@@ -139,11 +143,35 @@ public sealed class CabinetSimulationEngine
                     break;
 
                 case "DEN":
+                    if (!_cabinet.NguonChinh || _cabinet.NguonPhu != 0)
+                    {
+                        return CreateFailureAck(command.MaLenh,
+                            $"Tủ {_cabinet.MaTu} đang mất điện lưới (chạy ắc quy), điểm đèn {targetCode} không thể vận hành.");
+                    }
                     var singleLamp = _cabinet.AllLamps.FirstOrDefault(d =>
                         d.MaDen.Equals(targetCode, StringComparison.OrdinalIgnoreCase));
                     if (singleLamp is null)
                     {
-                        return CreateFailureAck(command.MaLenh, $"Không tìm thấy điểm đèn '{targetCode}' thuộc tủ {_cabinet.MaTu}.");
+                        var ownerRoute = (!string.IsNullOrWhiteSpace(command.RouteCode)
+                            ? _cabinet.Routes.FirstOrDefault(r => r.MaTuyen.Equals(command.RouteCode.Trim(), StringComparison.OrdinalIgnoreCase))
+                            : null) ?? _cabinet.Routes.FirstOrDefault();
+
+                        if (ownerRoute is null)
+                        {
+                            return CreateFailureAck(command.MaLenh, $"Không tìm thấy tuyến phù hợp cho điểm đèn '{targetCode}' thuộc tủ {_cabinet.MaTu}.");
+                        }
+
+                        singleLamp = new SimulatedLamp
+                        {
+                            MaDen = targetCode,
+                            TenDen = $"Đèn {targetCode}",
+                            MaTuyen = ownerRoute.MaTuyen,
+                            CongSuatDinhMuc = command.RatedPower is > 0 ? command.RatedPower.Value : 120m,
+                            IsOn = false,
+                            DoSang = 0,
+                            NhietDoLed = 29.00m
+                        };
+                        ownerRoute.Lamps.Add(singleLamp);
                     }
                     ApplyActionToLamp(singleLamp, action, command.MucSang);
                     resultDescription = $"Đã thực thi {FormatAction(action, command.MucSang)} điểm đèn {singleLamp.MaDen}.";
@@ -156,7 +184,7 @@ public sealed class CabinetSimulationEngine
             RefreshRouteAndCabinetAggregates();
             RefreshElectricalReadings(TimeSpan.Zero);
 
-            return new AckMessage(command.MaLenh, _cabinet.MaThietBi, Success: true, resultDescription, DateTime.Now);
+            return new AckMessage(command.MaLenh, _cabinet.MaIMEI, Success: true, resultDescription, DateTime.Now);
         }
     }
 
@@ -177,28 +205,22 @@ public sealed class CabinetSimulationEngine
 
             var cabinetData = RefreshElectricalReadings(elapsed);
             var allLamps = _cabinet.AllLamps.ToList();
+            var faultTargetLamp = allLamps.FirstOrDefault();
 
             byte ResolveLampStatus(SimulatedLamp lamp, int index)
             {
-                if (FaultInjectionEnabled && index == 0) return 3; // 3: Sự cố (Quá nhiệt / hở mạch)
-                if (lamp.IsOn && lamp.DoSang > 0) return 1;       // 1: Bật
-                return 2;                                          // 2: Tắt
-            }
-
-            byte ResolveRouteStatus(SimulatedRoute route)
-            {
-                var lamps = route.Lamps;
-                if (FaultInjectionEnabled && lamps.Any(l => l == allLamps.FirstOrDefault())) return 3; // 3: Tuyến có đèn sự cố
-                if (route.IsOn && lamps.Any(l => l.IsOn && l.DoSang > 0)) return 1;                   // 1: Hoạt động
-                return 2;                                                                               // 2: Dừng
+                if (FaultInjectionEnabled && index == 0) return 2; // 2: Sự cố (Quá nhiệt / hở mạch)
+                if (_cabinet.NguonChinh && _cabinet.NguonPhu == 0 && lamp.IsOn && lamp.DoSang > 0) return 1; // 1: Hoạt động
+                return 0; // 0: Không hoạt động
             }
 
             var routeSnapshots = _cabinet.Routes
-                .Select(r => new RouteTelemetrySnapshot(r.MaTuyen, ResolveRouteStatus(r), r.MucSangHienTai))
+                .Select(r => new RouteTelemetrySnapshot(r.MaTuyen, ResolveRouteStatus(r, faultTargetLamp), r.MucSangHienTai))
                 .ToList();
             var lampData = allLamps
                 .Select((d, idx) => new LampTelemetryData(
                     d.MaDen,
+                    d.MaIMEI,
                     d.DienAp,
                     d.DongDien,
                     d.CongSuatThucTe,
@@ -208,7 +230,7 @@ public sealed class CabinetSimulationEngine
                 .ToList();
 
             return new TelemetryMessage(
-                _cabinet.MaThietBi,
+                _cabinet.MaIMEI,
                 _cabinet.MaTu,
                 DateTime.Now,
                 cabinetData,
@@ -223,47 +245,45 @@ public sealed class CabinetSimulationEngine
         {
             var telemetry = RefreshElectricalReadings(TimeSpan.Zero);
             var allLamps = _cabinet.AllLamps.ToList();
+            var faultTargetLamp = allLamps.FirstOrDefault();
 
             byte ResolveLampStatus(SimulatedLamp lamp, int index)
             {
-                if (FaultInjectionEnabled && index == 0) return 3;
-                if (lamp.IsOn && lamp.DoSang > 0) return 1;
-                return 2;
+                if (FaultInjectionEnabled && index == 0) return 2;
+                if (_cabinet.NguonChinh && _cabinet.NguonPhu == 0 && lamp.IsOn && lamp.DoSang > 0) return 1;
+                return 0;
             }
 
-            byte ResolveRouteStatus(SimulatedRoute route)
-            {
-                var lamps = route.Lamps;
-                if (FaultInjectionEnabled && lamps.Any(l => l == allLamps.FirstOrDefault())) return 3;
-                if (route.IsOn && lamps.Any(l => l.IsOn && l.DoSang > 0)) return 1;
-                return 2;
-            }
+            var powerLabel = _cabinet.NguonChinh
+                ? "Điện lưới (1,1,0)"
+                : _cabinet.NguonPhu == 2
+                    ? "Ắc quy sắp cạn (1,0,2)"
+                    : "Ắc quy (1,0,1)";
 
             var sb = new StringBuilder();
-            sb.AppendLine($"=== TRẠNG THÁI TỦ {_cabinet.MaTu} ({_cabinet.TenTu}) | {_cabinet.MaThietBi} ===");
+            sb.AppendLine($"=== TRẠNG THÁI TỦ {_cabinet.MaTu} ({_cabinet.TenTu}) | {_cabinet.MaIMEI} ===");
             sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                $"Nguồn: {_cabinet.TrangThaiNguon} | U=({telemetry.DienApPha1:F2}, {telemetry.DienApPha2:F2}, {telemetry.DienApPha3:F2})V | I=({telemetry.DongDienPha1:F2}, {telemetry.DongDienPha2:F2}, {telemetry.DongDienPha3:F2})A | P={telemetry.CongSuat:F3}kW | E={telemetry.DienNang:F3}kWh"));
+                $"Nguồn: {powerLabel} | U=({telemetry.DienApPha1:F2}, {telemetry.DienApPha2:F2}, {telemetry.DienApPha3:F2})V | I=({telemetry.DongDienPha1:F2}, {telemetry.DongDienPha2:F2}, {telemetry.DongDienPha3:F2})A | P={telemetry.CongSuat:F3}kW | E={telemetry.DienNang:F3}kWh"));
 
             foreach (var route in _cabinet.Routes)
             {
-                var routeStatusText = ResolveRouteStatus(route) switch
+                var routeStatusText = ResolveRouteStatus(route, faultTargetLamp) switch
                 {
                     1 => "HOẠT ĐỘNG",
-                    2 => "DỪNG",
-                    3 => "SỰ CỐ",
-                    _ => "CHƯA XÁC ĐỊNH"
+                    2 => "SỰ CỐ",
+                    _ => "KHÔNG HOẠT ĐỘNG"
                 };
-                sb.AppendLine($"  [Tuyến {route.MaTuyen}] {route.TenTuyen} -> {routeStatusText} ({route.MucSangHienTai}%)");
+                var activeLampCount = route.Lamps.Count(l => _cabinet.NguonChinh && _cabinet.NguonPhu == 0 && l.IsOn && l.DoSang > 0);
+                sb.AppendLine($"  [Tuyến {route.MaTuyen}] {route.TenTuyen} -> {routeStatusText} ({route.MucSangHienTai}% | {activeLampCount}/{route.Lamps.Count} đèn bật)");
                 for (var i = 0; i < route.Lamps.Count; i++)
                 {
                     var lamp = route.Lamps[i];
                     var lampIdx = allLamps.IndexOf(lamp);
                     var lampStatusText = ResolveLampStatus(lamp, lampIdx) switch
                     {
-                        1 => "BẬT",
-                        2 => "TẮT",
-                        3 => "SỰ CỐ",
-                        _ => "CHƯA XÁC ĐỊNH"
+                        1 => "HOẠT ĐỘNG",
+                        2 => "SỰ CỐ",
+                        _ => "KHÔNG HOẠT ĐỘNG"
                     };
                     sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
                         $"     - {lamp.MaDen} ({lamp.TenDen}): {lampStatusText} | Sáng={lamp.DoSang}% | U={lamp.DienAp:F1}V | I={lamp.DongDien:F3}A | P={lamp.CongSuatThucTe:F2}W | LED={lamp.NhietDoLed:F1}°C"));
@@ -274,7 +294,7 @@ public sealed class CabinetSimulationEngine
     }
 
     private AckMessage CreateFailureAck(long maLenh, string message) =>
-        new(maLenh, _cabinet.MaThietBi, Success: false, message, DateTime.Now);
+        new(maLenh, _cabinet.MaIMEI, Success: false, message, DateTime.Now);
 
     private static string FormatAction(string action, byte? mucSang) =>
         action == "DIM" ? $"DIM {mucSang}%" : action;
@@ -299,31 +319,195 @@ public sealed class CabinetSimulationEngine
         }
     }
 
+    public string SetPowerSource(bool nguonChinh, byte nguonPhu)
+    {
+        lock (_sync)
+        {
+            _cabinet.NguonChinh = nguonChinh;
+            _cabinet.NguonPhu = nguonChinh ? (byte)0 : (nguonPhu == 2 ? (byte)2 : (byte)1);
+
+            if (!_cabinet.NguonChinh)
+            {
+                foreach (var lamp in _cabinet.AllLamps)
+                {
+                    lamp.IsOn = false;
+                    lamp.DoSang = 0;
+                }
+            }
+
+            RefreshRouteAndCabinetAggregates();
+            RefreshElectricalReadings(TimeSpan.Zero);
+
+            return _cabinet.NguonChinh
+                ? "Điện lưới bình thường (1,1,0)"
+                : _cabinet.NguonPhu == 2
+                    ? "Mất điện lưới - Ắc quy sắp cạn (1,0,2)"
+                    : "Mất điện lưới - Đang chạy ắc quy (1,0,1)";
+        }
+    }
+
+    public string CyclePowerSourceMode()
+    {
+        lock (_sync)
+        {
+            if (_cabinet.NguonChinh)
+            {
+                _cabinet.NguonChinh = false;
+                _cabinet.NguonPhu = 1;
+            }
+            else if (_cabinet.NguonPhu == 1)
+            {
+                _cabinet.NguonChinh = false;
+                _cabinet.NguonPhu = 2;
+            }
+            else
+            {
+                _cabinet.NguonChinh = true;
+                _cabinet.NguonPhu = 0;
+            }
+
+            if (!_cabinet.NguonChinh)
+            {
+                foreach (var lamp in _cabinet.AllLamps)
+                {
+                    lamp.IsOn = false;
+                    lamp.DoSang = 0;
+                }
+            }
+
+            RefreshRouteAndCabinetAggregates();
+            RefreshElectricalReadings(TimeSpan.Zero);
+
+            return _cabinet.NguonChinh
+                ? "Điện lưới bình thường (1, 1, 0)"
+                : _cabinet.NguonPhu == 2
+                    ? "Mất điện lưới - Ắc quy sắp cạn (1, 0, 2)"
+                    : "Mất điện lưới - Đang chạy ắc quy (1, 0, 1)";
+        }
+    }
+
+    /// <summary>
+    /// Đồng bộ cây Tuyến/Đèn mới thêm hoặc đã xóa mềm từ DB mà vẫn giữ nguyên trạng thái đang mô phỏng của các thiết bị hiện có.
+    /// </summary>
+    public bool SyncTopologyFromDb(SimulatedCabinet dbCabinet)
+    {
+        lock (_sync)
+        {
+            var changed = false;
+
+            var dbRouteIds = dbCabinet.Routes
+                .Select(r => r.MaTuyen)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            if (_cabinet.Routes.RemoveAll(r => !dbRouteIds.Contains(r.MaTuyen)) > 0)
+            {
+                changed = true;
+            }
+
+            foreach (var dbRoute in dbCabinet.Routes)
+            {
+                var existingRoute = _cabinet.Routes.FirstOrDefault(r =>
+                    string.Equals(r.MaTuyen, dbRoute.MaTuyen, StringComparison.OrdinalIgnoreCase));
+
+                if (existingRoute is null)
+                {
+                    var addedRoute = new SimulatedRoute
+                    {
+                        MaTuyen = dbRoute.MaTuyen,
+                        TenTuyen = dbRoute.TenTuyen,
+                        IsOn = _cabinet.NguonChinh && _cabinet.NguonPhu == 0,
+                        MucSangHienTai = 0
+                    };
+                    foreach (var dbLamp in dbRoute.Lamps)
+                    {
+                        addedRoute.Lamps.Add(dbLamp);
+                    }
+                    _cabinet.Routes.Add(addedRoute);
+                    changed = true;
+                    continue;
+                }
+
+                var dbLampIds = dbRoute.Lamps
+                    .Select(l => l.MaDen)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                if (existingRoute.Lamps.RemoveAll(l => !dbLampIds.Contains(l.MaDen)) > 0)
+                {
+                    changed = true;
+                }
+
+                foreach (var dbLamp in dbRoute.Lamps)
+                {
+                    var existingLamp = existingRoute.Lamps.FirstOrDefault(l =>
+                        string.Equals(l.MaDen, dbLamp.MaDen, StringComparison.OrdinalIgnoreCase));
+                    if (existingLamp is null)
+                    {
+                        existingRoute.Lamps.Add(dbLamp);
+                        changed = true;
+                    }
+                    else if (!string.Equals(existingLamp.MaIMEI, dbLamp.MaIMEI, StringComparison.OrdinalIgnoreCase))
+                    {
+                        existingLamp.MaIMEI = dbLamp.MaIMEI;
+                    }
+                }
+            }
+
+            if (changed)
+            {
+                RefreshRouteAndCabinetAggregates();
+                RefreshElectricalReadings(TimeSpan.Zero);
+            }
+
+            return changed;
+        }
+    }
+
+    private byte ResolveRouteStatus(SimulatedRoute route, SimulatedLamp? faultTargetLamp)
+    {
+        if (FaultInjectionEnabled && faultTargetLamp is not null && route.Lamps.Contains(faultTargetLamp))
+        {
+            return 2; // 2: Tuyến có đèn sự cố
+        }
+        // Khi tủ vẫn vận hành bình thường (Online + điện lưới), tuyến luôn ở trạng thái Hoạt động (1)
+        // ngay cả khi chưa gắn đèn hoặc tất cả đèn thuộc tuyến đang tắt.
+        return (_cabinet.NguonChinh && _cabinet.NguonPhu == 0) ? (byte)1 : (byte)0;
+    }
+
     private void RefreshRouteAndCabinetAggregates()
     {
         foreach (var route in _cabinet.Routes)
         {
-            var anyOn = route.Lamps.Any(d => d.IsOn && d.DoSang > 0);
-            route.IsOn = anyOn;
+            if (!_cabinet.NguonChinh || _cabinet.NguonPhu != 0)
+            {
+                route.IsOn = false;
+                route.MucSangHienTai = 0;
+                continue;
+            }
+            route.IsOn = true;
             route.MucSangHienTai = route.Lamps.Count == 0
                 ? (byte)0
                 : (byte)Math.Round(route.Lamps.Average(d => d.IsOn ? d.DoSang : 0));
         }
-
-        _cabinet.TrangThaiNguon = _cabinet.AllLamps.Any(d => d.IsOn && d.DoSang > 0) ? "ON" : "OFF";
     }
 
     private CabinetTelemetryData RefreshElectricalReadings(TimeSpan elapsed)
     {
-        var basePhase1 = Round2(222.0m + Jitter(-2.5m, 2.5m));
-        var basePhase2 = FaultInjectionEnabled ? Round2(174.5m + Jitter(-1.5m, 1.5m)) : Round2(223.0m + Jitter(-2.5m, 2.5m));
-        var basePhase3 = Round2(221.5m + Jitter(-2.5m, 2.5m));
+        var gridActive = _cabinet.NguonChinh && _cabinet.NguonPhu == 0;
+        var basePhase1 = gridActive ? Round2(222.0m + Jitter(-2.5m, 2.5m)) : 0.00m;
+        var basePhase2 = gridActive ? (FaultInjectionEnabled ? Round2(174.5m + Jitter(-1.5m, 1.5m)) : Round2(223.0m + Jitter(-2.5m, 2.5m))) : 0.00m;
+        var basePhase3 = gridActive ? Round2(221.5m + Jitter(-2.5m, 2.5m)) : 0.00m;
 
         var lamps = _cabinet.AllLamps.ToList();
         for (var i = 0; i < lamps.Count; i++)
         {
             var lamp = lamps[i];
             var isFaultedFirstLamp = FaultInjectionEnabled && i == 0;
+
+            if (!gridActive)
+            {
+                lamp.IsOn = false;
+                lamp.DoSang = 0;
+            }
 
             if (!lamp.IsOn || lamp.DoSang == 0)
             {
@@ -387,7 +571,8 @@ public sealed class CabinetSimulationEngine
         var i3 = basePhase3 > 0m ? Round2(p3Watts / (basePhase3 * 0.95m)) : 0.00m;
 
         return new CabinetTelemetryData(
-            _cabinet.TrangThaiNguon,
+            _cabinet.NguonChinh,
+            _cabinet.NguonPhu,
             basePhase1,
             basePhase2,
             basePhase3,

@@ -1,21 +1,27 @@
 using System.Data;
+using System.Globalization;
 using Microsoft.Data.SqlClient;
 using SmartLight.HesService.Options;
 using SmartLight.HesService.Protocol;
 
 namespace SmartLight.HesService.Data;
 
-public sealed record ResolvedCabinetIdentity(string MaTu, string MaThietBi);
+public sealed record ResolvedCabinetIdentity(string MaTu, string MaIMEI);
 
 public sealed record ClaimedCommand(
     long MaLenh,
     string TargetType,
     string TargetCode,
     string OwnerMaTu,
-    string OwnerMaThietBi,
+    string OwnerMaIMEI,
     string HanhDong,
     byte? MucSang,
-    bool TargetValid);
+    bool TargetValid,
+    bool OwnerOnline,
+    bool OwnerNguonChinh,
+    byte OwnerNguonPhu,
+    string? RouteCode = null,
+    decimal? RatedPower = null);
 
 public sealed record CommandDispatchOutcome(
     bool Sent,
@@ -32,9 +38,11 @@ public sealed record ExecutedCommandInfo(
 
 public interface IHesRepository
 {
-    Task<ResolvedCabinetIdentity?> ResolveCabinetAsync(string? maThietBi, string? maTu, CancellationToken ct);
+    Task<ResolvedCabinetIdentity?> ResolveCabinetAsync(string? maIMEI, string? maTu, CancellationToken ct);
+    Task EnsureRequiredAlertConfigsAsync(CancellationToken ct);
     Task ResetAllCabinetsOfflineAsync(CancellationToken ct);
-    Task SetCabinetConnectionStateAsync(string maTu, bool isOnline, DateTime timestampLocal, CancellationToken ct);
+    Task ReconcileDisconnectedCabinetsAsync(IReadOnlyCollection<string> activeMaTus, DateTime nowLocal, CancellationToken ct);
+    Task SetCabinetConnectionStateAsync(string maTu, bool isOnline, DateTime timestampLocal, CancellationToken ct, bool raiseOfflineAlert = true);
     Task SaveTelemetryAsync(string maTu, TelemetryMessage telemetry, DateTime measuredAtLocal, CancellationToken ct);
     Task<IReadOnlyList<(ClaimedCommand Command, CommandDispatchOutcome Outcome)>> DispatchPendingCommandsAsync(
         Func<ClaimedCommand, CancellationToken, Task<CommandDispatchOutcome>> sendAsync,
@@ -63,25 +71,25 @@ public sealed class HesSqlRepository : IHesRepository
         return conn;
     }
 
-    public async Task<ResolvedCabinetIdentity?> ResolveCabinetAsync(string? maThietBi, string? maTu, CancellationToken ct)
+    public async Task<ResolvedCabinetIdentity?> ResolveCabinetAsync(string? maIMEI, string? maTu, CancellationToken ct)
     {
-        var cleanDev = maThietBi?.Trim();
+        var cleanImei = maIMEI?.Trim();
         var cleanTu = maTu?.Trim();
-        if (string.IsNullOrEmpty(cleanDev) && string.IsNullOrEmpty(cleanTu)) return null;
+        if (string.IsNullOrEmpty(cleanImei) && string.IsNullOrEmpty(cleanTu)) return null;
 
         await using var conn = await OpenConnectionAsync(ct);
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            SELECT TOP (1) RTRIM(maTu) AS maTu, RTRIM(ISNULL(maThietBi, '')) AS maThietBi
+            SELECT TOP (1) RTRIM(maTu) AS maTu, RTRIM(ISNULL(maIMEI, '')) AS maIMEI
             FROM dbo.TuChieuSang
             WHERE daXoa = 0
               AND (
-                    (@maThietBi IS NOT NULL AND RTRIM(maThietBi) = @maThietBi)
+                    (@maIMEI IS NOT NULL AND RTRIM(maIMEI) = @maIMEI)
                  OR (@maTu IS NOT NULL AND RTRIM(maTu) = @maTu)
               )
-            ORDER BY CASE WHEN @maThietBi IS NOT NULL AND RTRIM(maThietBi) = @maThietBi THEN 0 ELSE 1 END;
+            ORDER BY CASE WHEN @maIMEI IS NOT NULL AND RTRIM(maIMEI) = @maIMEI THEN 0 ELSE 1 END;
             """;
-        cmd.Parameters.AddWithValue("@maThietBi", (object?)cleanDev ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@maIMEI", (object?)cleanImei ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@maTu", (object?)cleanTu ?? DBNull.Value);
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -90,34 +98,240 @@ public sealed class HesSqlRepository : IHesRepository
         return new ResolvedCabinetIdentity(reader.GetString(0), reader.GetString(1));
     }
 
+    public async Task EnsureRequiredAlertConfigsAsync(CancellationToken ct)
+    {
+        await using var conn = await OpenConnectionAsync(ct);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            IF NOT EXISTS (SELECT 1 FROM dbo.CauHinhCanhBao WHERE loaiCanhBao = 'SUT_AP')
+            BEGIN
+                DECLARE @ckName SYSNAME;
+                SELECT TOP (1) @ckName = cc.name
+                FROM sys.check_constraints cc
+                INNER JOIN sys.columns col
+                    ON col.object_id = cc.parent_object_id
+                   AND col.column_id = cc.parent_column_id
+                WHERE cc.parent_object_id = OBJECT_ID('dbo.CauHinhCanhBao')
+                  AND col.name = 'loaiCanhBao'
+                  AND cc.definition NOT LIKE '%SUT_AP%';
+
+                IF @ckName IS NOT NULL
+                BEGIN
+                    DECLARE @dropSql NVARCHAR(400) = N'ALTER TABLE dbo.CauHinhCanhBao DROP CONSTRAINT ' + QUOTENAME(@ckName) + N';';
+                    EXEC sp_executesql @dropSql;
+                    ALTER TABLE dbo.CauHinhCanhBao
+                    ADD CONSTRAINT CK_CauHinhCanhBao_LoaiCanhBao
+                    CHECK (loaiCanhBao IN ('MAT_KET_NOI', 'KHONG_PHAN_HOI', 'QUA_NHIET', 'MAT_DIEN_LUOI', 'AC_QUY_SAP_CAN', 'SUT_AP'));
+                END
+
+                INSERT INTO dbo.CauHinhCanhBao (tenCanhBao, loaiCanhBao, nguongGiaTri, mucDo, dangBat)
+                VALUES (N'Điện áp cấp cho tủ xuống thấp dưới 185V (Sụt áp)', 'SUT_AP', 185.00, 2, 1);
+            END
+            """;
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
     public async Task ResetAllCabinetsOfflineAsync(CancellationToken ct)
     {
         await using var conn = await OpenConnectionAsync(ct);
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "UPDATE dbo.TuChieuSang SET trangThaiKetNoi = 0 WHERE daXoa = 0 AND trangThaiKetNoi = 1;";
+        cmd.CommandText = """
+            UPDATE dbo.TuChieuSang
+            SET trangThaiHoatDong = 0
+            WHERE daXoa = 0 AND trangThaiHoatDong = 1;
+
+            UPDATE ty
+            SET ty.trangThaiHoatDong = CASE WHEN ty.trangThaiHoatDong = 2 THEN 2 ELSE 0 END,
+                ty.mucSangHienTai = 0
+            FROM dbo.TuyenChieuSang ty
+            INNER JOIN dbo.TuChieuSang tu ON ty.maTu = tu.maTu
+            WHERE ty.daXoa = 0 AND tu.daXoa = 0 AND tu.trangThaiHoatDong = 0;
+
+            UPDATE d
+            SET d.trangThaiHoatDong = CASE WHEN d.trangThaiHoatDong = 2 THEN 2 ELSE 0 END,
+                d.doSang = 0,
+                d.dienAp = 0,
+                d.dongDien = 0,
+                d.congSuatThucTe = 0
+            FROM dbo.DiemDen d
+            INNER JOIN dbo.TuyenChieuSang ty ON d.maTuyen = ty.maTuyen
+            INNER JOIN dbo.TuChieuSang tu ON ty.maTu = tu.maTu
+            WHERE d.daXoa = 0 AND ty.daXoa = 0 AND tu.daXoa = 0 AND tu.trangThaiHoatDong = 0;
+            """;
         var affected = await cmd.ExecuteNonQueryAsync(ct);
         if (affected > 0)
         {
-            _logger.LogInformation("Reset {Count} cabinet(s) to offline state on HES startup.", affected);
+            _logger.LogInformation("Reset {Count} cabinet/load row(s) to offline state on HES startup.", affected);
         }
     }
 
-    public async Task SetCabinetConnectionStateAsync(string maTu, bool isOnline, DateTime timestampLocal, CancellationToken ct)
+    public async Task ReconcileDisconnectedCabinetsAsync(IReadOnlyCollection<string> activeMaTus, DateTime nowLocal, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(maTu)) return;
+        var activeSet = new HashSet<string>(
+            activeMaTus.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()),
+            StringComparer.OrdinalIgnoreCase);
 
-        await using var conn = await OpenConnectionAsync(ct);
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = isOnline
-            ? "UPDATE dbo.TuChieuSang SET trangThaiKetNoi = 1, lanKetNoiCuoi = @ts WHERE RTRIM(maTu) = @maTu AND daXoa = 0;"
-            : "UPDATE dbo.TuChieuSang SET trangThaiKetNoi = 0 WHERE RTRIM(maTu) = @maTu AND daXoa = 0;";
-        cmd.Parameters.AddWithValue("@maTu", maTu.Trim());
-        if (isOnline)
+        var staleOnlineCabinets = new List<string>();
+        await using (var conn = await OpenConnectionAsync(ct))
+        await using (var cmd = conn.CreateCommand())
         {
-            cmd.Parameters.AddWithValue("@ts", timestampLocal);
+            cmd.CommandText = """
+                SELECT RTRIM(maTu)
+                FROM dbo.TuChieuSang
+                WHERE daXoa = 0
+                  AND trangThaiHoatDong = 1
+                  AND (lanKetNoiCuoi IS NULL OR lanKetNoiCuoi <= DATEADD(SECOND, -12, @now));
+                """;
+            cmd.Parameters.AddWithValue("@now", nowLocal);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                var maTu = reader.GetString(0).Trim();
+                if (!activeSet.Contains(maTu))
+                {
+                    staleOnlineCabinets.Add(maTu);
+                }
+            }
         }
 
-        await cmd.ExecuteNonQueryAsync(ct);
+        foreach (var maTu in staleOnlineCabinets)
+        {
+            await SetCabinetConnectionStateAsync(maTu, false, nowLocal, ct, raiseOfflineAlert: true);
+            _logger.LogInformation("Reconciled disconnected cabinet to offline: {MaTu}", maTu);
+        }
+    }
+
+    public async Task SetCabinetConnectionStateAsync(string maTu, bool isOnline, DateTime timestampLocal, CancellationToken ct, bool raiseOfflineAlert = true)
+    {
+        if (string.IsNullOrWhiteSpace(maTu)) return;
+        var cleanTu = maTu.Trim();
+
+        const int maxAttempts = 4;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await SetCabinetConnectionStateOnceAsync(cleanTu, isOnline, timestampLocal, raiseOfflineAlert, ct);
+                return;
+            }
+            catch (SqlException ex) when (ex.Number == 1205 && attempt < maxAttempts)
+            {
+                var delay = TimeSpan.FromMilliseconds(80 * attempt + Random.Shared.Next(30, 110));
+                _logger.LogWarning(ex,
+                    "SQL deadlock while updating connection state for {MaTu}; retrying attempt {Attempt}/{MaxAttempts}.",
+                    cleanTu, attempt + 1, maxAttempts);
+                await Task.Delay(delay, ct);
+            }
+        }
+    }
+
+    private async Task SetCabinetConnectionStateOnceAsync(string cleanTu, bool isOnline, DateTime timestampLocal, bool raiseOfflineAlert, CancellationToken ct)
+    {
+        await using var conn = await OpenConnectionAsync(ct);
+        if (isOnline)
+        {
+            await using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = """
+                    UPDATE dbo.TuChieuSang
+                    SET trangThaiHoatDong = 1, lanKetNoiCuoi = @ts
+                    WHERE RTRIM(maTu) = @maTu AND daXoa = 0;
+
+                    UPDATE ty
+                    SET ty.trangThaiHoatDong = CASE WHEN ty.trangThaiHoatDong = 2 THEN 2 ELSE 1 END
+                    FROM dbo.TuyenChieuSang ty
+                    INNER JOIN dbo.TuChieuSang tu ON ty.maTu = tu.maTu
+                    WHERE RTRIM(ty.maTu) = @maTu AND ty.daXoa = 0 AND tu.daXoa = 0 AND tu.nguonChinh = 1 AND tu.nguonPhu = 0;
+                    """;
+                cmd.Parameters.AddWithValue("@maTu", cleanTu);
+                cmd.Parameters.AddWithValue("@ts", timestampLocal);
+                await cmd.ExecuteNonQueryAsync(ct);
+            }
+
+            await ResolveOpenAlertsAsync(
+                conn,
+                null,
+                cleanTu,
+                null,
+                AlertResolutionScope.ReconnectOnline,
+                timestampLocal,
+                "Tự động đóng khi tủ kết nối lại Online.",
+                ct);
+            return;
+        }
+
+        await using var tx = (SqlTransaction)await conn.BeginTransactionAsync(ct);
+        bool lastNguonChinh = true;
+        byte lastNguonPhu = 0;
+
+        await using (var cmd = conn.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = """
+                UPDATE dbo.TuChieuSang
+                SET trangThaiHoatDong = 0
+                OUTPUT inserted.nguonChinh, inserted.nguonPhu
+                WHERE RTRIM(maTu) = @maTu AND daXoa = 0;
+                """;
+            cmd.Parameters.AddWithValue("@maTu", cleanTu);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            if (await reader.ReadAsync(ct))
+            {
+                lastNguonChinh = reader.GetBoolean(0);
+                lastNguonPhu = reader.GetByte(1);
+            }
+        }
+
+        await ForceDeactivateCabinetLoadsAsync(conn, tx, cleanTu, ct);
+
+        if (raiseOfflineAlert)
+        {
+            int? offlineCfgId = null;
+            var offlineEnabled = true;
+            await using (var cfgCmd = conn.CreateCommand())
+            {
+                cfgCmd.Transaction = tx;
+                cfgCmd.CommandText = """
+                    SELECT TOP (1) maCauHinh, dangBat
+                    FROM dbo.CauHinhCanhBao
+                    WHERE loaiCanhBao = 'MAT_KET_NOI'
+                    ORDER BY CASE WHEN dangBat = 1 THEN 0 ELSE 1 END, maCauHinh ASC;
+                    """;
+                await using var r = await cfgCmd.ExecuteReaderAsync(ct);
+                if (await r.ReadAsync(ct))
+                {
+                    offlineCfgId = r.GetInt32(0);
+                    offlineEnabled = r.GetBoolean(1);
+                }
+            }
+
+            if (offlineEnabled)
+            {
+                if (!lastNguonChinh && lastNguonPhu == 2)
+                {
+                    await RaiseOpenAlertIfAbsentAsync(
+                        conn, tx, offlineCfgId, 3, cleanTu, null, null,
+                        $"Tủ {cleanTu} Offline sau khi ắc quy sắp cạn (0,0,2) - nghi hết điện ắc quy.",
+                        timestampLocal, ct);
+                }
+                else if (!lastNguonChinh && lastNguonPhu == 1)
+                {
+                    await RaiseOpenAlertIfAbsentAsync(
+                        conn, tx, offlineCfgId, 2, cleanTu, null, null,
+                        $"Tủ {cleanTu} Offline trong quá trình sử dụng ắc quy (0,0,1).",
+                        timestampLocal, ct);
+                }
+                else
+                {
+                    await RaiseOpenAlertIfAbsentAsync(
+                        conn, tx, offlineCfgId, 3, cleanTu, null, null,
+                        $"Tủ {cleanTu} Offline khi nguồn điện lưới đang cấp (0,1,0) - nghi hỏng thiết bị bên trong tủ.",
+                        timestampLocal, ct);
+                }
+            }
+        }
+
+        await tx.CommitAsync(ct);
     }
 
     public async Task SaveTelemetryAsync(string maTu, TelemetryMessage telemetry, DateTime measuredAtLocal, CancellationToken ct)
@@ -150,9 +364,13 @@ public sealed class HesSqlRepository : IHesRepository
         await using var conn = await OpenConnectionAsync(ct);
         await using var tx = (SqlTransaction)await conn.BeginTransactionAsync(ct);
 
+        var canRunLoads = true;
         if (telemetry.Tu is not null)
         {
-            var nguon = NormalizePowerState(telemetry.Tu.TrangThaiNguon);
+            var nguonChinh = telemetry.Tu.NguonChinh;
+            var nguonPhu = NormalizeAuxiliarySource(nguonChinh, telemetry.Tu.NguonPhu);
+            canRunLoads = nguonChinh && nguonPhu == 0;
+
             var u1 = ClampDecimal(telemetry.Tu.DienApPha1, 0m, 9999.99m, 2);
             var u2 = ClampDecimal(telemetry.Tu.DienApPha2, 0m, 9999.99m, 2);
             var u3 = ClampDecimal(telemetry.Tu.DienApPha3, 0m, 9999.99m, 2);
@@ -166,13 +384,15 @@ public sealed class HesSqlRepository : IHesRepository
             cmdTuState.Transaction = tx;
             cmdTuState.CommandText = """
                 UPDATE dbo.TuChieuSang
-                SET trangThaiKetNoi = 1,
+                SET trangThaiHoatDong = 1,
                     lanKetNoiCuoi = @ts,
-                    trangThaiNguon = @nguon
+                    nguonChinh = @nguonChinh,
+                    nguonPhu = @nguonPhu
                 WHERE RTRIM(maTu) = @maTu AND daXoa = 0;
                 """;
             cmdTuState.Parameters.AddWithValue("@ts", measuredAtLocal);
-            cmdTuState.Parameters.AddWithValue("@nguon", nguon);
+            cmdTuState.Parameters.AddWithValue("@nguonChinh", nguonChinh);
+            cmdTuState.Parameters.AddWithValue("@nguonPhu", nguonPhu);
             cmdTuState.Parameters.AddWithValue("@maTu", cleanTu);
             await cmdTuState.ExecuteNonQueryAsync(ct);
 
@@ -205,6 +425,14 @@ public sealed class HesSqlRepository : IHesRepository
         {
             if (string.IsNullOrWhiteSpace(tuyen.MaTuyen)) continue;
 
+            var rawRouteStatus = Math.Clamp(tuyen.TrangThaiHoatDong, (byte)0, (byte)2);
+            var routeStatus = canRunLoads
+                ? rawRouteStatus
+                : (rawRouteStatus == 2 ? (byte)2 : (byte)0);
+            var routeDim = canRunLoads
+                ? Math.Clamp(tuyen.MucSangHienTai, (byte)0, (byte)100)
+                : (byte)0;
+
             await using var cmdTuyen = conn.CreateCommand();
             cmdTuyen.Transaction = tx;
             cmdTuyen.CommandText = """
@@ -213,8 +441,8 @@ public sealed class HesSqlRepository : IHesRepository
                     mucSangHienTai = @muc
                 WHERE RTRIM(maTuyen) = @maTuyen AND RTRIM(maTu) = @maTu AND daXoa = 0;
                 """;
-            cmdTuyen.Parameters.AddWithValue("@tt", Math.Clamp(tuyen.TrangThaiHoatDong, (byte)0, (byte)3));
-            cmdTuyen.Parameters.AddWithValue("@muc", Math.Clamp(tuyen.MucSangHienTai, (byte)0, (byte)100));
+            cmdTuyen.Parameters.AddWithValue("@tt", routeStatus);
+            cmdTuyen.Parameters.AddWithValue("@muc", routeDim);
             cmdTuyen.Parameters.AddWithValue("@maTuyen", tuyen.MaTuyen.Trim());
             cmdTuyen.Parameters.AddWithValue("@maTu", cleanTu);
             await cmdTuyen.ExecuteNonQueryAsync(ct);
@@ -222,15 +450,19 @@ public sealed class HesSqlRepository : IHesRepository
 
         foreach (var den in telemetry.Den)
         {
-            if (string.IsNullOrWhiteSpace(den.MaDen)) continue;
+            var cleanDen = (den.MaDen ?? string.Empty).Trim();
+            var cleanLampImei = string.IsNullOrWhiteSpace(den.MaIMEI) ? null : den.MaIMEI.Trim();
+            if (string.IsNullOrEmpty(cleanDen) && string.IsNullOrEmpty(cleanLampImei)) continue;
 
-            var cleanDen = den.MaDen.Trim();
-            var u = ClampDecimal(den.DienAp, 0m, 9999.99m, 2);
-            var i = ClampDecimal(den.DongDien, 0m, 9999.999m, 3);
-            var p = ClampDecimal(den.CongSuatThucTe, 0m, 999999.99m, 2);
+            var u = canRunLoads ? ClampDecimal(den.DienAp, 0m, 9999.99m, 2) : 0m;
+            var i = canRunLoads ? ClampDecimal(den.DongDien, 0m, 9999.999m, 3) : 0m;
+            var p = canRunLoads ? ClampDecimal(den.CongSuatThucTe, 0m, 999999.99m, 2) : 0m;
             var temp = ClampDecimal(den.NhietDoLed, -40m, 150m, 2);
-            var doSang = Math.Clamp(den.DoSang, (byte)0, (byte)100);
-            var active = Math.Clamp(den.TrangThaiHoatDong, (byte)0, (byte)3);
+            var doSang = canRunLoads ? Math.Clamp(den.DoSang, (byte)0, (byte)100) : (byte)0;
+            var rawActive = Math.Clamp(den.TrangThaiHoatDong, (byte)0, (byte)2);
+            var active = canRunLoads
+                ? rawActive
+                : (rawActive == 2 ? (byte)2 : (byte)0);
 
             await using var cmdDen = conn.CreateCommand();
             cmdDen.Transaction = tx;
@@ -239,7 +471,14 @@ public sealed class HesSqlRepository : IHesRepository
                 SELECT TOP (1) @exactMaDen = d.maDen
                 FROM dbo.DiemDen d
                 INNER JOIN dbo.TuyenChieuSang ty ON d.maTuyen = ty.maTuyen
-                WHERE RTRIM(d.maDen) = @maDen AND RTRIM(ty.maTu) = @maTu AND d.daXoa = 0 AND ty.daXoa = 0;
+                WHERE RTRIM(ty.maTu) = @maTu
+                  AND d.daXoa = 0
+                  AND ty.daXoa = 0
+                  AND (
+                        (@maIMEI IS NOT NULL AND RTRIM(d.maIMEI) = @maIMEI)
+                     OR (@maDen <> '' AND RTRIM(d.maDen) = @maDen)
+                  )
+                ORDER BY CASE WHEN @maIMEI IS NOT NULL AND RTRIM(d.maIMEI) = @maIMEI THEN 0 ELSE 1 END;
 
                 IF @exactMaDen IS NOT NULL
                 BEGIN
@@ -260,6 +499,7 @@ public sealed class HesSqlRepository : IHesRepository
                 END
                 """;
             cmdDen.Parameters.AddWithValue("@maDen", cleanDen);
+            cmdDen.Parameters.AddWithValue("@maIMEI", (object?)cleanLampImei ?? DBNull.Value);
             cmdDen.Parameters.AddWithValue("@maTu", cleanTu);
             AddDecimalParam(cmdDen, "@u", u, 6, 2);
             AddDecimalParam(cmdDen, "@i", i, 7, 3);
@@ -298,13 +538,18 @@ public sealed class HesSqlRepository : IHesRepository
                     UPPER(RTRIM(l.hanhDong)),
                     l.mucSang,
                     RTRIM(COALESCE(tuDirect.maTu, tuViaTuyen.maTu, tuViaDen.maTu, '')),
-                    RTRIM(COALESCE(tuDirect.maThietBi, tuViaTuyen.maThietBi, tuViaDen.maThietBi, '')),
+                    RTRIM(COALESCE(tuDirect.maIMEI, tuViaTuyen.maIMEI, tuViaDen.maIMEI, '')),
                     CASE
                         WHEN l.maTu IS NOT NULL THEN CASE WHEN tuDirect.maTu IS NOT NULL AND tuDirect.daXoa = 0 THEN 1 ELSE 0 END
                         WHEN l.maTuyen IS NOT NULL THEN CASE WHEN ty.maTuyen IS NOT NULL AND ty.daXoa = 0 AND tuViaTuyen.maTu IS NOT NULL AND tuViaTuyen.daXoa = 0 THEN 1 ELSE 0 END
                         WHEN l.maDen IS NOT NULL THEN CASE WHEN d.maDen IS NOT NULL AND d.daXoa = 0 AND tyViaDen.maTuyen IS NOT NULL AND tyViaDen.daXoa = 0 AND tuViaDen.maTu IS NOT NULL AND tuViaDen.daXoa = 0 THEN 1 ELSE 0 END
                         ELSE 0
-                    END
+                    END,
+                    COALESCE(tuDirect.trangThaiHoatDong, tuViaTuyen.trangThaiHoatDong, tuViaDen.trangThaiHoatDong, CAST(0 AS BIT)),
+                    COALESCE(tuDirect.nguonChinh, tuViaTuyen.nguonChinh, tuViaDen.nguonChinh, CAST(0 AS BIT)),
+                    COALESCE(tuDirect.nguonPhu, tuViaTuyen.nguonPhu, tuViaDen.nguonPhu, CAST(0 AS TINYINT)),
+                    RTRIM(COALESCE(tyViaDen.maTuyen, l.maTuyen, '')),
+                    d.congSuat
                 FROM dbo.LenhDieuKhien l WITH (UPDLOCK, READPAST, ROWLOCK)
                 LEFT JOIN dbo.TuChieuSang tuDirect ON l.maTu IS NOT NULL AND tuDirect.maTu = l.maTu
                 LEFT JOIN dbo.TuyenChieuSang ty ON l.maTuyen IS NOT NULL AND ty.maTuyen = l.maTuyen
@@ -326,8 +571,13 @@ public sealed class HesSqlRepository : IHesRepository
                 var hanhDong = reader.GetString(4);
                 byte? mucSang = await reader.IsDBNullAsync(5, ct) ? null : reader.GetByte(5);
                 var ownerMaTu = reader.GetString(6);
-                var ownerMaThietBi = reader.GetString(7);
+                var ownerMaIMEI = reader.GetString(7);
                 var valid = reader.GetInt32(8) == 1;
+                var ownerOnline = reader.GetBoolean(9);
+                var ownerNguonChinh = reader.GetBoolean(10);
+                var ownerNguonPhu = reader.GetByte(11);
+                var routeCode = await reader.IsDBNullAsync(12, ct) ? null : reader.GetString(12);
+                decimal? ratedPower = await reader.IsDBNullAsync(13, ct) ? null : reader.GetDecimal(13);
 
                 var (targetType, targetCode) = !string.IsNullOrEmpty(maTu)
                     ? ("TU", maTu)
@@ -335,7 +585,11 @@ public sealed class HesSqlRepository : IHesRepository
                         ? ("TUYEN", maTuyen)
                         : ("DEN", maDen);
 
-                claimed.Add(new ClaimedCommand(maLenh, targetType, targetCode, ownerMaTu, ownerMaThietBi, hanhDong, mucSang, valid));
+                claimed.Add(new ClaimedCommand(
+                    maLenh, targetType, targetCode, ownerMaTu, ownerMaIMEI,
+                    hanhDong, mucSang, valid, ownerOnline, ownerNguonChinh, ownerNguonPhu,
+                    string.IsNullOrWhiteSpace(routeCode) ? null : routeCode,
+                    ratedPower));
             }
         }
 
@@ -348,10 +602,20 @@ public sealed class HesSqlRepository : IHesRepository
         foreach (var cmdInfo in claimed)
         {
             CommandDispatchOutcome outcome;
-            if (!cmdInfo.TargetValid || string.IsNullOrEmpty(cmdInfo.OwnerMaTu))
+            if (cmdInfo.TargetType == "TU")
+            {
+                outcome = new CommandDispatchOutcome(false, DateTime.Now,
+                    $"Không được phép bật/tắt nguồn tủ {cmdInfo.TargetCode} trên phần mềm (tủ vận hành 24/7).");
+            }
+            else if (!cmdInfo.TargetValid || string.IsNullOrEmpty(cmdInfo.OwnerMaTu))
             {
                 outcome = new CommandDispatchOutcome(false, DateTime.Now,
                     $"Không tìm thấy thiết bị đích ({cmdInfo.TargetType}: {cmdInfo.TargetCode}) hoặc thiết bị đã bị xóa.");
+            }
+            else if (!cmdInfo.OwnerOnline || !cmdInfo.OwnerNguonChinh || cmdInfo.OwnerNguonPhu != 0)
+            {
+                outcome = new CommandDispatchOutcome(false, DateTime.Now,
+                    $"Tủ {cmdInfo.OwnerMaTu} không ở trạng thái Online điện lưới (1,1,0) nên {cmdInfo.TargetType} {cmdInfo.TargetCode} không thể vận hành.");
             }
             else
             {
@@ -503,17 +767,17 @@ public sealed class HesSqlRepository : IHesRepository
                   AND DATEPART(HOUR, ct.gioThucHien) = @hour
                   AND DATEPART(MINUTE, ct.gioThucHien) = @minute
                   AND (
-                        (l.maTu IS NOT NULL AND EXISTS (
-                            SELECT 1 FROM dbo.TuChieuSang tu WHERE tu.maTu = l.maTu AND tu.daXoa = 0))
-                     OR (l.maTuyen IS NOT NULL AND EXISTS (
+                        (l.maTuyen IS NOT NULL AND EXISTS (
                             SELECT 1 FROM dbo.TuyenChieuSang ty
                             INNER JOIN dbo.TuChieuSang tu ON ty.maTu = tu.maTu
-                            WHERE ty.maTuyen = l.maTuyen AND ty.daXoa = 0 AND tu.daXoa = 0))
+                            WHERE ty.maTuyen = l.maTuyen AND ty.daXoa = 0 AND tu.daXoa = 0
+                              AND tu.trangThaiHoatDong = 1 AND tu.nguonChinh = 1 AND tu.nguonPhu = 0))
                      OR (l.maDen IS NOT NULL AND EXISTS (
                             SELECT 1 FROM dbo.DiemDen dm
                             INNER JOIN dbo.TuyenChieuSang ty ON dm.maTuyen = ty.maTuyen
                             INNER JOIN dbo.TuChieuSang tu ON ty.maTu = tu.maTu
-                            WHERE dm.maDen = l.maDen AND dm.daXoa = 0 AND ty.daXoa = 0 AND tu.daXoa = 0))
+                            WHERE dm.maDen = l.maDen AND dm.daXoa = 0 AND ty.daXoa = 0 AND tu.daXoa = 0
+                              AND tu.trangThaiHoatDong = 1 AND tu.nguonChinh = 1 AND tu.nguonPhu = 0))
                   )
                   AND NOT EXISTS (
                         SELECT 1
@@ -654,75 +918,23 @@ public sealed class HesSqlRepository : IHesRepository
     {
         var dimValue = info.MucSang.HasValue ? Math.Clamp(info.MucSang.Value, (byte)0, (byte)100) : (byte)100;
         var turnOn = info.HanhDong == "BAT" || (info.HanhDong == "DIM" && dimValue > 0);
-        var activeFlag = turnOn ? (byte)1 : (byte)2; // SQL Standard: 1 = Bat/Hoat dong, 2 = Tat/Dung
+        var activeFlag = turnOn ? (byte)1 : (byte)0; // 1 = Hoat dong, 0 = Khong hoat dong
 
-        if (!string.IsNullOrEmpty(info.MaTu))
-        {
-            await using var cmd = conn.CreateCommand();
-            cmd.Transaction = tx;
-            if (info.HanhDong == "BAT" || info.HanhDong == "TAT")
-            {
-                cmd.CommandText = """
-                    UPDATE dbo.TuChieuSang
-                    SET trangThaiNguon = @power
-                    WHERE RTRIM(maTu) = @maTu AND daXoa = 0;
-
-                    UPDATE dbo.TuyenChieuSang
-                    SET trangThaiHoatDong = @active,
-                        mucSangHienTai = CASE
-                            WHEN @active = 2 THEN 0
-                            WHEN ISNULL(mucSangHienTai, 0) = 0 THEN @dim
-                            ELSE mucSangHienTai
-                        END
-                    WHERE RTRIM(maTu) = @maTu AND daXoa = 0;
-
-                    UPDATE d
-                    SET d.trangThaiHoatDong = @active,
-                        d.doSang = CASE
-                            WHEN @active = 2 THEN 0
-                            WHEN ISNULL(d.doSang, 0) = 0 THEN @dim
-                            ELSE d.doSang
-                        END
-                    FROM dbo.DiemDen d
-                    INNER JOIN dbo.TuyenChieuSang ty ON d.maTuyen = ty.maTuyen
-                    WHERE RTRIM(ty.maTu) = @maTu AND d.daXoa = 0 AND ty.daXoa = 0;
-                    """;
-                cmd.Parameters.AddWithValue("@power", info.HanhDong == "BAT" ? "ON" : "OFF");
-                cmd.Parameters.AddWithValue("@active", activeFlag);
-                cmd.Parameters.AddWithValue("@dim", dimValue);
-                cmd.Parameters.AddWithValue("@maTu", info.MaTu);
-            }
-            else
-            {
-                cmd.CommandText = """
-                    UPDATE dbo.TuyenChieuSang
-                    SET trangThaiHoatDong = @active,
-                        mucSangHienTai = @dim
-                    WHERE RTRIM(maTu) = @maTu AND daXoa = 0;
-
-                    UPDATE d
-                    SET d.trangThaiHoatDong = @active,
-                        d.doSang = @dim
-                    FROM dbo.DiemDen d
-                    INNER JOIN dbo.TuyenChieuSang ty ON d.maTuyen = ty.maTuyen
-                    WHERE RTRIM(ty.maTu) = @maTu AND d.daXoa = 0 AND ty.daXoa = 0;
-                    """;
-                cmd.Parameters.AddWithValue("@active", activeFlag);
-                cmd.Parameters.AddWithValue("@dim", dimValue);
-                cmd.Parameters.AddWithValue("@maTu", info.MaTu);
-            }
-
-            await cmd.ExecuteNonQueryAsync(ct);
-        }
-        else if (!string.IsNullOrEmpty(info.MaTuyen))
+        if (!string.IsNullOrEmpty(info.MaTuyen))
         {
             await using var cmd = conn.CreateCommand();
             cmd.Transaction = tx;
             cmd.CommandText = """
-                UPDATE dbo.TuyenChieuSang
-                SET trangThaiHoatDong = @active,
-                    mucSangHienTai = @dim
-                WHERE RTRIM(maTuyen) = @maTuyen AND daXoa = 0;
+                UPDATE ty
+                SET ty.trangThaiHoatDong = CASE
+                        WHEN ty.trangThaiHoatDong = 2 THEN 2
+                        WHEN tu.trangThaiHoatDong = 1 AND tu.nguonChinh = 1 AND tu.nguonPhu = 0 THEN 1
+                        ELSE 0
+                    END,
+                    ty.mucSangHienTai = @dim
+                FROM dbo.TuyenChieuSang ty
+                INNER JOIN dbo.TuChieuSang tu ON ty.maTu = tu.maTu
+                WHERE RTRIM(ty.maTuyen) = @maTuyen AND ty.daXoa = 0 AND tu.daXoa = 0;
 
                 UPDATE d
                 SET d.trangThaiHoatDong = @active,
@@ -761,30 +973,132 @@ public sealed class HesSqlRepository : IHesRepository
         DateTime measuredAtLocal,
         CancellationToken ct)
     {
-        if (telemetry.Tu is not null &&
-            NormalizePowerState(telemetry.Tu.TrangThaiNguon) == "ON" &&
-            (telemetry.Tu.DienApPha1 < 185m || telemetry.Tu.DienApPha2 < 185m || telemetry.Tu.DienApPha3 < 185m))
+        if (telemetry.Tu is not null)
         {
+            var nguonChinh = telemetry.Tu.NguonChinh;
+            var nguonPhu = NormalizeAuxiliarySource(nguonChinh, telemetry.Tu.NguonPhu);
+
+            if (nguonChinh && nguonPhu == 0)
+            {
+                // Khi điện lưới ổn định trở lại (1,1,0), tự động đóng các cảnh báo mất kết nối/mất điện lưới/ắc quy trước đó của tủ.
+                await ResolveOpenAlertsAsync(
+                    conn,
+                    tx,
+                    cleanTu,
+                    null,
+                    AlertResolutionScope.GridRestored,
+                    measuredAtLocal,
+                    "Tự động đóng khi tủ khôi phục nguồn điện lưới bình thường (1,1,0).",
+                    ct);
+            }
+
+            decimal underVoltThreshold = 185m;
             int? underVoltConfigId = null;
+            byte underVoltSeverity = 2;
+            var underVoltEnabled = true;
+
             await using (var cfgCmd = conn.CreateCommand())
             {
                 cfgCmd.Transaction = tx;
-                cfgCmd.CommandText = "SELECT TOP (1) maCauHinh FROM dbo.CauHinhCanhBao WHERE loaiCanhBao IN ('SUT_AP', 'DIEN_AP', 'CANH_BAO_DIEN') AND dangBat = 1 ORDER BY maCauHinh ASC;";
-                var obj = await cfgCmd.ExecuteScalarAsync(ct);
-                if (obj != null && obj != DBNull.Value) underVoltConfigId = Convert.ToInt32(obj);
+                cfgCmd.CommandText = """
+                    SELECT TOP (1) maCauHinh, nguongGiaTri, mucDo, dangBat
+                    FROM dbo.CauHinhCanhBao
+                    WHERE loaiCanhBao IN ('SUT_AP', 'DIEN_AP', 'CANH_BAO_DIEN')
+                    ORDER BY CASE WHEN dangBat = 1 THEN 0 ELSE 1 END, maCauHinh ASC;
+                    """;
+                await using var r = await cfgCmd.ExecuteReaderAsync(ct);
+                if (await r.ReadAsync(ct))
+                {
+                    underVoltConfigId = r.GetInt32(0);
+                    underVoltThreshold = r.GetDecimal(1);
+                    underVoltSeverity = r.GetByte(2);
+                    underVoltEnabled = r.GetBoolean(3);
+                }
             }
 
-            await RaiseOpenAlertIfAbsentAsync(
-                conn,
-                tx,
-                underVoltConfigId,
-                2,
-                cleanTu,
-                null,
-                null,
-                $"Tủ {cleanTu} sụt áp bất thường (U={telemetry.Tu.DienApPha1:0.0}/{telemetry.Tu.DienApPha2:0.0}/{telemetry.Tu.DienApPha3:0.0}V)",
-                measuredAtLocal,
-                ct);
+            if (nguonChinh && nguonPhu == 0 && underVoltEnabled)
+            {
+                var weakPhases = new List<string>(3);
+                if (telemetry.Tu.DienApPha1 < underVoltThreshold)
+                    weakPhases.Add(string.Create(CultureInfo.InvariantCulture, $"Pha A còn {telemetry.Tu.DienApPha1:0.0}V"));
+                if (telemetry.Tu.DienApPha2 < underVoltThreshold)
+                    weakPhases.Add(string.Create(CultureInfo.InvariantCulture, $"Pha B còn {telemetry.Tu.DienApPha2:0.0}V"));
+                if (telemetry.Tu.DienApPha3 < underVoltThreshold)
+                    weakPhases.Add(string.Create(CultureInfo.InvariantCulture, $"Pha C còn {telemetry.Tu.DienApPha3:0.0}V"));
+
+                if (weakPhases.Count > 0)
+                {
+                    var detail = string.Join(", ", weakPhases);
+                    var msg = string.Create(CultureInfo.InvariantCulture,
+                        $"Tủ {cleanTu} bị yếu điện: {detail} (mức tối thiểu {underVoltThreshold:0.0}V).");
+                    await RaiseOpenAlertIfAbsentAsync(
+                        conn,
+                        tx,
+                        underVoltConfigId,
+                        underVoltSeverity,
+                        cleanTu,
+                        null,
+                        null,
+                        msg,
+                        measuredAtLocal,
+                        ct);
+                }
+                else
+                {
+                    // Điện áp cả 3 pha đã ổn định lại -> tự động đóng cảnh báo sụt áp (KV001 -> ND0003/ND003, khu vực khác -> NULL).
+                    await ResolveOpenAlertsAsync(
+                        conn,
+                        tx,
+                        cleanTu,
+                        null,
+                        AlertResolutionScope.VoltageRestored,
+                        measuredAtLocal,
+                        "Đã khắc phục sự cố sụt áp, điện áp tủ ổn định trở lại.",
+                        ct);
+                }
+            }
+            else if (!nguonChinh && nguonPhu == 1)
+            {
+                int? gridLossCfgId = null;
+                byte gridLossSeverity = 2;
+                await using (var cfgCmd = conn.CreateCommand())
+                {
+                    cfgCmd.Transaction = tx;
+                    cfgCmd.CommandText = "SELECT TOP (1) maCauHinh, mucDo FROM dbo.CauHinhCanhBao WHERE loaiCanhBao = 'MAT_DIEN_LUOI' AND dangBat = 1 ORDER BY maCauHinh ASC;";
+                    await using var r = await cfgCmd.ExecuteReaderAsync(ct);
+                    if (await r.ReadAsync(ct))
+                    {
+                        gridLossCfgId = r.GetInt32(0);
+                        gridLossSeverity = r.GetByte(1);
+                    }
+                }
+
+                await RaiseOpenAlertIfAbsentAsync(
+                    conn, tx, gridLossCfgId, gridLossSeverity, cleanTu, null, null,
+                    $"Tủ {cleanTu} mất điện lưới, đang hoạt động bằng ắc quy (1,0,1).",
+                    measuredAtLocal, ct);
+            }
+            else if (!nguonChinh && nguonPhu == 2)
+            {
+                int? lowBatCfgId = null;
+                byte lowBatSeverity = 3;
+                await using (var cfgCmd = conn.CreateCommand())
+                {
+                    cfgCmd.Transaction = tx;
+                    cfgCmd.CommandText = "SELECT TOP (1) maCauHinh, mucDo FROM dbo.CauHinhCanhBao WHERE loaiCanhBao = 'AC_QUY_SAP_CAN' AND dangBat = 1 ORDER BY maCauHinh ASC;";
+                    await using var r = await cfgCmd.ExecuteReaderAsync(ct);
+                    if (await r.ReadAsync(ct))
+                    {
+                        lowBatCfgId = r.GetInt32(0);
+                        lowBatSeverity = r.GetByte(1);
+                    }
+                }
+
+                await RaiseOpenAlertIfAbsentAsync(
+                    conn, tx, lowBatCfgId, lowBatSeverity, cleanTu, null, null,
+                    $"Cảnh báo khẩn: Tủ {cleanTu} mất điện lưới và ắc quy dự phòng sắp cạn (1,0,2).",
+                    measuredAtLocal, ct);
+            }
         }
 
         if (telemetry.Den.Count == 0) return;
@@ -812,9 +1126,11 @@ public sealed class HesSqlRepository : IHesRepository
         foreach (var den in telemetry.Den)
         {
             if (string.IsNullOrWhiteSpace(den.MaDen)) continue;
+            var cleanDen = den.MaDen.Trim();
             if (den.NhietDoLed >= heatThreshold)
             {
-                var cleanDen = den.MaDen.Trim();
+                var msg = string.Create(CultureInfo.InvariantCulture,
+                    $"Đèn {cleanDen} nóng bất thường: {den.NhietDoLed:0.0}°C (mức an toàn {heatThreshold:0.0}°C).");
                 await RaiseOpenAlertIfAbsentAsync(
                     conn,
                     tx,
@@ -823,11 +1139,97 @@ public sealed class HesSqlRepository : IHesRepository
                     null,
                     null,
                     cleanDen,
-                    $"Điểm đèn {cleanDen} quá nhiệt LED ({den.NhietDoLed:0.1}°C / Ngưỡng {heatThreshold:0.1}°C)",
+                    msg,
                     measuredAtLocal,
                     ct);
             }
+            else
+            {
+                // Nhiệt độ LED đã trở về mức an toàn -> tự động đóng cảnh báo quá nhiệt (KV001 -> ND0003/ND003, khu vực khác -> NULL).
+                await ResolveOpenAlertsAsync(
+                    conn,
+                    tx,
+                    cleanTu,
+                    cleanDen,
+                    AlertResolutionScope.LampTempRestored,
+                    measuredAtLocal,
+                    "Đã khắc phục sự cố quá nhiệt, nhiệt độ đèn trở lại bình thường.",
+                    ct);
+            }
         }
+    }
+
+    private enum AlertResolutionScope
+    {
+        ReconnectOnline,
+        GridRestored,
+        VoltageRestored,
+        LampTempRestored
+    }
+
+    private static async Task ResolveOpenAlertsAsync(
+        SqlConnection conn,
+        SqlTransaction? tx,
+        string cleanTu,
+        string? cleanDen,
+        AlertResolutionScope scope,
+        DateTime resolvedAtLocal,
+        string note,
+        CancellationToken ct)
+    {
+        var filterClause = scope switch
+        {
+            AlertResolutionScope.ReconnectOnline => """
+                AND RTRIM(cb.maTu) = @maTu
+                AND cb.maTuyen IS NULL
+                AND cb.maDen IS NULL
+                AND (
+                      cfg.loaiCanhBao = 'MAT_KET_NOI'
+                   OR (cb.maCauHinh IS NULL AND cb.noiDung LIKE N'Tủ % Offline%')
+                )
+                """,
+            AlertResolutionScope.GridRestored => """
+                AND RTRIM(cb.maTu) = @maTu
+                AND cb.maTuyen IS NULL
+                AND cb.maDen IS NULL
+                AND (
+                      cfg.loaiCanhBao IN ('MAT_DIEN_LUOI', 'AC_QUY_SAP_CAN', 'MAT_KET_NOI')
+                   OR (cb.maCauHinh IS NULL AND cb.noiDung LIKE N'Tủ % Offline%')
+                )
+                """,
+            AlertResolutionScope.VoltageRestored => """
+                AND RTRIM(cb.maTu) = @maTu
+                AND cb.maTuyen IS NULL
+                AND cb.maDen IS NULL
+                AND (
+                      cfg.loaiCanhBao IN ('SUT_AP', 'DIEN_AP', 'CANH_BAO_DIEN')
+                   OR (cb.maCauHinh IS NULL AND (cb.noiDung LIKE N'Tủ % yếu điện%' OR cb.noiDung LIKE N'Tủ % sụt áp%'))
+                )
+                """,
+            AlertResolutionScope.LampTempRestored => """
+                AND RTRIM(cb.maDen) = @maDen
+                AND cfg.loaiCanhBao = 'QUA_NHIET'
+                """,
+            _ => throw new ArgumentOutOfRangeException(nameof(scope))
+        };
+
+        await using var cmd = conn.CreateCommand();
+        if (tx is not null) cmd.Transaction = tx;
+        cmd.CommandText = $"""
+            UPDATE cb
+            SET cb.trangThaiXuLy = 1,
+                cb.thoiGianXuLy = CASE WHEN @ts >= cb.thoiGianPhatSinh THEN @ts ELSE cb.thoiGianPhatSinh END,
+                cb.ghiChuXuLy = ISNULL(cb.ghiChuXuLy, @note)
+            FROM dbo.CanhBao cb
+            LEFT JOIN dbo.CauHinhCanhBao cfg ON cb.maCauHinh = cfg.maCauHinh
+            WHERE cb.trangThaiXuLy = 0
+            {filterClause};
+            """;
+        cmd.Parameters.AddWithValue("@maTu", cleanTu);
+        cmd.Parameters.AddWithValue("@maDen", string.IsNullOrWhiteSpace(cleanDen) ? DBNull.Value : cleanDen);
+        cmd.Parameters.AddWithValue("@ts", resolvedAtLocal);
+        cmd.Parameters.AddWithValue("@note", note);
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     private static async Task RaiseOpenAlertIfAbsentAsync(
@@ -848,7 +1250,7 @@ public sealed class HesSqlRepository : IHesRepository
             IF NOT EXISTS (
                 SELECT 1
                 FROM dbo.CanhBao
-                WHERE trangThaiXuLy IN (0, 1)
+                WHERE trangThaiXuLy = 0
                   AND ((@maTu IS NOT NULL AND RTRIM(maTu) = @maTu)
                     OR (@maTuyen IS NOT NULL AND RTRIM(maTuyen) = @maTuyen)
                     OR (@maDen IS NOT NULL AND RTRIM(maDen) = @maDen))
@@ -884,10 +1286,38 @@ public sealed class HesSqlRepository : IHesRepository
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    private static string NormalizePowerState(string? raw)
+    private static async Task ForceDeactivateCabinetLoadsAsync(
+        SqlConnection conn,
+        SqlTransaction tx,
+        string cleanTu,
+        CancellationToken ct)
     {
-        var upper = (raw ?? string.Empty).Trim().ToUpperInvariant();
-        return upper is "ON" or "OFF" ? upper : "UNKNOWN";
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
+            UPDATE dbo.TuyenChieuSang
+            SET trangThaiHoatDong = CASE WHEN trangThaiHoatDong = 2 THEN 2 ELSE 0 END,
+                mucSangHienTai = 0
+            WHERE RTRIM(maTu) = @maTu AND daXoa = 0;
+
+            UPDATE d
+            SET d.trangThaiHoatDong = CASE WHEN d.trangThaiHoatDong = 2 THEN 2 ELSE 0 END,
+                d.doSang = 0,
+                d.dienAp = 0,
+                d.dongDien = 0,
+                d.congSuatThucTe = 0
+            FROM dbo.DiemDen d
+            INNER JOIN dbo.TuyenChieuSang ty ON d.maTuyen = ty.maTuyen
+            WHERE RTRIM(ty.maTu) = @maTu AND d.daXoa = 0 AND ty.daXoa = 0;
+            """;
+        cmd.Parameters.AddWithValue("@maTu", cleanTu);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    private static byte NormalizeAuxiliarySource(bool nguonChinh, byte rawNguonPhu)
+    {
+        if (nguonChinh) return 0;
+        return rawNguonPhu is 1 or 2 ? rawNguonPhu : (byte)1;
     }
 
     private static decimal ClampDecimal(decimal value, decimal min, decimal max, int scale)

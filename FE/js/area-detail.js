@@ -36,6 +36,39 @@ function setText(id, value) {
   if (el) el.textContent = value;
 }
 
+function canEditAreas() {
+  if (typeof window.hasPermission === 'function') {
+    return window.hasPermission('areas.manage');
+  }
+  if (typeof window.getCurrentRbacSession === 'function') {
+    const rbac = window.getCurrentRbacSession();
+    return Boolean(rbac?.policy?.canWriteAreas);
+  }
+  return true;
+}
+
+function canControlLamps() {
+  if (typeof window.hasPermission === 'function') {
+    return window.hasPermission('control.execute');
+  }
+  if (typeof window.getCurrentRbacSession === 'function') {
+    const rbac = window.getCurrentRbacSession();
+    return Boolean(rbac?.policy?.canControlLights);
+  }
+  return true;
+}
+
+function fmtNumber(val, digits = 1) {
+  const n = Number(val);
+  return Number.isFinite(n) ? n.toLocaleString('vi-VN', { minimumFractionDigits: digits, maximumFractionDigits: digits }) : '--';
+}
+
+function fmtDateTime(val) {
+  if (!val) return 'Chưa có dữ liệu';
+  const d = new Date(val);
+  return Number.isNaN(d.getTime()) ? 'Chưa có dữ liệu' : d.toLocaleString('vi-VN');
+}
+
 function showToast(message, type = 'success') {
   const container = document.getElementById('toastContainer');
   if (!container) return;
@@ -56,12 +89,9 @@ function lampRouteStatusBadge(status) {
     return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10.5px] font-semibold border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Hoạt động</span>';
   }
   if (st === 2) {
-    return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10.5px] font-semibold border border-slate-200"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Tắt</span>';
-  }
-  if (st === 3) {
     return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10.5px] font-semibold border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Sự cố</span>';
   }
-  return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10.5px] font-semibold border border-amber-200"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Chưa xác định</span>';
+  return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10.5px] font-semibold border border-slate-200"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Không hoạt động</span>';
 }
 
 function matchesSearch(fields, query) {
@@ -83,7 +113,7 @@ function renderCabinetsTable(query) {
   setText('hdrCabinetsCount', String(filtered.length));
 
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">Không có tủ chiếu sáng nào phù hợp.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">Không có tủ chiếu sáng nào phù hợp.</td></tr>';
     return;
   }
 
@@ -91,33 +121,28 @@ function renderCabinetsTable(query) {
     const id = String(apiField(cab, 'maTu', 'MaTu') || '').trim();
     const name = String(apiField(cab, 'tenTu', 'TenTu') || id);
     const addr = String(apiField(cab, 'diaChi', 'DiaChi') || '—');
-    const isOnline = Boolean(apiField(cab, 'trangThaiKetNoi', 'TrangThaiKetNoi'));
-    const power = String(apiField(cab, 'trangThaiNguon', 'TrangThaiNguon') || 'UNKNOWN').toUpperCase();
+    const cabInfo = window.getCabinetStateInfo(cab);
+    const isOnline = cabInfo.isOnline;
     const routeCount = areaState.routes.filter((r) => String(apiField(r, 'maTu', 'MaTu') || '').trim() === id).length;
 
     const connBadge = isOnline
       ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10.5px] font-semibold border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Online</span>'
       : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10.5px] font-semibold border border-slate-200"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Offline</span>';
 
-    const powerBadge = power === 'ON'
-      ? '<span class="font-mono font-bold text-emerald-600">ON</span>'
-      : power === 'OFF'
-        ? '<span class="font-mono font-bold text-slate-500">OFF</span>'
-        : '<span class="font-mono text-amber-600">UNKNOWN</span>';
+    const powerBadge = cabInfo.tone === 'normal'
+      ? `<span class="font-semibold text-emerald-600" title="${escapeHtml(cabInfo.powerDetail)}">${escapeHtml(cabInfo.powerShort)}</span>`
+      : cabInfo.tone === 'warning'
+        ? `<span class="font-semibold text-amber-600" title="${escapeHtml(cabInfo.powerDetail)}">${escapeHtml(cabInfo.powerShort)}</span>`
+        : `<span class="font-semibold text-rose-600" title="${escapeHtml(cabInfo.powerDetail)}">${escapeHtml(cabInfo.powerShort)}</span>`;
 
     return `
-      <tr class="hover:bg-slate-50/80 transition-colors">
-        <td class="py-3 px-4 font-mono font-bold text-primary whitespace-nowrap">
-          <a href="cabinets-detail.html?id=${encodeURIComponent(id)}" class="hover:underline">${escapeHtml(id)}</a>
-        </td>
+      <tr class="area-cab-row hover:bg-slate-50/80 transition-colors cursor-pointer" data-cab-id="${escapeHtml(id)}">
+        <td class="py-3 px-4 font-mono font-bold text-primary whitespace-nowrap">${escapeHtml(id)}</td>
         <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(name)}</td>
         <td class="py-3 px-4 text-slate-600">${escapeHtml(addr)}</td>
         <td class="py-3 px-4 text-center">${connBadge}</td>
         <td class="py-3 px-4 text-center">${powerBadge}</td>
         <td class="py-3 px-4 text-center font-mono font-semibold">${routeCount}</td>
-        <td class="py-3 px-4 text-center">
-          <a href="cabinets-detail.html?id=${encodeURIComponent(id)}" class="text-primary font-semibold hover:underline">Xem tủ</a>
-        </td>
       </tr>
     `;
   }).join('');
@@ -153,13 +178,9 @@ function renderRoutesTable(query) {
     const lampCount = areaState.lamps.filter((l) => String(apiField(l, 'maTuyen', 'MaTuyen') || '').trim() === id).length;
 
     return `
-      <tr class="hover:bg-slate-50/80 transition-colors">
-        <td class="py-3 px-4 font-mono font-bold text-primary whitespace-nowrap">
-          <a href="route-detail.html?id=${encodeURIComponent(id)}" class="hover:underline">${escapeHtml(id)}</a>
-        </td>
-        <td class="py-3 px-4 font-bold text-slate-900">
-          <a href="route-detail.html?id=${encodeURIComponent(id)}" class="hover:text-primary">${escapeHtml(name)}</a>
-        </td>
+      <tr class="area-route-row hover:bg-slate-50/80 transition-colors cursor-pointer" data-route-id="${escapeHtml(id)}">
+        <td class="py-3 px-4 font-mono font-bold text-primary whitespace-nowrap">${escapeHtml(id)}</td>
+        <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(name)}</td>
         <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${escapeHtml(cabName)}</td>
         <td class="py-3 px-4 text-slate-600">${escapeHtml(loc)}</td>
         <td class="py-3 px-4 text-center font-mono font-semibold">${dim ?? 0}%</td>
@@ -199,13 +220,9 @@ function renderLampsTable(query) {
     const temp = Number(apiField(lamp, 'nhietDoLed', 'NhietDoLed'));
 
     return `
-      <tr class="hover:bg-slate-50/80 transition-colors">
-        <td class="py-3 px-4 font-mono font-bold text-primary whitespace-nowrap">
-          <a href="light-detail.html?id=${encodeURIComponent(id)}" class="hover:underline">${escapeHtml(id)}</a>
-        </td>
-        <td class="py-3 px-4 font-bold text-slate-900">
-          <a href="light-detail.html?id=${encodeURIComponent(id)}" class="hover:text-primary">${escapeHtml(name)}</a>
-        </td>
+      <tr class="area-lamp-row hover:bg-slate-50/80 transition-colors cursor-pointer" data-lamp-id="${escapeHtml(id)}">
+        <td class="py-3 px-4 font-mono font-bold text-primary whitespace-nowrap">${escapeHtml(id)}</td>
+        <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(name)}</td>
         <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${escapeHtml(routeName)}</td>
         <td class="py-3 px-4 text-center font-mono">${Number.isFinite(power) ? `${power} W` : '—'}</td>
         <td class="py-3 px-4 text-center font-mono font-semibold">${dim ?? 0}%</td>
@@ -214,6 +231,83 @@ function renderLampsTable(query) {
       </tr>
     `;
   }).join('');
+}
+
+function closeAreaLampDetail() {
+  const modal = document.getElementById('modalAreaLampDetail');
+  modal?.classList.add('hidden');
+  modal?.classList.remove('flex');
+}
+
+function openAreaLampDetail(lampId) {
+  const modal = document.getElementById('modalAreaLampDetail');
+  const lamp = areaState.lamps.find((l) => String(apiField(l, 'maDen', 'MaDen') || '').trim() === lampId);
+  if (!modal || !lamp) return;
+
+  const id = String(apiField(lamp, 'maDen', 'MaDen') || '').trim();
+  const imei = String(apiField(lamp, 'maIMEI', 'MaIMEI') || '').trim();
+  const name = String(apiField(lamp, 'tenDen', 'TenDen') || id);
+  const type = String(apiField(lamp, 'loaiBongDen', 'LoaiBongDen') || 'LED');
+  const loc = String(apiField(lamp, 'viTri', 'ViTri') || '—');
+  const st = Number(apiField(lamp, 'trangThaiHoatDong', 'TrangThaiHoatDong') ?? 0);
+  const dim = Number(apiField(lamp, 'doSang', 'DoSang') ?? 0);
+  const v = Number(apiField(lamp, 'dienAp', 'DienAp') ?? 0);
+  const a = Number(apiField(lamp, 'dongDien', 'DongDien') ?? 0);
+  const actualP = Number(apiField(lamp, 'congSuatThucTe', 'CongSuatThucTe') ?? 0);
+  const ratedP = Number(apiField(lamp, 'congSuat', 'CongSuat') ?? 0);
+  const temp = Number(apiField(lamp, 'nhietDoLed', 'NhietDoLed') ?? 0);
+  const lastMeasure = apiField(lamp, 'lanDoCuoi', 'LanDoCuoi');
+  const lat = apiField(lamp, 'viDo', 'ViDo');
+  const lng = apiField(lamp, 'kinhDo', 'KinhDo');
+  const desc = String(apiField(lamp, 'moTa', 'MoTa') || '').trim();
+
+  setText('alDetailCode', id);
+  setText('alDetailImei', imei ? `IMEI: ${imei}` : 'Chưa gán IMEI');
+  setText('alDetailTitle', `${name} (${type})`);
+  const badgeEl = document.getElementById('alDetailStatusBadge');
+  if (badgeEl) badgeEl.innerHTML = lampRouteStatusBadge(st);
+
+  setText('alDetailDim', `${dim}%`);
+  setText('alDetailVoltage', v > 0 ? `${fmtNumber(v, 1)} V` : '--');
+  setText('alDetailCurrent', a > 0 ? `${fmtNumber(a, 2)} A` : '--');
+  setText('alDetailPower', `${actualP > 0 ? `${fmtNumber(actualP, 1)}W` : '--'} / ${ratedP > 0 ? `${ratedP}W` : '--'}`);
+  setText('alDetailTemp', temp > 0 ? `${fmtNumber(temp, 1)} °C` : '--');
+  setText('alDetailLastMeasure', fmtDateTime(lastMeasure));
+
+  const routeId = String(apiField(lamp, 'maTuyen', 'MaTuyen') || '').trim();
+  const route = areaState.routeById.get(routeId);
+  const routeName = route ? String(apiField(route, 'tenTuyen', 'TenTuyen') || routeId) : routeId;
+  const routeLink = document.getElementById('alDetailRouteLink');
+  if (routeLink) {
+    routeLink.textContent = routeId ? `${routeId} – ${routeName}` : '—';
+    routeLink.href = routeId ? `route-detail.html?id=${encodeURIComponent(routeId)}` : 'routes.html';
+  }
+
+  const cabId = route ? String(apiField(route, 'maTu', 'MaTu') || '').trim() : '';
+  const cab = cabId ? areaState.cabinetById.get(cabId) : null;
+  const cabName = cab ? String(apiField(cab, 'tenTu', 'TenTu') || cabId) : cabId;
+  const cabLink = document.getElementById('alDetailCabinetLink');
+  if (cabLink) {
+    cabLink.textContent = cabId ? `${cabId} – ${cabName}` : '—';
+    cabLink.href = cabId ? `cabinets-detail.html?id=${encodeURIComponent(cabId)}` : 'cabinets.html';
+  }
+
+  const areaName = areaState.area ? String(apiField(areaState.area, 'tenPhuongXa', 'TenPhuongXa') || currentAreaId) : currentAreaId;
+  setText('alDetailArea', `${currentAreaId} – ${areaName}`);
+  setText('alDetailType', type);
+  setText('alDetailLocation', loc);
+  const hasCoords = lat !== null && lat !== undefined && lng !== null && lng !== undefined && lat !== '' && lng !== '';
+  setText('alDetailCoords', hasCoords ? `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}` : 'Chưa có tọa độ');
+  setText('alDetailDesc', desc || 'Không có mô tả');
+
+  const btnControl = document.getElementById('btnAreaModalControlLamp');
+  if (btnControl) {
+    btnControl.href = `control.html?type=DEN&code=${encodeURIComponent(id)}`;
+    btnControl.classList.toggle('hidden', !canControlLamps());
+  }
+
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
 }
 
 function renderFilteredTables() {
@@ -280,7 +374,7 @@ async function loadAreaDetails() {
     const lampIds = new Set(lamps.map((l) => String(apiField(l, 'maDen', 'MaDen') || '').trim()));
 
     const alerts = (Array.isArray(allAlerts) ? allAlerts : []).filter((a) => {
-      if (Number(apiField(a, 'trangThaiXuLy', 'TrangThaiXuLy')) === 2) return false;
+      if (Number(apiField(a, 'trangThaiXuLy', 'TrangThaiXuLy')) === 1) return false;
       const aTu = String(apiField(a, 'maTu', 'MaTu') || '').trim();
       const aTuyen = String(apiField(a, 'maTuyen', 'MaTuyen') || '').trim();
       const aDen = String(apiField(a, 'maDen', 'MaDen') || '').trim();
@@ -300,10 +394,10 @@ async function loadAreaDetails() {
     setText('areaDetailTitle', `${currentAreaId} – ${areaName}`);
     setText('areaDetailSummary', areaDesc || `Quản lý ${cabinets.length} tủ, ${routes.length} tuyến và ${lamps.length} điểm đèn.`);
 
-    const onlineCabs = cabinets.filter((c) => Boolean(apiField(c, 'trangThaiKetNoi', 'TrangThaiKetNoi'))).length;
+    const onlineCabs = cabinets.filter((c) => window.getCabinetStateInfo(c).isOnline).length;
     const activeRoutes = routes.filter((r) => Number(apiField(r, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 1).length;
     const lampsOn = lamps.filter((l) => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 1).length;
-    const lampsFault = lamps.filter((l) => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 3).length;
+    const lampsFault = lamps.filter((l) => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 2).length;
 
     const statusBadge = document.getElementById('areaStatusBadge');
     if (statusBadge) {
@@ -352,9 +446,8 @@ function updateClock() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  const rbac = typeof window.getCurrentRbacSession === 'function' ? window.getCurrentRbacSession() : null;
   const editBtn = document.getElementById('btnEditArea');
-  if (editBtn && rbac && !rbac.role?.canWriteAreas) {
+  if (editBtn && !canEditAreas()) {
     editBtn.style.display = 'none';
   }
 
@@ -402,6 +495,39 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('searchDeviceInput')?.addEventListener('input', renderFilteredTables);
+
+  document.getElementById('areaCabinetsTableBody')?.addEventListener('click', (e) => {
+    const row = e.target.closest('tr.area-cab-row');
+    if (row && row.dataset.cabId) {
+      window.location.href = `cabinets-detail.html?id=${encodeURIComponent(row.dataset.cabId)}`;
+    }
+  });
+
+  document.getElementById('areaRoutesTableBody')?.addEventListener('click', (e) => {
+    const row = e.target.closest('tr.area-route-row');
+    if (row && row.dataset.routeId) {
+      window.location.href = `route-detail.html?id=${encodeURIComponent(row.dataset.routeId)}`;
+    }
+  });
+
+  document.getElementById('areaLampsTableBody')?.addEventListener('click', (e) => {
+    const row = e.target.closest('tr.area-lamp-row');
+    if (row && row.dataset.lampId) {
+      openAreaLampDetail(row.dataset.lampId);
+    }
+  });
+
+  ['btnCloseAreaLampModal', 'btnCloseAreaLampModalFooter'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('click', closeAreaLampDetail);
+  });
+  document.getElementById('modalAreaLampDetail')?.addEventListener('click', (e) => {
+    if (e.target.id === 'modalAreaLampDetail') closeAreaLampDetail();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !document.getElementById('modalAreaLampDetail')?.classList.contains('hidden')) {
+      closeAreaLampDetail();
+    }
+  });
 
   const sidebar = document.getElementById('sidebar');
   const closeSidebar = () => sidebar?.classList.remove('open');

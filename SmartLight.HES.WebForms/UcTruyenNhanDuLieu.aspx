@@ -4,7 +4,7 @@
     <!-- ==========================================================================
          A. THANH LỌC & ĐIỀU KHIỂN LUỒNG GÓI TIN (RX / TX)
          ========================================================================== -->
-    <div class="hes-comm-card-toolbar">
+    <div class="hes-comm-card-toolbar" id="commFilterToolbar" data-initial-matu="<%= HttpUtility.HtmlAttributeEncode((Request.QueryString["maTu"] ?? string.Empty).Trim()) %>">
         <!-- Hàng 1: Chọn tủ & Chiều truyền (Tất cả / RX / TX) -->
         <div class="hes-comm-filter-row">
             <div class="hes-comm-select-wrapper">

@@ -234,7 +234,7 @@ async function loadDeviceFromApi() {
     const type = apiField(record, 'loaiBongDen', 'LoaiBongDen');
     const routeId = apiField(record, 'maTuyen', 'MaTuyen');
     const statusValue = isCabinet
-      ? (apiField(record, 'trangThaiKetNoi', 'TrangThaiKetNoi') ? 1 : 0)
+      ? window.getCabinetStateInfo(record)
       : apiField(record, 'trangThaiHoatDong', 'TrangThaiHoatDong');
     const powerValue = apiField(record, 'congSuat', 'CongSuat');
     if (location) device.location = String(location);
@@ -259,17 +259,15 @@ async function loadDeviceFromApi() {
     }
     if (statusValue !== undefined && statusValue !== null) {
       if (isCabinet) {
-        device.status = Number(statusValue) === 1 ? 'Hoạt động' : 'Mất kết nối';
+        device.status = statusValue.isOnline ? (statusValue.tone === 'warning' || statusValue.tone === 'danger' ? `Cảnh báo · ${statusValue.powerShort}` : 'Hoạt động') : `Mất kết nối · ${statusValue.powerShort}`;
       } else {
         const lampSt = Number(statusValue);
         device.status = lampSt === 1
           ? 'Hoạt động'
           : lampSt === 2
-            ? 'Đang tắt'
-            : lampSt === 3
-              ? 'Sự cố'
-              : 'Chưa xác định';
-        if (lampSt === 2 || lampSt === 0) initialBrightness = 0;
+            ? 'Sự cố'
+            : 'Không hoạt động';
+        if (lampSt === 0) initialBrightness = 0;
       }
     }
     const [routes, cabinets, areas] = await Promise.all([
@@ -311,10 +309,7 @@ async function loadDeviceFromApi() {
         parsedWatts = null;
         ratedPower = Number(telemetry.powerKw) * 1000;
         if (Number(telemetry.powerKw) > 0) initialBrightness = Math.max(initialBrightness, 70);
-        else if (Number(telemetry.powerKw) === 0) {
-          initialBrightness = 0;
-          device.status = device.status === 'Mất kết nối' ? device.status : 'Đang tắt';
-        }
+        else initialBrightness = 0;
       }
     } else if (!isCabinet && telemetry) {
       if (telemetry.powerW !== null && telemetry.powerW !== undefined) {

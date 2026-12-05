@@ -156,33 +156,34 @@ namespace SmartLight.HES.WebForms.Data
                     LEFT JOIN dbo.TuyenChieuSang cty ON c.maTuyen = cty.maTuyen AND cty.daXoa = 0
                     LEFT JOIN dbo.DiemDen cd ON c.maDen = cd.maDen AND cd.daXoa = 0
                     LEFT JOIN dbo.TuyenChieuSang cdty ON cd.maTuyen = cdty.maTuyen AND cdty.daXoa = 0
-                    WHERE c.trangThaiXuLy IN (0, 1)
+                    WHERE c.trangThaiXuLy = 0
                       AND (c.maTu = t.maTu OR cty.maTu = t.maTu OR cdty.maTu = t.maTu)
                 )
                 OR EXISTS (
                     SELECT 1
                     FROM dbo.TuyenChieuSang ty
-                    WHERE ty.maTu = t.maTu AND ty.daXoa = 0 AND ty.trangThaiHoatDong = 3
+                    WHERE ty.maTu = t.maTu AND ty.daXoa = 0 AND ty.trangThaiHoatDong = 2
                 )
                 OR EXISTS (
                     SELECT 1
                     FROM dbo.DiemDen d
                     INNER JOIN dbo.TuyenChieuSang ty ON d.maTuyen = ty.maTuyen
-                    WHERE ty.maTu = t.maTu AND ty.daXoa = 0 AND d.daXoa = 0 AND d.trangThaiHoatDong = 3
+                    WHERE ty.maTu = t.maTu AND ty.daXoa = 0 AND d.daXoa = 0 AND d.trangThaiHoatDong = 2
                 )
             THEN 1 ELSE 0 END";
 
-        public object GetOverviewData(string keyword = null)
+        public object GetOverviewData(string keyword = null, int alertPage = 1, int alertPageSize = 6)
         {
             var cabinets = QueryRows($@"
                 SELECT
                     RTRIM(t.maTu) AS maTu,
                     t.tenTu,
                     t.diaChi,
-                    ISNULL(RTRIM(t.maThietBi), '') AS maThietBi,
+                    ISNULL(RTRIM(t.maIMEI), '') AS maIMEI,
                     ISNULL(kv.tenPhuongXa, '') AS tenKhuVuc,
-                    CAST(t.trangThaiKetNoi AS INT) AS trangThaiKetNoi,
-                    t.trangThaiNguon,
+                    CAST(t.trangThaiHoatDong AS INT) AS trangThaiHoatDong,
+                    CAST(t.nguonChinh AS INT) AS nguonChinh,
+                    CAST(t.nguonPhu AS INT) AS nguonPhu,
                     t.cheDoVanHanh,
                     t.lanKetNoiCuoi,
                     ({CabinetFaultSql}) AS coSuCo,
@@ -210,20 +211,38 @@ namespace SmartLight.HES.WebForms.Data
                 ORDER BY RTRIM(t.maTu) ASC;");
 
             var openAlertCount = Convert.ToInt32(QueryRows(
-                "SELECT COUNT(*) AS cnt FROM dbo.CanhBao WHERE trangThaiXuLy IN (0, 1);")[0]["cnt"]);
+                "SELECT COUNT(*) AS cnt FROM dbo.CanhBao WHERE trangThaiXuLy = 0 AND maTu IS NOT NULL AND maTuyen IS NULL AND maDen IS NULL;")[0]["cnt"]);
+
+            var totalAlertRecords = Convert.ToInt32(QueryRows(
+                "SELECT COUNT(*) AS cnt FROM dbo.CanhBao WHERE maTu IS NOT NULL AND maTuyen IS NULL AND maDen IS NULL;")[0]["cnt"]);
+
+            alertPageSize = Math.Min(30, Math.Max(3, alertPageSize));
+            var totalAlertPages = Math.Max(1, (int)Math.Ceiling((double)totalAlertRecords / alertPageSize));
+            var effectiveAlertPage = Math.Min(totalAlertPages, Math.Max(1, alertPage));
+            var alertOffset = (effectiveAlertPage - 1) * alertPageSize;
 
             var recentAlerts = QueryRows(@"
-                SELECT TOP (6)
+                SELECT
                     c.maCanhBao,
                     c.noiDung,
                     c.mucDo,
                     c.trangThaiXuLy,
                     c.thoiGianPhatSinh,
+                    c.thoiGianXuLy,
                     ISNULL(RTRIM(c.maTu), '') AS maTu,
                     ISNULL(RTRIM(c.maTuyen), '') AS maTuyen,
                     ISNULL(RTRIM(c.maDen), '') AS maDen
                 FROM dbo.CanhBao c
-                ORDER BY c.thoiGianPhatSinh DESC, c.maCanhBao DESC;");
+                WHERE c.maTu IS NOT NULL
+                  AND c.maTuyen IS NULL
+                  AND c.maDen IS NULL
+                ORDER BY c.thoiGianPhatSinh DESC, c.maCanhBao DESC
+                OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY;",
+                cmd =>
+                {
+                    cmd.Parameters.AddWithValue("@offset", alertOffset);
+                    cmd.Parameters.AddWithValue("@pageSize", alertPageSize);
+                });
 
             var onlineCount = 0;
             decimal totalPowerKw = 0m;
@@ -232,10 +251,12 @@ namespace SmartLight.HES.WebForms.Data
 
             foreach (var row in cabinets)
             {
-                var isOnline = Convert.ToInt32(row["trangThaiKetNoi"]) == 1;
+                var isOnline = Convert.ToInt32(row["trangThaiHoatDong"]) == 1;
+                var gridOn = Convert.ToInt32(row["nguonChinh"]) == 1;
+                var auxState = Convert.ToInt32(row["nguonPhu"]);
                 if (isOnline) onlineCount++;
 
-                if (row["congSuat"] != null && string.Equals(Convert.ToString(row["trangThaiNguon"]), "ON", StringComparison.OrdinalIgnoreCase))
+                if (row["congSuat"] != null && isOnline && gridOn && auxState == 0)
                 {
                     totalPowerKw += Convert.ToDecimal(row["congSuat"]);
                 }
@@ -278,7 +299,14 @@ namespace SmartLight.HES.WebForms.Data
                     totalPowerKw = Math.Round(totalPowerKw, 3)
                 },
                 cabinets = filtered,
-                recentAlerts
+                recentAlerts,
+                alertPagination = new
+                {
+                    page = effectiveAlertPage,
+                    pageSize = alertPageSize,
+                    totalPages = totalAlertPages,
+                    totalRecords = totalAlertRecords
+                }
             };
         }
 
@@ -289,7 +317,9 @@ namespace SmartLight.HES.WebForms.Data
 
             var cabinets = QueryRows(@"
                 SELECT RTRIM(t.maTu) AS code, t.tenTu AS name, ISNULL(kv.tenPhuongXa, '') AS area,
-                       CAST(t.trangThaiKetNoi AS INT) AS online, t.trangThaiNguon AS powerState
+                       CAST(t.trangThaiHoatDong AS INT) AS online,
+                       CAST(t.nguonChinh AS INT) AS nguonChinh,
+                       CAST(t.nguonPhu AS INT) AS nguonPhu
                 FROM dbo.TuChieuSang t
                 LEFT JOIN dbo.KhuVuc kv ON t.maKhuVuc = kv.maKhuVuc
                 WHERE t.daXoa = 0
@@ -529,8 +559,11 @@ namespace SmartLight.HES.WebForms.Data
         public object GetDeviceTreeAndLogs()
         {
             var cabinets = QueryRows($@"
-                SELECT RTRIM(t.maTu) AS maTu, t.tenTu, t.diaChi, ISNULL(RTRIM(t.maThietBi), '') AS maThietBi,
-                       CAST(t.trangThaiKetNoi AS INT) AS trangThaiKetNoi, t.trangThaiNguon, t.lanKetNoiCuoi,
+                SELECT RTRIM(t.maTu) AS maTu, t.tenTu, t.diaChi, ISNULL(RTRIM(t.maIMEI), '') AS maIMEI,
+                       CAST(t.trangThaiHoatDong AS INT) AS trangThaiHoatDong,
+                       CAST(t.nguonChinh AS INT) AS nguonChinh,
+                       CAST(t.nguonPhu AS INT) AS nguonPhu,
+                       t.lanKetNoiCuoi,
                        ({CabinetFaultSql}) AS coSuCo,
                        dl.congSuat, dl.dienApPha1
                 FROM dbo.TuChieuSang t
@@ -576,8 +609,10 @@ namespace SmartLight.HES.WebForms.Data
             var code = (targetCode ?? string.Empty).Trim();
             var action = (hanhDong ?? string.Empty).Trim().ToUpperInvariant();
 
-            if (string.IsNullOrEmpty(code) || (type != "TU" && type != "TUYEN" && type != "DEN"))
-                throw new ArgumentException("Đối tượng điều khiển phải là TU, TUYEN hoặc DEN.");
+            if (type == "TU")
+                throw new ArgumentException("Tủ chiếu sáng vận hành liên tục 24/7; không cho phép bật/tắt nguồn tủ trên phần mềm.");
+            if (string.IsNullOrEmpty(code) || (type != "TUYEN" && type != "DEN"))
+                throw new ArgumentException("Đối tượng điều khiển phải là TUYEN hoặc DEN.");
             if (action != "BAT" && action != "TAT" && action != "DIM")
                 throw new ArgumentException("Hành động phải là BAT, TAT hoặc DIM.");
 
@@ -731,8 +766,8 @@ namespace SmartLight.HES.WebForms.Data
             }
 
             var cabinets = QueryRows(@"
-                SELECT RTRIM(maTu) AS maTu, tenTu, ISNULL(RTRIM(maThietBi), '') AS maThietBi,
-                       CAST(trangThaiKetNoi AS INT) AS trangThaiKetNoi
+                SELECT RTRIM(maTu) AS maTu, tenTu, ISNULL(RTRIM(maIMEI), '') AS maIMEI,
+                       CAST(trangThaiHoatDong AS INT) AS trangThaiHoatDong
                 FROM dbo.TuChieuSang
                 WHERE daXoa = 0
                 ORDER BY RTRIM(maTu) ASC;");
@@ -740,8 +775,10 @@ namespace SmartLight.HES.WebForms.Data
             var filterTu = string.IsNullOrWhiteSpace(maTu) ? null : maTu.Trim();
             var latestTu = QueryRows(@"
                 SELECT TOP (1)
-                    RTRIM(t.maTu) AS maTu, t.tenTu, ISNULL(RTRIM(t.maThietBi), '') AS maThietBi,
-                    t.trangThaiNguon, CAST(t.trangThaiKetNoi AS INT) AS trangThaiKetNoi,
+                    RTRIM(t.maTu) AS maTu, t.tenTu, ISNULL(RTRIM(t.maIMEI), '') AS maIMEI,
+                    CAST(t.trangThaiHoatDong AS INT) AS trangThaiHoatDong,
+                    CAST(t.nguonChinh AS INT) AS nguonChinh,
+                    CAST(t.nguonPhu AS INT) AS nguonPhu,
                     dl.dienApPha1, dl.dienApPha2, dl.dienApPha3,
                     dl.dongDienPha1, dl.dongDienPha2, dl.dongDienPha3,
                     dl.congSuat, dl.dienNang, dl.thoiGianDo
@@ -797,9 +834,9 @@ namespace SmartLight.HES.WebForms.Data
 
             var kpi = QueryRows(@"
                 SELECT
-                    COUNT(CASE WHEN mucDo = 3 AND trangThaiXuLy IN (0, 1) THEN 1 END) AS criticalOpen,
-                    COUNT(CASE WHEN mucDo IN (1, 2) AND trangThaiXuLy IN (0, 1) THEN 1 END) AS warnInfoOpen,
-                    COUNT(CASE WHEN trangThaiXuLy = 2 AND CAST(ISNULL(thoiGianXuLy, thoiGianPhatSinh) AS DATE) = CAST(GETDATE() AS DATE) THEN 1 END) AS resolvedToday,
+                    COUNT(CASE WHEN mucDo = 3 AND trangThaiXuLy = 0 THEN 1 END) AS criticalOpen,
+                    COUNT(CASE WHEN mucDo IN (1, 2) AND trangThaiXuLy = 0 THEN 1 END) AS warnInfoOpen,
+                    COUNT(CASE WHEN trangThaiXuLy = 1 AND CAST(ISNULL(thoiGianXuLy, thoiGianPhatSinh) AS DATE) = CAST(GETDATE() AS DATE) THEN 1 END) AS resolvedToday,
                     COUNT(*) AS totalAll,
                     COUNT(CASE WHEN mucDo = 3 THEN 1 END) AS totalCritical,
                     COUNT(CASE WHEN mucDo = 2 THEN 1 END) AS totalWarn,
@@ -894,16 +931,12 @@ namespace SmartLight.HES.WebForms.Data
             using (var cmd = conn.CreateCommand())
             {
                 cmd.CommandText = @"
-                    DECLARE @user CHAR(10);
-                    SELECT TOP (1) @user = maNguoiDung FROM dbo.NguoiDung WHERE daXoa = 0 ORDER BY maNguoiDung ASC;
-
                     UPDATE dbo.CanhBao
                     SET trangThaiXuLy = @tt,
-                        thoiGianXuLy = CASE WHEN @tt = 2 THEN GETDATE() WHEN @tt = 0 THEN NULL ELSE thoiGianXuLy END,
-                        ghiChuXuLy = CASE WHEN @note IS NOT NULL AND LTRIM(RTRIM(@note)) <> '' THEN @note ELSE ghiChuXuLy END,
-                        maNguoiXuLy = @user
+                        thoiGianXuLy = CASE WHEN @tt = 1 THEN GETDATE() WHEN @tt = 0 THEN NULL ELSE thoiGianXuLy END,
+                        ghiChuXuLy = CASE WHEN @note IS NOT NULL AND LTRIM(RTRIM(@note)) <> '' THEN @note ELSE ghiChuXuLy END
                     WHERE maCanhBao = @id;";
-                cmd.Parameters.AddWithValue("@tt", trangThaiXuLy);
+                cmd.Parameters.AddWithValue("@tt", trangThaiXuLy == 1 ? (byte)1 : (byte)0);
                 cmd.Parameters.AddWithValue("@note", string.IsNullOrWhiteSpace(ghiChu) ? (object)DBNull.Value : ghiChu.Trim());
                 cmd.Parameters.AddWithValue("@id", maCanhBao);
                 var updated = cmd.ExecuteNonQuery();
@@ -917,15 +950,11 @@ namespace SmartLight.HES.WebForms.Data
             using (var cmd = conn.CreateCommand())
             {
                 cmd.CommandText = @"
-                    DECLARE @user CHAR(10);
-                    SELECT TOP (1) @user = maNguoiDung FROM dbo.NguoiDung WHERE daXoa = 0 ORDER BY maNguoiDung ASC;
-
                     UPDATE dbo.CanhBao
-                    SET trangThaiXuLy = 2,
+                    SET trangThaiXuLy = 1,
                         thoiGianXuLy = GETDATE(),
-                        ghiChuXuLy = ISNULL(ghiChuXuLy, N'Đã xác nhận hàng loạt từ HES SCADA'),
-                        maNguoiXuLy = @user
-                    WHERE trangThaiXuLy IN (0, 1);";
+                        ghiChuXuLy = ISNULL(ghiChuXuLy, N'Đã xác nhận hàng loạt từ HES SCADA')
+                    WHERE trangThaiXuLy = 0;";
                 var updated = cmd.ExecuteNonQuery();
                 return new { updated };
             }

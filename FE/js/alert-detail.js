@@ -8,7 +8,6 @@
 // Biến trạng thái toàn cục của trang chi tiết
 let currentAlert = null;
 let alertConfigs = [];
-let usersList = [];
 let deviceDetail = null;
 
 // ==================== LIVE CLOCK ====================
@@ -102,10 +101,9 @@ async function initAlertDetailPage() {
   const rawId = urlParams.get('id') || '';
   const numericId = parseInt(rawId.replace(/\D/g, ''), 10);
 
-  // 1. Tải cấu hình cảnh báo và danh sách người dùng
+  // 1. Tải cấu hình cảnh báo
   await Promise.allSettled([
-    loadAlertConfigs(),
-    loadUsersList()
+    loadAlertConfigs()
   ]);
 
   // 2. Tải thông tin bản ghi cảnh báo từ API (hoặc cache nếu API offline)
@@ -128,17 +126,6 @@ async function loadAlertConfigs() {
     }
   } catch (err) {
     console.warn('[AlertDetail] Không thể tải cấu hình cảnh báo:', err);
-  }
-}
-
-async function loadUsersList() {
-  try {
-    const data = await api.get('/NguoiDung');
-    if (Array.isArray(data)) {
-      usersList = data;
-    }
-  } catch (err) {
-    console.warn('[AlertDetail] Không thể tải danh sách người dùng:', err);
   }
 }
 
@@ -197,6 +184,7 @@ async function loadDeviceDetails(alert) {
       const code = alert.maTu.trim();
       const res = await api.get(`/TuChieuSang/${code}`);
       if (res && res.maTu) {
+        const cabInfo = window.getCabinetStateInfo(res);
         deviceDetail = {
           type: 'cabinet',
           code: code,
@@ -205,9 +193,9 @@ async function loadDeviceDetails(alert) {
           gps: (res.viDo && res.kinhDo) ? `${res.viDo}° N, ${res.kinhDo}° E` : 'Đang cập nhật GPS',
           lat: res.viDo,
           lng: res.kinhDo,
-          statusText: res.trangThaiKetNoi ? 'Online' : 'Offline',
-          isOnline: !!res.trangThaiKetNoi,
-          powerStatus: res.trangThaiNguon || 'Ổn định',
+          statusText: cabInfo.connText,
+          isOnline: cabInfo.isOnline,
+          powerStatus: cabInfo.powerDetail,
           mode: res.cheDoVanHanh === 1 ? 'Thủ công (Manual)' : 'Tự động (Auto)'
         };
       }
@@ -215,6 +203,7 @@ async function loadDeviceDetails(alert) {
       const code = alert.maTuyen.trim();
       const res = await api.get(`/TuyenChieuSang/${code}`);
       if (res && res.maTuyen) {
+        const stInfo = window.getLoadStatusInfo(res.trangThaiHoatDong);
         deviceDetail = {
           type: 'route',
           code: code,
@@ -223,8 +212,8 @@ async function loadDeviceDetails(alert) {
           gps: 'Theo tọa độ tuyến đèn',
           lat: null,
           lng: null,
-          statusText: res.trangThaiHoatDong === 1 ? 'Đang bật' : res.trangThaiHoatDong === 2 ? 'Đang tắt' : res.trangThaiHoatDong === 3 ? 'Sự cố' : 'Chưa xác định',
-          isOnline: res.trangThaiHoatDong === 1,
+          statusText: stInfo.label,
+          isOnline: stInfo.code === 1,
           parentCabinet: res.maTu ? res.maTu.trim() : '--',
           length: res.chieuDai ? `${res.chieuDai} m` : '--',
           brightness: res.mucSangHienTai !== null ? `${res.mucSangHienTai}%` : '--'
@@ -243,7 +232,7 @@ async function loadDeviceDetails(alert) {
           gps: (res.viDo && res.kinhDo) ? `${res.viDo}° N, ${res.kinhDo}° E` : 'Đang cập nhật GPS',
           lat: res.viDo,
           lng: res.kinhDo,
-          statusText: rawLampSt === 1 ? 'Bật sáng' : rawLampSt === 2 ? 'Đang tắt' : rawLampSt === 3 ? 'Sự cố' : 'Chưa xác định',
+          statusText: rawLampSt === 1 ? 'Hoạt động' : rawLampSt === 2 ? 'Sự cố' : 'Không hoạt động',
           isOnline: rawLampSt === 1,
           lampType: res.loaiBongDen || 'LED Tiết kiệm điện',
           power: res.congSuat ? `${res.congSuat} W` : '--',
@@ -301,19 +290,16 @@ function renderBanner() {
     }
   }
 
-  // Trạng thái badge (trangThaiXuLy: 0, 1, 2)
+  // Trạng thái badge (trangThaiXuLy: 0, 1)
   const elStatus = document.getElementById('detailCurrentStatusBadge');
   const s = Number(currentAlert.trangThaiXuLy);
   if (elStatus) {
-    if (s === 0) {
-      elStatus.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200';
-      elStatus.textContent = 'Chưa xử lý';
-    } else if (s === 1) {
-      elStatus.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-primary border border-sky-200';
-      elStatus.textContent = 'Đang xử lý';
-    } else if (s === 2) {
+    if (s === 1) {
       elStatus.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
       elStatus.textContent = 'Đã xử lý';
+    } else {
+      elStatus.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200';
+      elStatus.textContent = 'Chưa xử lý';
     }
   }
 
@@ -338,7 +324,7 @@ function renderBanner() {
   // Thời gian tồn đọng / thời gian hoàn thành
   const elDurationText = document.getElementById('alertDurationText');
   const elDurationBadge = document.getElementById('alertDurationBadge');
-  if (s === 2 && currentAlert.thoiGianXuLy) {
+  if (s === 1 && currentAlert.thoiGianXuLy) {
     const durStr = formatDuration(currentAlert.thoiGianPhatSinh, currentAlert.thoiGianXuLy);
     if (elDurationText) elDurationText.textContent = `Đã hoàn thành sau: ${durStr}`;
     if (elDurationBadge) {
@@ -372,7 +358,11 @@ function renderConfigCard() {
   const elNguong = document.getElementById('cfgNguong');
   if (elNguong) {
     if (cfg && cfg.nguongGiaTri !== null && cfg.nguongGiaTri !== undefined) {
-      const unit = cfg.loaiCanhBao === 'QUA_NHIET' ? '°C' : 'giây';
+      const unit = cfg.loaiCanhBao === 'QUA_NHIET'
+        ? '°C'
+        : (cfg.loaiCanhBao === 'SUT_AP'
+          ? 'V'
+          : (cfg.loaiCanhBao === 'MAT_DIEN_LUOI' || cfg.loaiCanhBao === 'AC_QUY_SAP_CAN' ? '' : 'giây'));
       elNguong.textContent = `${cfg.nguongGiaTri} ${unit}`.trim();
     } else {
       elNguong.textContent = 'Không áp dụng';
@@ -457,48 +447,27 @@ function renderDeviceCard() {
 }
 
 function renderDispatchForm() {
+  const formDispatch = document.getElementById('formDispatch');
+  const readOnlyNotice = document.getElementById('technicianReadOnlyNotice');
   const selectStatus = document.getElementById('selectStatus');
-  const selectTechnician = document.getElementById('selectTechnician');
   const dispatchNotes = document.getElementById('dispatchNotes');
-  const btnAcceptText = document.getElementById('btnAcceptText');
-  const btnAcceptDispatch = document.getElementById('btnAcceptDispatch');
+  const canEdit = typeof hasPermission === 'function' ? hasPermission('alerts.update') : true;
 
-  // Trạng thái select
-  if (selectStatus) {
-    selectStatus.value = String(currentAlert.trangThaiXuLy);
+  if (readOnlyNotice) {
+    readOnlyNotice.classList.toggle('hidden', canEdit);
+  }
+  if (formDispatch) {
+    formDispatch.classList.toggle('hidden', !canEdit);
   }
 
-  // Người xử lý select
-  if (selectTechnician) {
-    const currentTech = (currentAlert.maNguoiXuLy || '').trim();
-    selectTechnician.innerHTML = `
-      <option value="">-- Chưa chỉ định nhân sự --</option>
-      ${usersList.map(u => {
-        const uCode = (u.maNguoiDung || '').trim();
-        const isSelected = uCode === currentTech;
-        const roleLabel = u.vaiTro || u.phongBan || 'Kỹ thuật viên';
-        return `<option value="${uCode}" ${isSelected ? 'selected' : ''}>${u.hoTen} (${uCode}) - ${roleLabel}</option>`;
-      }).join('')}
-    `;
+  // Trạng thái select (0: Chưa xử lý, 1: Đã xử lý)
+  if (selectStatus) {
+    selectStatus.value = Number(currentAlert.trangThaiXuLy) === 1 ? '1' : '0';
   }
 
   // Ghi chú xử lý
   if (dispatchNotes) {
     dispatchNotes.value = currentAlert.ghiChuXuLy || '';
-  }
-
-  // Nút tiếp nhận xử lý
-  const s = Number(currentAlert.trangThaiXuLy);
-  if (btnAcceptText) {
-    btnAcceptText.textContent = s === 0 ? 'Tiếp nhận' : s === 1 ? 'Đang xử lý' : 'Đã xử lý';
-  }
-  if (btnAcceptDispatch) {
-    btnAcceptDispatch.disabled = s === 2;
-    if (s === 2) {
-      btnAcceptDispatch.classList.add('opacity-50', 'cursor-not-allowed');
-    } else {
-      btnAcceptDispatch.classList.remove('opacity-50', 'cursor-not-allowed');
-    }
   }
 }
 
@@ -507,12 +476,9 @@ function renderTimeline() {
   const label = document.getElementById('timelineCountLabel');
   if (!container) return;
 
-  const s = Number(currentAlert.trangThaiXuLy);
-  const codeStr = getFormattedAlertCode(currentAlert.maCanhBao);
+  const isResolved = Number(currentAlert.trangThaiXuLy) === 1;
   const timeGen = formatDate(currentAlert.thoiGianPhatSinh);
   const timeDone = formatDate(currentAlert.thoiGianXuLy);
-  const techUser = usersList.find(u => (u.maNguoiDung || '').trim() === (currentAlert.maNguoiXuLy || '').trim());
-  const techName = techUser ? `${techUser.hoTen} (${techUser.maNguoiDung.trim()})` : (currentAlert.maNguoiXuLy || 'Nhân viên kỹ thuật');
 
   let timelineHtml = `
     <!-- Sự kiện 1: Phát sinh cảnh báo -->
@@ -521,45 +487,20 @@ function renderTimeline() {
       <div class="flex flex-col">
         <span class="text-[11px] text-rose-600 font-bold font-mono">${timeGen}</span>
         <span class="text-xs font-bold text-slate-800">Phát sinh cảnh báo tự động</span>
-        <span class="text-[11px] text-slate-500 leading-relaxed">${currentAlert.noiDung || 'Hệ thống giám sát ghi nhận chỉ số bất thường'}</span>
+        <span class="text-[11px] text-slate-500 leading-relaxed">${currentAlert.noiDung || 'Hệ thống giám sát ghi nhận sự cố thiết bị'}</span>
       </div>
     </div>
   `;
 
-  // Sự kiện 2: Tiếp nhận xử lý
-  if (s >= 1) {
-    timelineHtml += `
-      <div class="relative">
-        <div class="absolute -left-5 top-1 w-3.5 h-3.5 rounded-full bg-primary ring-2 ring-sky-100"></div>
-        <div class="flex flex-col">
-          <span class="text-[11px] text-primary font-bold font-mono">Đã tiếp nhận</span>
-          <span class="text-xs font-bold text-slate-800">Nhân sự kỹ thuật phụ trách</span>
-          <span class="text-[11px] text-slate-500">Phân công: <strong class="text-slate-700">${techName}</strong></span>
-        </div>
-      </div>
-    `;
-  } else {
-    timelineHtml += `
-      <div class="relative">
-        <div class="absolute -left-5 top-1 w-3.5 h-3.5 rounded-full bg-slate-300 ring-2 ring-slate-100"></div>
-        <div class="flex flex-col">
-          <span class="text-[11px] text-slate-400 font-bold">Chờ xử lý</span>
-          <span class="text-xs font-bold text-slate-600">Chưa chỉ định nhân sự</span>
-          <span class="text-[11px] text-slate-400">Sẵn sàng tiếp nhận và điều phối hiện trường</span>
-        </div>
-      </div>
-    `;
-  }
-
-  // Sự kiện 3: Hoàn thành & Đóng sự cố
-  if (s === 2) {
+  // Sự kiện 2: Trạng thái xử lý
+  if (isResolved) {
     timelineHtml += `
       <div class="relative">
         <div class="absolute -left-5 top-1 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100"></div>
         <div class="flex flex-col">
           <span class="text-[11px] text-emerald-600 font-bold font-mono">${timeDone}</span>
-          <span class="text-xs font-bold text-slate-800">Khắc phục sự cố hoàn tất</span>
-          <span class="text-[11px] text-slate-600 leading-relaxed font-medium">Ghi chú: ${currentAlert.ghiChuXuLy || 'Đã kiểm tra và đóng cảnh báo thành công.'}</span>
+          <span class="text-xs font-bold text-slate-800">Đã xử lý xong</span>
+          <span class="text-[11px] text-slate-600 leading-relaxed font-medium">Ghi chú: ${currentAlert.ghiChuXuLy || 'Sự cố đã được khắc phục và đóng.'}</span>
         </div>
       </div>
     `;
@@ -568,9 +509,9 @@ function renderTimeline() {
       <div class="relative">
         <div class="absolute -left-5 top-1 w-3.5 h-3.5 rounded-full bg-slate-200 ring-2 ring-slate-50"></div>
         <div class="flex flex-col">
-          <span class="text-[11px] text-slate-400 font-bold">Kết thúc sự cố</span>
-          <span class="text-xs font-bold text-slate-400">Đang trong tiến trình xử lý</span>
-          <span class="text-[11px] text-slate-400">Sẽ ghi nhận khi đóng sự cố thành công</span>
+          <span class="text-[11px] text-amber-600 font-bold">Chưa xử lý</span>
+          <span class="text-xs font-bold text-slate-600">Đang chờ khắc phục sự cố</span>
+          <span class="text-[11px] text-slate-400">Trạng thái sẽ tự chuyển sang Đã xử lý khi thiết bị hết lỗi</span>
         </div>
       </div>
     `;
@@ -578,7 +519,7 @@ function renderTimeline() {
 
   container.innerHTML = timelineHtml;
   if (label) {
-    label.textContent = s === 2 ? '3/3 sự kiện' : s === 1 ? '2/3 sự kiện' : '1/3 sự kiện';
+    label.textContent = isResolved ? '2/2 sự kiện' : '1/2 sự kiện';
   }
 }
 
@@ -590,12 +531,10 @@ document.getElementById('btnSaveDispatch')?.addEventListener('click', async () =
   if (btn) btn.disabled = true;
 
   const selectStatus = document.getElementById('selectStatus');
-  const selectTechnician = document.getElementById('selectTechnician');
   const dispatchNotes = document.getElementById('dispatchNotes');
 
   const payload = {
-    trangThaiXuLy: Number(selectStatus?.value ?? currentAlert.trangThaiXuLy),
-    maNguoiXuLy: (selectTechnician?.value || '').trim() || null,
+    trangThaiXuLy: Number(selectStatus?.value) === 1 ? 1 : 0,
     ghiChuXuLy: (dispatchNotes?.value || '').trim() || null
   };
 
@@ -606,11 +545,8 @@ document.getElementById('btnSaveDispatch')?.addEventListener('click', async () =
     } else {
       // Cập nhật local nếu API trả về void hoặc text
       currentAlert.trangThaiXuLy = payload.trangThaiXuLy;
-      currentAlert.maNguoiXuLy = payload.maNguoiXuLy;
       currentAlert.ghiChuXuLy = payload.ghiChuXuLy;
-      if (payload.trangThaiXuLy === 2) {
-        currentAlert.thoiGianXuLy = new Date().toISOString();
-      }
+      currentAlert.thoiGianXuLy = payload.trangThaiXuLy === 1 ? new Date().toISOString() : null;
     }
 
     // Cập nhật lại cache sessionStorage
@@ -628,58 +564,7 @@ document.getElementById('btnSaveDispatch')?.addEventListener('click', async () =
   }
 });
 
-// 2. Tiếp nhận xử lý nhanh
-document.getElementById('btnAcceptDispatch')?.addEventListener('click', async () => {
-  if (!currentAlert) return;
-  if (Number(currentAlert.trangThaiXuLy) === 2) {
-    showToast('Sự cố này đã được xử lý hoàn tất!', 'error');
-    return;
-  }
-
-  // Lấy mã người dùng đang đăng nhập nếu có
-  let currentUserId = null;
-  try {
-    const sessionRaw = sessionStorage.getItem('smartlight_user_session');
-    if (sessionRaw) {
-      const sess = JSON.parse(sessionRaw);
-      currentUserId = sess.maNguoiDung || sess.userId;
-    }
-  } catch (_) {}
-
-  // Nếu không có trong session, lấy người dùng đầu tiên trong danh sách KTV
-  if (!currentUserId && usersList.length > 0) {
-    currentUserId = usersList[0].maNguoiDung;
-  }
-
-  const payload = {
-    trangThaiXuLy: 1, // Đang xử lý
-    maNguoiXuLy: currentAlert.maNguoiXuLy || currentUserId || null,
-    ghiChuXuLy: currentAlert.ghiChuXuLy || 'Nhân sự kỹ thuật đã tiếp nhận xử lý sự cố tại hiện trường.'
-  };
-
-  try {
-    const updated = await api.put(`/CanhBao/${currentAlert.maCanhBao}`, payload);
-    if (updated && updated.maCanhBao) {
-      currentAlert = updated;
-    } else {
-      currentAlert.trangThaiXuLy = 1;
-      if (payload.maNguoiXuLy) currentAlert.maNguoiXuLy = payload.maNguoiXuLy;
-      currentAlert.ghiChuXuLy = payload.ghiChuXuLy;
-    }
-
-    try {
-      sessionStorage.setItem('smartlight_selected_alert', JSON.stringify(currentAlert));
-    } catch (_) {}
-
-    showToast('Đã tiếp nhận xử lý sự cố thành công!');
-    renderAll();
-  } catch (err) {
-    console.error('[AlertDetail] Lỗi tiếp nhận cảnh báo:', err);
-    showToast('Không thể tiếp nhận: ' + (err.message || 'Lỗi kết nối'), 'error');
-  }
-});
-
-// 3. Modal xác nhận đóng sự cố
+// 2. Modal xác nhận đóng sự cố
 const modalClose = document.getElementById('modalCloseIncident');
 document.getElementById('btnCloseIncident')?.addEventListener('click', () => {
   if (!currentAlert) return;
@@ -714,9 +599,8 @@ document.getElementById('btnConfirmCloseModal')?.addEventListener('click', async
   const noteVal = (closeNotes?.value || '').trim() || 'Đã khắc phục hoàn tất và đóng sự cố.';
 
   const payload = {
-    trangThaiXuLy: 2, // Đã xử lý
-    ghiChuXuLy: noteVal,
-    maNguoiXuLy: currentAlert.maNguoiXuLy || null
+    trangThaiXuLy: 1, // Đã xử lý
+    ghiChuXuLy: noteVal
   };
 
   try {
@@ -724,7 +608,7 @@ document.getElementById('btnConfirmCloseModal')?.addEventListener('click', async
     if (updated && updated.maCanhBao) {
       currentAlert = updated;
     } else {
-      currentAlert.trangThaiXuLy = 2;
+      currentAlert.trangThaiXuLy = 1;
       currentAlert.ghiChuXuLy = payload.ghiChuXuLy;
       currentAlert.thoiGianXuLy = new Date().toISOString();
     }

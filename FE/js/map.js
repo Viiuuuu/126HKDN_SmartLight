@@ -116,6 +116,7 @@ document.addEventListener('DOMContentLoaded', () => {
     roadTileLoadCount = 0;
     const source = roadTileSources[index];
     roadTileLayer = window.L.tileLayer(source.url, {
+      minZoom: 12,
       maxZoom: 19,
       updateWhenIdle: true,
       keepBuffer: 2,
@@ -180,9 +181,15 @@ document.addEventListener('DOMContentLoaded', () => {
   function initializeLeafletMap() {
     if (!window.L || !mapBgLayer) return;
 
+    const daNangBounds = window.L.latLngBounds([15.92, 108.05], [16.19, 108.36]);
+
     leafletMap = window.L.map(mapBgLayer, {
       center: [16.0544, 108.2022],
       zoom: 13,
+      minZoom: 12,
+      maxZoom: 19,
+      maxBounds: daNangBounds,
+      maxBoundsViscosity: 1.0,
       zoomControl: false,
       attributionControl: true,
       preferCanvas: true,
@@ -195,6 +202,7 @@ document.addEventListener('DOMContentLoaded', () => {
     satelliteTileLayer = window.L.tileLayer(
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       {
+        minZoom: 12,
         maxZoom: 19,
         attribution: 'Tiles &copy; Esri'
       }
@@ -270,6 +278,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const deviceDatabase = {};
   let cachedRoutes = [];
   let cachedCabinetAreaById = new Map();
+  let cachedCabinetCanRunById = new Map();
   let mapNodes = [];
   let selectedDevice = null;
 
@@ -496,8 +505,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!points.length) return;
 
       const routeStatus = Number(apiField(route, 'trangThaiHoatDong', 'TrangThaiHoatDong'));
-      const routeColor = routeStatus === 3 ? '#dc2626'
-        : routeStatus === 1 ? '#2563eb'
+      const cabCanRun = cachedCabinetCanRunById.get(routeCabId) === true;
+      const isRouteActive = routeStatus === 1 && cabCanRun;
+      const routeColor = routeStatus === 2 ? '#dc2626'
+        : isRouteActive ? '#2563eb'
           : '#64748b';
 
       window.L.polyline(points, {
@@ -505,7 +516,7 @@ document.addEventListener('DOMContentLoaded', () => {
         color: routeColor,
         weight: 4,
         opacity: 0.85,
-        dashArray: routeStatus === 1 ? null : '8, 8'
+        dashArray: isRouteActive ? null : '8, 8'
       }).bindTooltip(String(apiField(route, 'tenTuyen', 'TenTuyen') || routeId), {
         sticky: true
       }).addTo(leafletRouteLayer);
@@ -744,12 +755,9 @@ document.addEventListener('DOMContentLoaded', () => {
     device.dim = energy !== null && energy !== undefined
       ? `Điện năng ${formatMetric(energy, ' kWh', 1)}`
       : device.dim;
-    if (Number(power) > 0 && device.statusClass !== 'status-lost' && !device.hasFault) {
-      device.status = 'Hoạt động';
+    if (device.canRunLoads && device.statusClass !== 'status-lost' && !device.hasFault) {
+      device.status = 'Hoạt động · Điện lưới';
       device.statusClass = 'status-active';
-    } else if (Number(power) === 0 && device.statusClass === 'status-active' && !device.hasFault) {
-      device.status = 'Đang tắt';
-      device.dim = 'Tắt tải (P = 0)';
     }
   }
 
@@ -772,7 +780,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderMapNotifications(alertList) {
-    const openAlerts = alertList.filter(a => Number(apiField(a, 'trangThaiXuLy', 'TrangThaiXuLy')) !== 2);
+    const openAlerts = alertList.filter(a => Number(apiField(a, 'trangThaiXuLy', 'TrangThaiXuLy')) !== 1);
     if (notiDropdownHeader) {
       notiDropdownHeader.textContent = `Thông báo mới (${openAlerts.length})`;
     }
@@ -919,12 +927,17 @@ document.addEventListener('DOMContentLoaded', () => {
         String(apiField(item, 'maTu', 'MaTu') || '').trim(),
         String(apiField(item, 'maKhuVuc', 'MaKhuVuc') || '').trim()
       ]));
+      cachedCabinetCanRunById = new Map(cabinets.map(item => [
+        String(apiField(item, 'maTu', 'MaTu') || '').trim(),
+        window.getCabinetStateInfo(item).canRunLoads
+      ]));
 
       const devices = [];
 
       cabinets.forEach(item => {
         const id = String(apiField(item, 'maTu', 'MaTu') || '').trim();
-        const connected = Boolean(apiField(item, 'trangThaiKetNoi', 'TrangThaiKetNoi'));
+        const cabInfo = window.getCabinetStateInfo(item);
+        const connected = cabInfo.isOnline;
         const areaId = String(apiField(item, 'maKhuVuc', 'MaKhuVuc') || '').trim();
         const lastSeen = apiField(item, 'lanKetNoiCuoi', 'LanKetNoiCuoi');
         const cabinetRoutes = routes.filter(r => String(apiField(r, 'maTu', 'MaTu') || '').trim() === id);
@@ -932,15 +945,15 @@ document.addEventListener('DOMContentLoaded', () => {
         const cabinetLamps = lamps.filter(l => routeIds.has(String(apiField(l, 'maTuyen', 'MaTuyen') || '').trim()));
         const lampIds = new Set(cabinetLamps.map(l => String(apiField(l, 'maDen', 'MaDen') || '').trim()));
         const hasOpenAlert = alertList.some(a => {
-          if (Number(apiField(a, 'trangThaiXuLy', 'TrangThaiXuLy')) === 2) return false;
+          if (Number(apiField(a, 'trangThaiXuLy', 'TrangThaiXuLy')) === 1) return false;
           const aTu = String(apiField(a, 'maTu', 'MaTu') || '').trim();
           const aTuyen = String(apiField(a, 'maTuyen', 'MaTuyen') || '').trim();
           const aDen = String(apiField(a, 'maDen', 'MaDen') || '').trim();
           return aTu === id || (aTuyen && routeIds.has(aTuyen)) || (aDen && lampIds.has(aDen));
         });
-        const hasRouteFault = cabinetRoutes.some(r => Number(apiField(r, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 3);
-        const hasLampFault = cabinetLamps.some(l => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 3);
-        const hasFault = hasOpenAlert || hasRouteFault || hasLampFault;
+        const hasRouteFault = cabinetRoutes.some(r => Number(apiField(r, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 2);
+        const hasLampFault = cabinetLamps.some(l => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 2);
+        const hasFault = hasOpenAlert || hasRouteFault || hasLampFault || cabInfo.tone === 'danger';
 
         const cabDevice = {
           id,
@@ -950,11 +963,12 @@ document.addEventListener('DOMContentLoaded', () => {
           areaId,
           route: String(apiField(item, 'tenTu', 'TenTu') || ''),
           location: String(apiField(item, 'diaChi', 'DiaChi') || 'Chưa có vị trí'),
+          canRunLoads: cabInfo.canRunLoads,
           hasFault,
-          status: hasFault ? (connected ? 'Sự cố' : 'Mất kết nối • Sự cố') : (connected ? 'Hoạt động' : 'Mất kết nối'),
-          statusClass: hasFault ? 'status-warning' : (connected ? 'status-active' : 'status-lost'),
+          status: hasFault ? `Sự cố • ${cabInfo.powerShort}` : cabInfo.powerShort,
+          statusClass: hasFault ? 'status-warning' : (cabInfo.canRunLoads ? 'status-active' : (connected ? 'status-warning' : 'status-lost')),
           power: 'Chưa có dữ liệu giám sát',
-          dim: connected ? 'Đã kết nối' : 'Mất kết nối',
+          dim: cabInfo.powerDetail,
           iconType: 'cabinet',
           updated: lastSeen ? new Date(lastSeen).toLocaleString('vi-VN') : '—',
           lat: readCoordinate(apiField(item, 'viDo', 'ViDo')),
@@ -969,17 +983,46 @@ document.addEventListener('DOMContentLoaded', () => {
         item
       ]));
 
+      const fallbackCountByRoute = new Map();
       lamps.forEach(item => {
         const id = String(apiField(item, 'maDen', 'MaDen') || '').trim();
         const routeId = String(apiField(item, 'maTuyen', 'MaTuyen') || '').trim();
         const route = routeById.get(routeId);
         const cabinet = cabinetById.get(String(apiField(route, 'maTu', 'MaTu') || '').trim());
+        const cabCanRun = cabinet ? window.getCabinetStateInfo(cabinet).canRunLoads : false;
         const areaId = String(apiField(cabinet, 'maKhuVuc', 'MaKhuVuc') || '').trim();
         const lampSt = Number(apiField(item, 'trangThaiHoatDong', 'TrangThaiHoatDong'));
-        const dim = apiField(item, 'doSang', 'DoSang');
+        const dim = cabCanRun ? apiField(item, 'doSang', 'DoSang') : 0;
         const power = apiField(item, 'congSuat', 'CongSuat');
         const lastSeen = apiField(item, 'lanDoCuoi', 'LanDoCuoi');
 
+        let lat = readCoordinate(apiField(item, 'viDo', 'ViDo'));
+        let lng = readCoordinate(apiField(item, 'kinhDo', 'KinhDo'));
+        if (lat === null || lng === null) {
+          const offsetIdx = (fallbackCountByRoute.get(routeId) || 0) + 1;
+          fallbackCountByRoute.set(routeId, offsetIdx);
+          const routePts = route ? routeGeoJsonLatLngs(route) : [];
+          if (routePts.length >= 2) {
+            const segCount = routePts.length - 1;
+            const frac = (offsetIdx % (segCount + 3)) / (segCount + 3);
+            const pos = Math.min(segCount - 0.0001, Math.max(0, frac * segCount));
+            const idx = Math.floor(pos);
+            const t = pos - idx;
+            const p1 = routePts[idx];
+            const p2 = routePts[idx + 1] || p1;
+            lat = Number((p1[0] + (p2[0] - p1[0]) * t + (offsetIdx % 2 === 0 ? 0.00004 : -0.00004)).toFixed(7));
+            lng = Number((p1[1] + (p2[1] - p1[1]) * t + offsetIdx * 0.00005).toFixed(7));
+          } else if (cabinet) {
+            const cabLat = readCoordinate(apiField(cabinet, 'viDo', 'ViDo'));
+            const cabLng = readCoordinate(apiField(cabinet, 'kinhDo', 'KinhDo'));
+            if (cabLat !== null && cabLng !== null) {
+              lat = Number((cabLat + offsetIdx * 0.00022).toFixed(7));
+              lng = Number((cabLng + offsetIdx * 0.00018).toFixed(7));
+            }
+          }
+        }
+
+        const effectiveActive = cabCanRun && lampSt === 1;
         const lampDevice = {
           id,
           code: id,
@@ -988,14 +1031,14 @@ document.addEventListener('DOMContentLoaded', () => {
           areaId,
           route: String(apiField(route, 'tenTuyen', 'TenTuyen') || routeId),
           location: String(apiField(item, 'viTri', 'ViTri') || 'Chưa có vị trí'),
-          status: lampSt === 1 ? 'Hoạt động' : lampSt === 2 ? 'Đang tắt' : lampSt === 3 ? 'Sự cố' : 'Chưa xác định',
-          statusClass: lampSt === 1 ? 'status-active' : lampSt === 3 ? 'status-warning' : 'status-lost',
+          status: lampSt === 2 ? 'Sự cố' : effectiveActive ? 'Hoạt động' : 'Không hoạt động',
+          statusClass: lampSt === 2 ? 'status-warning' : effectiveActive ? 'status-active' : 'status-lost',
           power: power !== null && power !== undefined ? `${power} W` : 'Chưa có dữ liệu',
           dim: dim !== null && dim !== undefined ? `${dim}%` : 'Chưa có dữ liệu',
           iconType: 'lamp',
           updated: lastSeen ? new Date(lastSeen).toLocaleString('vi-VN') : '—',
-          lat: readCoordinate(apiField(item, 'viDo', 'ViDo')),
-          lng: readCoordinate(apiField(item, 'kinhDo', 'KinhDo'))
+          lat,
+          lng
         };
         applyLampReading(lampDevice, latestLampReading.get(id));
         devices.push(lampDevice);
@@ -1093,7 +1136,8 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast('Hãy chọn một thiết bị trước khi mở điều khiển.', 'warning');
         return;
       }
-      window.location.href = 'control.html';
+      const targetType = selectedDevice.iconType === 'cabinet' ? 'TU' : 'DEN';
+      window.location.href = `control.html?type=${encodeURIComponent(targetType)}&code=${encodeURIComponent(selectedDevice.id)}`;
     });
   }
 

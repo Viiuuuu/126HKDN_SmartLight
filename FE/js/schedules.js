@@ -146,9 +146,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const targetSelect = $('#newScheduleTarget');
   const fillTargets = () => {
     if (!targetSelect) return;
-    const items = targetType?.value === 'route' ? routes : targetType?.value === 'light' ? lights : cabinets;
-    const idKey = targetType?.value === 'route' ? 'MaTuyen' : targetType?.value === 'light' ? 'MaDen' : 'MaTu';
-    const nameKey = targetType?.value === 'route' ? 'TenTuyen' : targetType?.value === 'light' ? 'TenDen' : 'TenTu';
+    const items = targetType?.value === 'light' ? lights : routes;
+    const idKey = targetType?.value === 'light' ? 'MaDen' : 'MaTuyen';
+    const nameKey = targetType?.value === 'light' ? 'TenDen' : 'TenTuyen';
     targetSelect.replaceChildren(new Option('Chọn đối tượng áp dụng', ''));
     items.forEach((item) => {
       const id = value(item, idKey, idKey[0].toLowerCase() + idKey.slice(1));

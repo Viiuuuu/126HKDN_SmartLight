@@ -6,6 +6,7 @@
 let cabinetsData = [];
 let areasList = [];
 let editingCabinetId = null;
+const selectedCabinetIds = new Set();
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -36,11 +37,47 @@ function showToast(message, type = 'success') {
 }
 
 function canEditCabinets() {
-  if (typeof window.getCurrentRbacSession === 'function') {
-    const rbac = window.getCurrentRbacSession();
-    return Boolean(rbac?.role?.canWriteDevices);
+  if (typeof window.hasPermission === 'function') {
+    return window.hasPermission('cabinets.manage');
   }
   return true;
+}
+
+function generateNextCabinetCode() {
+  let maxNum = 0;
+  cabinetsData.forEach((c) => {
+    const match = /^TC(\d+)$/i.exec(String(c.id || '').trim());
+    if (match) {
+      const n = Number(match[1]);
+      if (Number.isFinite(n) && n > maxNum) maxNum = n;
+    }
+  });
+  let candidate = '';
+  do {
+    maxNum += 1;
+    candidate = `TC${String(maxNum).padStart(5, '0')}`;
+  } while (cabinetsData.some((c) => c.id.toUpperCase() === candidate));
+  return candidate;
+}
+
+function suggestCoordsForArea(areaId) {
+  const cleanArea = String(areaId || '').trim();
+  const inArea = cabinetsData.filter((c) => c.areaId === cleanArea && Number.isFinite(Number(c.viDo)) && Number.isFinite(Number(c.kinhDo)));
+  const countInArea = cabinetsData.filter((c) => c.areaId === cleanArea).length;
+  const countAll = cabinetsData.length;
+
+  let baseLat = 16.0544;
+  let baseLng = 108.2022;
+  if (inArea.length > 0) {
+    const last = inArea[inArea.length - 1];
+    baseLat = Number(last.viDo);
+    baseLng = Number(last.kinhDo);
+  }
+  const offset = (countInArea + 1) * 0.0012 + (countAll % 3) * 0.0003;
+  return {
+    lat: Number((baseLat + offset).toFixed(7)),
+    lng: Number((baseLng + offset * 0.8).toFixed(7))
+  };
 }
 
 function populateAreaControls() {
@@ -86,6 +123,7 @@ function openCabinetModal(cab = null) {
   const modal = document.getElementById('modalCabinetForm');
   const form = document.getElementById('formCabinet');
   const title = document.getElementById('cabinetModalTitle');
+  const subtitle = document.getElementById('cabinetModalSubtitle');
   const submit = document.getElementById('cabSubmitButton');
   const codeInput = document.getElementById('cabCodeInput');
   if (!modal || !form) return;
@@ -93,18 +131,38 @@ function openCabinetModal(cab = null) {
   form.reset();
   editingCabinetId = cab?.id || null;
   if (title) title.textContent = cab ? `Chỉnh sửa tủ ${cab.id}` : 'Thêm tủ chiếu sáng mới';
+  if (subtitle) {
+    subtitle.textContent = cab
+      ? 'Chỉnh sửa thông tin tủ chiếu sáng và tọa độ hiển thị trên bản đồ.'
+      : 'Mã tủ tự động tăng; tủ mới tạo mặc định ở trạng thái Offline.';
+  }
   if (submit) submit.textContent = cab ? 'Lưu thay đổi' : 'Tạo tủ';
-  if (codeInput) codeInput.readOnly = Boolean(cab);
+  if (codeInput) codeInput.readOnly = true;
 
   if (cab) {
-    document.getElementById('cabCodeInput').value = cab.id;
+    codeInput.value = cab.id;
     document.getElementById('cabAreaInput').value = cab.areaId;
     document.getElementById('cabNameInput').value = cab.name;
     document.getElementById('cabAddressInput').value = cab.address;
-    document.getElementById('cabDeviceIdInput').value = cab.deviceId || '';
+    document.getElementById('cabDeviceIdInput').value = cab.imei || '';
     document.getElementById('cabLatInput').value = cab.viDo ?? '';
     document.getElementById('cabLngInput').value = cab.kinhDo ?? '';
     document.getElementById('cabDescInput').value = cab.description || '';
+  } else {
+    codeInput.value = generateNextCabinetCode();
+    if (window.api) {
+      window.api.get('/TuChieuSang/next-code').then((res) => {
+        if (!editingCabinetId && res?.code && codeInput) {
+          codeInput.value = String(res.code).trim();
+        }
+      }).catch(() => {});
+    }
+    const activeArea = document.getElementById('filterAreaSelect')?.value;
+    const areaSelect = document.getElementById('cabAreaInput');
+    if (areaSelect && activeArea && activeArea !== 'all') {
+      areaSelect.value = activeArea;
+      areaSelect.dispatchEvent(new Event('change'));
+    }
   }
 
   modal.classList.remove('hidden');
@@ -115,20 +173,15 @@ function closeCabinetModal() {
   const modal = document.getElementById('modalCabinetForm');
   modal?.classList.add('hidden');
   modal?.classList.remove('flex');
-  const codeInput = document.getElementById('cabCodeInput');
-  if (codeInput) codeInput.readOnly = false;
   editingCabinetId = null;
 }
 
-function renderCabinetsTable() {
-  const tbody = document.getElementById('cabinetsTableBody');
-  if (!tbody) return;
-
+function getFilteredCabinets() {
   const query = (document.getElementById('searchCabinetInput')?.value || '').trim().toLowerCase();
   const areaFilter = document.getElementById('filterAreaSelect')?.value || 'all';
   const statusFilter = document.getElementById('filterStatusSelect')?.value || 'all';
 
-  const filtered = cabinetsData.filter((item) => {
+  return cabinetsData.filter((item) => {
     if (areaFilter !== 'all' && item.areaId !== areaFilter) return false;
     if (statusFilter === 'online' && !item.connected) return false;
     if (statusFilter === 'offline' && item.connected) return false;
@@ -136,11 +189,52 @@ function renderCabinetsTable() {
     if (!query) return true;
     return (
       item.id.toLowerCase().includes(query) ||
+      (item.imei || '').toLowerCase().includes(query) ||
       item.name.toLowerCase().includes(query) ||
       item.address.toLowerCase().includes(query) ||
       item.areaName.toLowerCase().includes(query)
     );
   });
+}
+
+function updateBulkDeleteCabinetsUi(filtered = null) {
+  const validIds = new Set(cabinetsData.map((c) => c.id));
+  [...selectedCabinetIds].forEach((id) => {
+    if (!validIds.has(id)) selectedCabinetIds.delete(id);
+  });
+
+  const editable = canEditCabinets();
+  const bulkBtn = document.getElementById('btnBulkDeleteCabinets');
+  const bulkLabel = document.getElementById('bulkDeleteCabinetsLabel');
+  const thSelectAll = document.getElementById('thSelectAllCabinets');
+  const selectAllCb = document.getElementById('selectAllCabinetsCheckbox');
+
+  if (thSelectAll) thSelectAll.style.display = editable ? '' : 'none';
+  if (bulkBtn) {
+    bulkBtn.style.display = editable ? '' : 'none';
+    bulkBtn.disabled = selectedCabinetIds.size === 0;
+  }
+  if (bulkLabel) {
+    bulkLabel.textContent = selectedCabinetIds.size > 0
+      ? `Xóa đã chọn (${selectedCabinetIds.size})`
+      : 'Xóa đã chọn';
+  }
+
+  if (selectAllCb) {
+    const visibleList = filtered ?? getFilteredCabinets();
+    const visibleSelectedCount = visibleList.filter((c) => selectedCabinetIds.has(c.id)).length;
+    selectAllCb.disabled = !editable || visibleList.length === 0;
+    selectAllCb.checked = visibleList.length > 0 && visibleSelectedCount === visibleList.length;
+    selectAllCb.indeterminate = visibleSelectedCount > 0 && visibleSelectedCount < visibleList.length;
+  }
+}
+
+function renderCabinetsTable() {
+  const tbody = document.getElementById('cabinetsTableBody');
+  if (!tbody) return;
+
+  const filtered = getFilteredCabinets();
+  const editable = canEditCabinets();
 
   const countLabel = document.getElementById('cabinetCountLabel');
   if (countLabel) {
@@ -150,47 +244,46 @@ function renderCabinetsTable() {
   if (!filtered.length) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="10" class="py-10 text-center text-slate-400">
+        <td colspan="${editable ? 11 : 10}" class="py-10 text-center text-slate-400">
           ${cabinetsData.length ? 'Không có tủ chiếu sáng nào phù hợp bộ lọc.' : 'Chưa có tủ chiếu sáng nào trong cơ sở dữ liệu.'}
         </td>
       </tr>
     `;
+    updateBulkDeleteCabinetsUi(filtered);
     return;
   }
 
-  const editable = canEditCabinets();
-
   tbody.innerHTML = filtered.map((item) => {
-    const connBadge = item.hasFault
-      ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[11px] font-semibold border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Sự cố</span>'
+    const isChecked = selectedCabinetIds.has(item.id);
+    const checkboxCell = editable
+      ? `
+        <td class="py-3.5 px-3 text-center" onclick="event.stopPropagation()">
+          <input type="checkbox" class="cabinet-select-checkbox w-4 h-4 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer" data-cabinet-id="${escapeHtml(item.id)}" ${isChecked ? 'checked' : ''} aria-label="Chọn tủ ${escapeHtml(item.id)}">
+        </td>
+      `
+      : '';
+
+    const connBadge = item.hasFault || item.cabInfo.tone === 'danger'
+      ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[11px] font-semibold border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>${item.connected ? 'Online · Sự cố' : 'Offline'}</span>`
       : item.connected
         ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Online</span>'
         : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold border border-slate-200"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Offline</span>';
 
-    const powerText = item.powerState === 'ON'
-      ? '<span class="font-mono font-bold text-emerald-600">ON</span>'
-      : item.powerState === 'OFF'
-        ? '<span class="font-mono font-bold text-slate-500">OFF</span>'
-        : '<span class="font-mono text-amber-600">UNKNOWN</span>';
+    const powerText = item.cabInfo.tone === 'normal'
+      ? `<span class="font-semibold text-emerald-600" title="${escapeHtml(item.cabInfo.powerDetail)}">${escapeHtml(item.cabInfo.powerShort)}</span>`
+      : item.cabInfo.tone === 'warning'
+        ? `<span class="font-semibold text-amber-600" title="${escapeHtml(item.cabInfo.powerDetail)}">${escapeHtml(item.cabInfo.powerShort)}</span>`
+        : `<span class="font-semibold text-rose-600" title="${escapeHtml(item.cabInfo.powerDetail)}">${escapeHtml(item.cabInfo.powerShort)}</span>`;
 
     const alertBadge = item.openAlerts > 0
       ? `<span class="inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">${item.openAlerts}</span>`
       : '<span class="text-slate-400 font-mono">0</span>';
 
-    const editBtns = editable
-      ? `
-        <button type="button" data-action="edit" data-cabinet-id="${escapeHtml(item.id)}" class="w-7 h-7 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-primary hover:bg-slate-100 transition" title="Chỉnh sửa">
-          <span class="material-symbols-outlined text-[17px]">edit</span>
-        </button>
-        <button type="button" data-action="delete" data-cabinet-id="${escapeHtml(item.id)}" class="w-7 h-7 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Xóa tủ">
-          <span class="material-symbols-outlined text-[17px]">delete</span>
-        </button>
-      `
-      : '';
-
     return `
-      <tr class="cabinet-row hover:bg-slate-50/90 transition-colors cursor-pointer" data-cabinet-id="${escapeHtml(item.id)}">
+      <tr class="cabinet-row ${isChecked ? 'bg-rose-50/40' : ''} hover:bg-slate-50/90 transition-colors cursor-pointer" data-cabinet-id="${escapeHtml(item.id)}">
+        ${checkboxCell}
         <td class="py-3.5 px-4 font-mono font-bold text-primary whitespace-nowrap">${escapeHtml(item.id)}</td>
+        <td class="py-3.5 px-4 font-mono text-slate-600 whitespace-nowrap">${escapeHtml(item.imei || '—')}</td>
         <td class="py-3.5 px-4 font-bold text-slate-900 whitespace-nowrap">${escapeHtml(item.name)}</td>
         <td class="py-3.5 px-4 text-slate-600 whitespace-nowrap">${escapeHtml(item.areaName)}</td>
         <td class="py-3.5 px-4 text-slate-500 max-w-xs truncate" title="${escapeHtml(item.address)}">${escapeHtml(item.address || '—')}</td>
@@ -199,15 +292,11 @@ function renderCabinetsTable() {
         <td class="py-3.5 px-4 text-center font-mono font-semibold text-slate-800">${item.routesCount}</td>
         <td class="py-3.5 px-4 text-center font-mono font-semibold text-slate-800">${item.lampsCount}</td>
         <td class="py-3.5 px-4 text-center">${alertBadge}</td>
-        <td class="py-3.5 px-4 text-center whitespace-nowrap" onclick="event.stopPropagation()">
-          <a href="cabinets-detail.html?id=${encodeURIComponent(item.id)}" class="w-7 h-7 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-primary hover:bg-slate-100 transition" title="Xem tuyến & điểm đèn thuộc tủ">
-            <span class="material-symbols-outlined text-[17px]">visibility</span>
-          </a>
-          ${editBtns}
-        </td>
       </tr>
     `;
   }).join('');
+
+  updateBulkDeleteCabinetsUi(filtered);
 }
 
 async function loadCabinetsFromApi() {
@@ -235,7 +324,7 @@ async function loadCabinetsFromApi() {
     const cabinets = (Array.isArray(apiCabinets) ? apiCabinets : []).filter((c) => !readField(c, 'daXoa', 'DaXoa'));
     const routes = (Array.isArray(apiRoutes) ? apiRoutes : []).filter((r) => !readField(r, 'daXoa', 'DaXoa'));
     const lights = (Array.isArray(apiLights) ? apiLights : []).filter((l) => !readField(l, 'daXoa', 'DaXoa'));
-    const openAlerts = (Array.isArray(apiAlerts) ? apiAlerts : []).filter((a) => Number(readField(a, 'trangThaiXuLy', 'TrangThaiXuLy')) !== 2);
+    const openAlerts = (Array.isArray(apiAlerts) ? apiAlerts : []).filter((a) => Number(readField(a, 'trangThaiXuLy', 'TrangThaiXuLy')) !== 1);
 
     cabinetsData = cabinets.map((c) => {
       const id = String(readField(c, 'maTu', 'MaTu') || '').trim();
@@ -252,8 +341,9 @@ async function loadCabinetsFromApi() {
         return aTu === id || (aTuyen && routeIds.has(aTuyen)) || (aDen && lampIds.has(aDen));
       });
 
-      const hasRouteFault = cabRoutes.some((r) => Number(readField(r, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 3);
-      const hasLampFault = cabLamps.some((l) => Number(readField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 3);
+      const hasRouteFault = cabRoutes.some((r) => Number(readField(r, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 2);
+      const hasLampFault = cabLamps.some((l) => Number(readField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 2);
+      const cabInfo = window.getCabinetStateInfo(c);
 
       return {
         id,
@@ -261,16 +351,16 @@ async function loadCabinetsFromApi() {
         areaId,
         areaName: areaMap.get(areaId) || areaId || '—',
         address: String(readField(c, 'diaChi', 'DiaChi') || ''),
-        deviceId: String(readField(c, 'maThietBi', 'MaThietBi') || ''),
+        imei: String(readField(c, 'maIMEI', 'MaIMEI') || ''),
         viDo: readField(c, 'viDo', 'ViDo'),
         kinhDo: readField(c, 'kinhDo', 'KinhDo'),
         description: String(readField(c, 'moTa', 'MoTa') || ''),
-        connected: Boolean(readField(c, 'trangThaiKetNoi', 'TrangThaiKetNoi')),
-        powerState: String(readField(c, 'trangThaiNguon', 'TrangThaiNguon') || 'UNKNOWN').toUpperCase(),
+        connected: cabInfo.isOnline,
+        cabInfo,
         routesCount: cabRoutes.length,
         lampsCount: cabLamps.length,
         openAlerts: cabOpenAlerts.length,
-        hasFault: cabOpenAlerts.length > 0 || hasRouteFault || hasLampFault
+        hasFault: cabOpenAlerts.length > 0 || hasRouteFault || hasLampFault || cabInfo.tone === 'danger'
       };
     });
 
@@ -286,17 +376,50 @@ async function loadCabinetsFromApi() {
   }
 }
 
-async function deleteCabinet(id) {
-  const cab = cabinetsData.find((c) => c.id === id);
-  if (!cab) return;
-  if (!confirm(`Bạn có chắc muốn xóa tủ ${id} (${cab.name})?`)) return;
+async function deleteSelectedCabinets() {
+  const ids = [...selectedCabinetIds];
+  if (!ids.length) {
+    showToast('Vui lòng chọn ít nhất một tủ để xóa.', 'error');
+    return;
+  }
+
+  const selectedCabs = cabinetsData.filter((c) => selectedCabinetIds.has(c.id));
+  const totalRoutes = selectedCabs.reduce((sum, c) => sum + (c.routesCount || 0), 0);
+  const totalLamps = selectedCabs.reduce((sum, c) => sum + (c.lampsCount || 0), 0);
+  const hasChildren = totalRoutes > 0 || totalLamps > 0;
+  const cascadeMsg = hasChildren
+    ? `\n\nLưu ý: Tất cả ${totalRoutes} tuyến và ${totalLamps} điểm đèn thuộc các tủ này cũng sẽ bị xóa mềm theo.`
+    : '';
+
+  if (!confirm(`Bạn có chắc muốn xóa mềm ${ids.length} tủ đã chọn (${ids.join(', ')})?${cascadeMsg}`)) return;
+
+  const bulkBtn = document.getElementById('btnBulkDeleteCabinets');
+  if (bulkBtn) bulkBtn.disabled = true;
 
   try {
-    await window.api.delete(`/TuChieuSang/${encodeURIComponent(id)}`);
-    showToast(`Đã xóa tủ ${id}.`);
+    let resultMsg = '';
+    try {
+      const res = await window.api.post('/TuChieuSang/xoa-nhieu', { ids });
+      resultMsg = res?.message || `Đã xóa mềm ${ids.length} tủ chiếu sáng.`;
+    } catch (bulkErr) {
+      if (bulkErr?.status === 404 || bulkErr?.status === 405) {
+        let deleted = 0;
+        for (const id of ids) {
+          await window.api.delete(`/TuChieuSang/${encodeURIComponent(id)}`);
+          deleted++;
+        }
+        resultMsg = `Đã xóa mềm ${deleted} tủ chiếu sáng.`;
+      } else {
+        throw bulkErr;
+      }
+    }
+
+    selectedCabinetIds.clear();
+    showToast(resultMsg);
     await loadCabinetsFromApi();
   } catch (error) {
-    showToast(error.message || `Không xóa được tủ ${id}.`, 'error');
+    showToast(error.message || 'Không xóa được các tủ đã chọn.', 'error');
+    updateBulkDeleteCabinetsUi();
   }
 }
 
@@ -314,17 +437,59 @@ document.addEventListener('DOMContentLoaded', () => {
   if (addBtn && !canEditCabinets()) {
     addBtn.style.display = 'none';
   }
+  const bulkDeleteBtn = document.getElementById('btnBulkDeleteCabinets');
+  if (bulkDeleteBtn && !canEditCabinets()) {
+    bulkDeleteBtn.style.display = 'none';
+  }
 
   addBtn?.addEventListener('click', () => openCabinetModal());
+  bulkDeleteBtn?.addEventListener('click', deleteSelectedCabinets);
   document.getElementById('btnRefreshCabinets')?.addEventListener('click', loadCabinetsFromApi);
   ['btnCloseCabinetModal', 'btnCancelCabinetModal'].forEach((id) => {
     document.getElementById(id)?.addEventListener('click', closeCabinetModal);
+  });
+  document.getElementById('modalCabinetForm')?.addEventListener('click', (e) => {
+    if (e.target.id === 'modalCabinetForm') closeCabinetModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !document.getElementById('modalCabinetForm')?.classList.contains('hidden')) {
+      closeCabinetModal();
+    }
+  });
+
+  document.getElementById('btnSuggestCabCoords')?.addEventListener('click', () => {
+    const areaId = document.getElementById('cabAreaInput')?.value.trim();
+    const coords = suggestCoordsForArea(areaId);
+    document.getElementById('cabLatInput').value = coords.lat;
+    document.getElementById('cabLngInput').value = coords.lng;
+  });
+
+  document.getElementById('cabAreaInput')?.addEventListener('change', (e) => {
+    if (editingCabinetId) return;
+    const areaId = String(e.target.value || '').trim();
+    if (!areaId) return;
+    const latInput = document.getElementById('cabLatInput');
+    const lngInput = document.getElementById('cabLngInput');
+    const isAuto = (!latInput.value.trim() && !lngInput.value.trim()) || latInput.dataset.autoFilled === '1';
+    if (isAuto) {
+      const coords = suggestCoordsForArea(areaId);
+      latInput.value = coords.lat;
+      lngInput.value = coords.lng;
+      latInput.dataset.autoFilled = '1';
+    }
+  });
+
+  ['cabLatInput', 'cabLngInput'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('input', () => {
+      const latEl = document.getElementById('cabLatInput');
+      if (latEl) delete latEl.dataset.autoFilled;
+    });
   });
 
   document.getElementById('formCabinet')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const submitBtn = document.getElementById('cabSubmitButton');
-    const code = document.getElementById('cabCodeInput').value.trim();
+    const code = document.getElementById('cabCodeInput').value.trim() || generateNextCabinetCode();
     const areaId = document.getElementById('cabAreaInput').value.trim();
     const name = document.getElementById('cabNameInput').value.trim();
     const address = document.getElementById('cabAddressInput').value.trim();
@@ -333,16 +498,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const lngRaw = document.getElementById('cabLngInput').value.trim();
     const desc = document.getElementById('cabDescInput').value.trim();
 
-    if (!code || !areaId || !name || !address) {
-      showToast('Vui lòng nhập đầy đủ mã tủ, khu vực, tên tủ và địa chỉ.', 'error');
+    if (!areaId || !name || !address) {
+      showToast('Vui lòng chọn khu vực, nhập tên tủ và địa chỉ lắp đặt.', 'error');
       return;
     }
 
-    const viDo = latRaw !== '' && Number.isFinite(Number(latRaw)) ? Number(latRaw) : null;
-    const kinhDo = lngRaw !== '' && Number.isFinite(Number(lngRaw)) ? Number(lngRaw) : null;
+    let viDo = latRaw !== '' && Number.isFinite(Number(latRaw)) ? Number(latRaw) : null;
+    let kinhDo = lngRaw !== '' && Number.isFinite(Number(lngRaw)) ? Number(lngRaw) : null;
     if ((viDo === null) !== (kinhDo === null)) {
       showToast('Nếu nhập tọa độ GPS phải nhập cả Vĩ độ và Kinh độ.', 'error');
       return;
+    }
+
+    if (!editingCabinetId && viDo === null && kinhDo === null) {
+      const coords = suggestCoordsForArea(areaId);
+      viDo = coords.lat;
+      kinhDo = coords.lng;
     }
 
     const prevText = submitBtn?.textContent;
@@ -357,27 +528,29 @@ document.addEventListener('DOMContentLoaded', () => {
           tenTu: name,
           diaChi: address,
           maKhuVuc: areaId,
-          maThietBi: deviceId || null,
+          maIMEI: deviceId,
           viDo,
           kinhDo,
           moTa: desc || null
         });
         showToast(`Đã cập nhật tủ ${editingCabinetId}.`);
       } else {
-        await window.api.post('/TuChieuSang', {
+        const created = await window.api.post('/TuChieuSang', {
           maTu: code,
           tenTu: name,
           diaChi: address,
           maKhuVuc: areaId,
-          maThietBi: deviceId || null,
+          maIMEI: deviceId || null,
           viDo,
           kinhDo,
           moTa: desc || null,
-          trangThaiKetNoi: false,
-          trangThaiNguon: 'UNKNOWN',
+          trangThaiHoatDong: false,
+          nguonChinh: true,
+          nguonPhu: 0,
           cheDoVanHanh: 0
         });
-        showToast(`Đã thêm tủ ${code}.`);
+        const createdId = String(readField(created, 'maTu', 'MaTu') || code).trim();
+        showToast(`Đã thêm tủ ${createdId} (mặc định Offline).`);
       }
       closeCabinetModal();
       await loadCabinetsFromApi();
@@ -396,20 +569,30 @@ document.addEventListener('DOMContentLoaded', () => {
     el?.addEventListener(id === 'searchCabinetInput' ? 'input' : 'change', renderCabinetsTable);
   });
 
-  document.getElementById('cabinetsTableBody')?.addEventListener('click', (event) => {
-    const btn = event.target.closest('button[data-action]');
-    if (btn) {
-      event.stopPropagation();
-      const { action, cabinetId } = btn.dataset;
-      if (action === 'edit') {
-        const cab = cabinetsData.find((c) => c.id === cabinetId);
-        if (cab) openCabinetModal(cab);
-      } else if (action === 'delete') {
-        deleteCabinet(cabinetId);
-      }
-      return;
+  document.getElementById('selectAllCabinetsCheckbox')?.addEventListener('change', (e) => {
+    const filtered = getFilteredCabinets();
+    if (e.target.checked) {
+      filtered.forEach((c) => selectedCabinetIds.add(c.id));
+    } else {
+      filtered.forEach((c) => selectedCabinetIds.delete(c.id));
     }
+    renderCabinetsTable();
+  });
 
+  document.getElementById('cabinetsTableBody')?.addEventListener('change', (event) => {
+    const cb = event.target.closest('input.cabinet-select-checkbox');
+    if (!cb) return;
+    const id = cb.dataset.cabinetId;
+    if (!id) return;
+    if (cb.checked) selectedCabinetIds.add(id);
+    else selectedCabinetIds.delete(id);
+    const row = cb.closest('tr.cabinet-row');
+    if (row) row.classList.toggle('bg-rose-50/40', cb.checked);
+    updateBulkDeleteCabinetsUi();
+  });
+
+  document.getElementById('cabinetsTableBody')?.addEventListener('click', (event) => {
+    if (event.target.closest('input.cabinet-select-checkbox')) return;
     const row = event.target.closest('tr.cabinet-row');
     if (row && !event.target.closest('a, button')) {
       window.location.href = `cabinets-detail.html?id=${encodeURIComponent(row.dataset.cabinetId)}`;

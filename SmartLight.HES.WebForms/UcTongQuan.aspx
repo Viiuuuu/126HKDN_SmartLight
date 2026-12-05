@@ -38,7 +38,7 @@
             <span class="hes-stat-chip-label">TỔNG SỐ TỦ:</span>
             <strong class="hes-stat-chip-val" id="hesStatTotalTu">4</strong>
             <span class="hes-stat-chip-sub">tủ</span>
-            <span class="hes-stat-chip-note" id="hesStatPowerKw">(Tải ON: 0.00 kW)</span>
+            <span class="hes-stat-chip-note" id="hesStatPowerKw">(Tải: 0.00 kW)</span>
         </div>
 
         <!-- Mục 2: Tủ đang kết nối -->
@@ -54,7 +54,7 @@
             <span class="hes-stat-chip-label">TỔNG SỐ TUYẾN:</span>
             <strong class="hes-stat-chip-val" id="hesStatTotalTuyen">5</strong>
             <span class="hes-stat-chip-sub">tuyến</span>
-            <span class="hes-stat-chip-note" id="hesStatActiveTuyen">(0 đang bật)</span>
+            <span class="hes-stat-chip-note" id="hesStatActiveTuyen">(0 hoạt động)</span>
         </div>
 
         <!-- Mục 4: Tổng số điểm đèn -->
@@ -62,7 +62,7 @@
             <span class="hes-stat-chip-label">TỔNG SỐ ĐÈN:</span>
             <strong class="hes-stat-chip-val" id="hesStatTotalDen">8</strong>
             <span class="hes-stat-chip-sub">đèn</span>
-            <span class="hes-stat-chip-note" id="hesStatActiveDen">(0 đang bật)</span>
+            <span class="hes-stat-chip-note" id="hesStatActiveDen">(0 hoạt động)</span>
         </div>
     </div>
 
@@ -260,12 +260,6 @@
                     </div>
                 </div>
             </div>
-
-            <!-- Tỷ lệ khả dụng RTU Footer -->
-            <div class="hes-chart-footer">
-                <span>Tỷ lệ khả dụng mạng RTU:</span>
-                <span class="hes-chart-footer-bold">99.14% trong 24h qua</span>
-            </div>
         </div>
     </div>
 
@@ -315,209 +309,14 @@
                         <th style="width: 85px;">MÃ TỦ</th>
                         <th style="min-width: 170px;">TÊN TỦ ĐIỀU KHIỂN</th>
                         <th style="min-width: 180px;">KHU VỰC QUẢN LÝ</th>
-                        <th style="width: 130px;">TRẠNG THÁI KẾT NỐI</th>
-                        <th style="width: 150px;">TRẠNG THÁI NGUỒN</th>
+                        <th style="width: 150px;">TRẠNG THÁI HOẠT ĐỘNG</th>
+                        <th style="width: 220px;">NGUỒN CẤP (CHÍNH / PHỤ)</th>
                         <th style="width: 165px;">LẦN KẾT NỐI CUỐI</th>
-                        <th style="width: 60px; text-align: center;">TÁC VỤ</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <!-- Row 1: TC00001 – Tủ Bạch Đằng 01 -->
                     <tr>
-                        <td class="hes-col-code">TC00001</td>
-                        <td>
-                            <div class="hes-cabinet-name">
-                                <span>Tủ Bạch Đằng 01</span>
-                            </div>
-                        </td>
-                        <td>
-                            <div class="hes-col-area">
-                                <svg viewBox="0 0 24 24">
-                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                                    <circle cx="12" cy="10" r="3"></circle>
-                                </svg>
-                                <span>Quận Hải Châu - Bạch Đằng</span>
-                            </div>
-                        </td>
-                        <td>
-                            <span class="hes-badge-pill hes-badge-online">
-                                <span class="hes-status-dot" style="width: 6px; height: 6px;"></span> Online
-                            </span>
-                        </td>
-                        <td>
-                            <span class="hes-power-pill hes-power-normal">
-                                <svg viewBox="0 0 24 24">
-                                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                                </svg>
-                                <span>Bình thường (224V)</span>
-                            </span>
-                        </td>
-                        <td>
-                            <div class="hes-last-seen">
-                                <svg viewBox="0 0 24 24">
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <polyline points="12 6 12 12 16 14"></polyline>
-                                </svg>
-                                <span>Vừa xong (14:32:41)</span>
-                            </div>
-                        </td>
-                        <td style="text-align: center;">
-                            <button type="button" class="hes-action-btn" title="Điều khiển nguồn" data-cabinet="Tủ Bạch Đằng 01" data-action="Bật/Tắt nguồn">
-                                <svg viewBox="0 0 24 24">
-                                    <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
-                                    <line x1="12" y1="2" x2="12" y2="12"></line>
-                                </svg>
-                            </button>
-                        </td>
-                    </tr>
-
-                    <!-- Row 2: TC00002 – Tủ 2 Tháng 9 01 -->
-                    <tr>
-                        <td class="hes-col-code">TC00002</td>
-                        <td>
-                            <div class="hes-cabinet-name">
-                                <span>Tủ 2 Tháng 9 01</span>
-                            </div>
-                        </td>
-                        <td>
-                            <div class="hes-col-area">
-                                <svg viewBox="0 0 24 24">
-                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                                    <circle cx="12" cy="10" r="3"></circle>
-                                </svg>
-                                <span>Quận Hải Châu - Đường 2/9</span>
-                            </div>
-                        </td>
-                        <td>
-                            <span class="hes-badge-pill hes-badge-online">
-                                <span class="hes-status-dot" style="width: 6px; height: 6px;"></span> Online
-                            </span>
-                        </td>
-                        <td>
-                            <span class="hes-power-pill hes-power-normal">
-                                <svg viewBox="0 0 24 24">
-                                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                                </svg>
-                                <span>Bình thường (219V)</span>
-                            </span>
-                        </td>
-                        <td>
-                            <div class="hes-last-seen">
-                                <svg viewBox="0 0 24 24">
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <polyline points="12 6 12 12 16 14"></polyline>
-                                </svg>
-                                <span>5 phút trước (14:27:12)</span>
-                            </div>
-                        </td>
-                        <td style="text-align: center;">
-                            <button type="button" class="hes-action-btn" title="Điều khiển nguồn" data-cabinet="Tủ 2 Tháng 9 01" data-action="Bật/Tắt nguồn">
-                                <svg viewBox="0 0 24 24">
-                                    <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
-                                    <line x1="12" y1="2" x2="12" y2="12"></line>
-                                </svg>
-                            </button>
-                        </td>
-                    </tr>
-
-                    <!-- Row 3: TC00003 – Tủ Điện Biên Phủ 01 (Mất kết nối) -->
-                    <tr>
-                        <td class="hes-col-code alert-code">TC00003</td>
-                        <td>
-                            <div class="hes-cabinet-name">
-                                <span>Tủ Điện Biên Phủ 01</span>
-                                <span class="hes-cabinet-warn">Cảnh báo: Mất tín hiệu truyền thông</span>
-                            </div>
-                        </td>
-                        <td>
-                            <div class="hes-col-area">
-                                <svg viewBox="0 0 24 24">
-                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                                    <circle cx="12" cy="10" r="3"></circle>
-                                </svg>
-                                <span>Quận Thanh Khê - Điện Biên Phủ</span>
-                            </div>
-                        </td>
-                        <td>
-                            <span class="hes-badge-pill hes-badge-offline">
-                                <span class="hes-status-dot" style="width: 6px; height: 6px; background-color: #EF4444;"></span> Mất kết nối
-                            </span>
-                        </td>
-                        <td>
-                            <span class="hes-power-pill hes-power-fault">
-                                <svg viewBox="0 0 24 24">
-                                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                                </svg>
-                                <span>Mất nguồn AC (0V)</span>
-                            </span>
-                        </td>
-                        <td>
-                            <div class="hes-last-seen alert-seen">
-                                <svg viewBox="0 0 24 24">
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <polyline points="12 6 12 12 16 14"></polyline>
-                                </svg>
-                                <span>1 giờ 20 phút trước (13:12:00)</span>
-                            </div>
-                        </td>
-                        <td style="text-align: center;">
-                            <button type="button" class="hes-action-btn retry-btn" title="Thử kết nối lại RTU" data-cabinet="Tủ Điện Biên Phủ 01" data-action="Thử kết nối lại">
-                                <svg viewBox="0 0 24 24">
-                                    <polyline points="23 4 23 10 17 10"></polyline>
-                                    <polyline points="1 20 1 14 7 14"></polyline>
-                                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-                                </svg>
-                            </button>
-                        </td>
-                    </tr>
-
-                    <!-- Row 4: TC00004 – Tủ Võ Nguyên Giáp 01 -->
-                    <tr>
-                        <td class="hes-col-code">TC00004</td>
-                        <td>
-                            <div class="hes-cabinet-name">
-                                <span>Tủ Võ Nguyên Giáp 01</span>
-                            </div>
-                        </td>
-                        <td>
-                            <div class="hes-col-area">
-                                <svg viewBox="0 0 24 24">
-                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                                    <circle cx="12" cy="10" r="3"></circle>
-                                </svg>
-                                <span>Quận Sơn Trà - Võ Nguyên Giáp</span>
-                            </div>
-                        </td>
-                        <td>
-                            <span class="hes-badge-pill hes-badge-online">
-                                <span class="hes-status-dot" style="width: 6px; height: 6px;"></span> Online
-                            </span>
-                        </td>
-                        <td>
-                            <span class="hes-power-pill hes-power-normal">
-                                <svg viewBox="0 0 24 24">
-                                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                                </svg>
-                                <span>Bình thường (221V)</span>
-                            </span>
-                        </td>
-                        <td>
-                            <div class="hes-last-seen">
-                                <svg viewBox="0 0 24 24">
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <polyline points="12 6 12 12 16 14"></polyline>
-                                </svg>
-                                <span>12 phút trước (14:20:05)</span>
-                            </div>
-                        </td>
-                        <td style="text-align: center;">
-                            <button type="button" class="hes-action-btn" title="Điều khiển nguồn" data-cabinet="Tủ Võ Nguyên Giáp 01" data-action="Bật/Tắt nguồn">
-                                <svg viewBox="0 0 24 24">
-                                    <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
-                                    <line x1="12" y1="2" x2="12" y2="12"></line>
-                                </svg>
-                            </button>
-                        </td>
+                        <td colspan="6" style="text-align: center; color: #94A3B8; padding: 24px;">Đang tải trạng thái tủ chiếu sáng từ HES...</td>
                     </tr>
                 </tbody>
             </table>
@@ -580,6 +379,14 @@
                     <span class="hes-badge-warning">CẢNH GIÁC</span>
                     <button type="button" class="hes-alert-btn-link" onclick="alert('Đang truy xuất thông số cảm biến nhiệt độ Điểm đèn DD_03...')">Xem cảm biến</button>
                 </div>
+            </div>
+        </div>
+
+        <div class="hes-table-footer-row" style="margin-top: 14px;">
+            <div class="hes-footer-info" id="overviewAlertFooterInfo">
+                Đang đồng bộ cảnh báo tủ...
+            </div>
+            <div class="hes-pagination" id="overviewAlertPagination">
             </div>
         </div>
     </div>

@@ -54,6 +54,10 @@ public class DiemDen
     [Column("trangThaiHoatDong")]
     public byte TrangThaiHoatDong { get; set; } = 0;
 
+    [MaxLength(50)]
+    [Column("maIMEI")]
+    public string? MaIMEI { get; set; }
+
     [MaxLength(255)]
     [Column("moTa")]
     public string? MoTa { get; set; }

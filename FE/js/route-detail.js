@@ -8,7 +8,10 @@ let currentRouteId = (routeParams.get('id') || '').trim();
 
 const routeState = {
   route: null,
+  cabinet: null,
+  area: null,
   cabinets: [],
+  areas: [],
   lamps: []
 };
 
@@ -50,18 +53,43 @@ function showToast(message, type = 'success') {
   setTimeout(() => toast.remove(), 3500);
 }
 
+function canControlRoutes() {
+  if (typeof window.hasPermission === 'function') {
+    return window.hasPermission('control.execute');
+  }
+  if (typeof window.getCurrentRbacSession === 'function') {
+    const rbac = window.getCurrentRbacSession();
+    return Boolean(rbac?.policy?.canControlLights);
+  }
+  return true;
+}
+
+function canEditRoutes() {
+  if (typeof window.hasPermission === 'function') {
+    return window.hasPermission('routes.manage');
+  }
+  if (typeof window.getCurrentRbacSession === 'function') {
+    const rbac = window.getCurrentRbacSession();
+    return Boolean(rbac?.policy?.canWriteDevices);
+  }
+  return true;
+}
+
+function fmtDateTime(val) {
+  if (!val) return 'Chưa có dữ liệu';
+  const d = new Date(val);
+  return Number.isNaN(d.getTime()) ? 'Chưa có dữ liệu' : d.toLocaleString('vi-VN');
+}
+
 function lampStatusBadge(status) {
   const st = Number(status);
   if (st === 1) {
-    return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10.5px] font-semibold border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Đang bật</span>';
+    return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10.5px] font-semibold border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Hoạt động</span>';
   }
   if (st === 2) {
-    return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10.5px] font-semibold border border-slate-200"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Đang tắt</span>';
-  }
-  if (st === 3) {
     return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10.5px] font-semibold border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Sự cố</span>';
   }
-  return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10.5px] font-semibold border border-amber-200"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Chưa xác định</span>';
+  return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10.5px] font-semibold border border-slate-200"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Không hoạt động</span>';
 }
 
 function renderLampsTable() {
@@ -107,7 +135,7 @@ function renderLampsTable() {
     const st = Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong') ?? 0);
 
     return `
-      <tr class="hover:bg-slate-50/90 transition-colors cursor-pointer" onclick="window.location.href='light-detail.html?id=${encodeURIComponent(id)}'">
+      <tr class="route-lamp-row hover:bg-slate-50/90 transition-colors cursor-pointer" data-lamp-id="${escapeHtml(id)}">
         <td class="py-3 px-4 font-mono font-bold text-primary whitespace-nowrap">${escapeHtml(id)}</td>
         <td class="py-3 px-4 font-bold text-slate-900 whitespace-nowrap">${escapeHtml(name)}</td>
         <td class="py-3 px-4 text-slate-600">${escapeHtml(loc)}</td>
@@ -117,7 +145,7 @@ function renderLampsTable() {
         <td class="py-3 px-4 text-center font-mono">${Number.isFinite(temp) && temp > 0 ? `${fmtNumber(temp, 1)} °C` : '—'}</td>
         <td class="py-3 px-4 text-center">${lampStatusBadge(st)}</td>
         <td class="py-3 px-4 text-center" onclick="event.stopPropagation()">
-          <a href="light-detail.html?id=${encodeURIComponent(id)}" class="text-primary font-semibold hover:underline">Xem đèn</a>
+          <button type="button" data-action="view-lamp" data-lamp-id="${escapeHtml(id)}" class="text-primary font-semibold hover:underline">Xem chi tiết</button>
         </td>
       </tr>
     `;
@@ -155,6 +183,7 @@ async function loadRouteDetails() {
     const route = routes.find((r) => String(apiField(r, 'maTuyen', 'MaTuyen') || '').trim() === currentRouteId);
     routeState.route = route;
     routeState.cabinets = cabinets;
+    routeState.areas = areas;
 
     const quickSelect = document.getElementById('quickRouteSelect');
     if (quickSelect) {
@@ -171,6 +200,14 @@ async function loadRouteDetails() {
     const cab = cabinets.find((c) => String(apiField(c, 'maTu', 'MaTu') || '').trim() === cabId);
     const areaId = cab ? String(apiField(cab, 'maKhuVuc', 'MaKhuVuc') || '').trim() : '';
     const area = areas.find((a) => String(apiField(a, 'maKhuVuc', 'MaKhuVuc') || '').trim() === areaId);
+    routeState.cabinet = cab || null;
+    routeState.area = area || null;
+
+    const btnControlRoute = document.getElementById('btnControlRoute');
+    if (btnControlRoute) {
+      btnControlRoute.href = `control.html?type=TUYEN&code=${encodeURIComponent(currentRouteId)}`;
+      btnControlRoute.classList.toggle('hidden', !canControlRoutes());
+    }
 
     const routeLamps = (Array.isArray(allLights) ? allLights : [])
       .filter((l) => !apiField(l, 'daXoa', 'DaXoa') && String(apiField(l, 'maTuyen', 'MaTuyen') || '').trim() === currentRouteId);
@@ -178,7 +215,7 @@ async function loadRouteDetails() {
 
     const lampIds = new Set(routeLamps.map((l) => String(apiField(l, 'maDen', 'MaDen') || '').trim()));
     const hasOpenAlert = (Array.isArray(allAlerts) ? allAlerts : []).some((a) => {
-      if (Number(apiField(a, 'trangThaiXuLy', 'TrangThaiXuLy')) === 2) return false;
+      if (Number(apiField(a, 'trangThaiXuLy', 'TrangThaiXuLy')) === 1) return false;
       const aTuyen = String(apiField(a, 'maTuyen', 'MaTuyen') || '').trim();
       const aDen = String(apiField(a, 'maDen', 'MaDen') || '').trim();
       return aTuyen === currentRouteId || (aDen && lampIds.has(aDen));
@@ -186,8 +223,8 @@ async function loadRouteDetails() {
 
     const routeName = String(apiField(route, 'tenTuyen', 'TenTuyen') || currentRouteId);
     const rawSt = Number(apiField(route, 'trangThaiHoatDong', 'TrangThaiHoatDong') ?? 0);
-    const lampsFault = routeLamps.filter((l) => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 3).length;
-    const isFault = rawSt === 3 || lampsFault > 0 || hasOpenAlert;
+    const lampsFault = routeLamps.filter((l) => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 2).length;
+    const isFault = rawSt === 2 || lampsFault > 0 || hasOpenAlert;
 
     document.title = `Tuyến ${currentRouteId} - ${routeName} | SmartLight`;
     setText('breadRouteName', `${currentRouteId} – ${routeName}`);
@@ -208,26 +245,32 @@ async function loadRouteDetails() {
       areaLink.href = areaId ? `area-detail.html?id=${encodeURIComponent(areaId)}` : 'areas.html';
     }
 
+    const cabInfo = cab && typeof window.getCabinetStateInfo === 'function'
+      ? window.getCabinetStateInfo(cab)
+      : { canRunLoads: false };
+    const onCount = cabInfo.canRunLoads
+      ? routeLamps.filter((l) => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 1).length
+      : 0;
+    const offCount = routeLamps.length - onCount;
+    const dim = cabInfo.canRunLoads ? (apiField(route, 'mucSangHienTai', 'MucSangHienTai') ?? 0) : 0;
+
     const badge = document.getElementById('dispRouteStatusBadge');
     if (badge) {
       if (isFault) {
         badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200';
         badge.textContent = 'Sự cố / Cảnh báo';
-      } else if (rawSt === 1) {
+      } else if (rawSt === 1 && (cabInfo.canRunLoads || !cab)) {
         badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
-        badge.textContent = 'Hoạt động';
-      } else if (rawSt === 2) {
-        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200';
-        badge.textContent = 'Đang tắt';
+        badge.textContent = routeLamps.length === 0
+          ? 'Hoạt động (Chưa có đèn)'
+          : onCount === 0
+            ? 'Hoạt động (0 đèn bật)'
+            : 'Hoạt động';
       } else {
-        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200';
-        badge.textContent = 'Chưa xác định';
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200';
+        badge.textContent = 'Không hoạt động';
       }
     }
-
-    const onCount = routeLamps.filter((l) => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 1).length;
-    const offCount = routeLamps.filter((l) => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 2).length;
-    const dim = apiField(route, 'mucSangHienTai', 'MucSangHienTai') ?? 0;
 
     setText('routeStatLamps', String(routeLamps.length));
     setText('routeStatLampsOn', String(onCount));
@@ -239,6 +282,85 @@ async function loadRouteDetails() {
     console.error('Lỗi tải chi tiết tuyến:', error);
     showToast(`Không tải được dữ liệu tuyến: ${error.message}`, 'error');
   }
+}
+
+function closeRouteLampDetail() {
+  const modal = document.getElementById('modalRouteLampDetail');
+  modal?.classList.add('hidden');
+  modal?.classList.remove('flex');
+}
+
+function openRouteLampDetail(lampId) {
+  const modal = document.getElementById('modalRouteLampDetail');
+  const lamp = routeState.lamps.find((l) => String(apiField(l, 'maDen', 'MaDen') || '').trim() === lampId);
+  if (!modal || !lamp) return;
+
+  const id = String(apiField(lamp, 'maDen', 'MaDen') || '').trim();
+  const imei = String(apiField(lamp, 'maIMEI', 'MaIMEI') || '').trim();
+  const name = String(apiField(lamp, 'tenDen', 'TenDen') || id);
+  const type = String(apiField(lamp, 'loaiBongDen', 'LoaiBongDen') || 'LED');
+  const loc = String(apiField(lamp, 'viTri', 'ViTri') || '—');
+  const st = Number(apiField(lamp, 'trangThaiHoatDong', 'TrangThaiHoatDong') ?? 0);
+  const dim = Number(apiField(lamp, 'doSang', 'DoSang') ?? 0);
+  const v = Number(apiField(lamp, 'dienAp', 'DienAp') ?? 0);
+  const a = Number(apiField(lamp, 'dongDien', 'DongDien') ?? 0);
+  const actualP = Number(apiField(lamp, 'congSuatThucTe', 'CongSuatThucTe') ?? 0);
+  const ratedP = Number(apiField(lamp, 'congSuat', 'CongSuat') ?? 0);
+  const temp = Number(apiField(lamp, 'nhietDoLed', 'NhietDoLed') ?? 0);
+  const lastMeasure = apiField(lamp, 'lanDoCuoi', 'LanDoCuoi');
+  const lat = apiField(lamp, 'viDo', 'ViDo');
+  const lng = apiField(lamp, 'kinhDo', 'KinhDo');
+  const desc = String(apiField(lamp, 'moTa', 'MoTa') || '').trim();
+
+  setText('rlDetailCode', id);
+  setText('rlDetailImei', imei ? `IMEI: ${imei}` : 'Chưa gán IMEI');
+  setText('rlDetailTitle', `${name} (${type})`);
+  const badgeEl = document.getElementById('rlDetailStatusBadge');
+  if (badgeEl) badgeEl.innerHTML = lampStatusBadge(st);
+
+  setText('rlDetailDim', `${dim}%`);
+  setText('rlDetailVoltage', v > 0 ? `${fmtNumber(v, 1)} V` : '--');
+  setText('rlDetailCurrent', a > 0 ? `${fmtNumber(a, 2)} A` : '--');
+  setText('rlDetailPower', `${actualP > 0 ? `${fmtNumber(actualP, 1)}W` : '--'} / ${ratedP > 0 ? `${ratedP}W` : '--'}`);
+  setText('rlDetailTemp', temp > 0 ? `${fmtNumber(temp, 1)} °C` : '--');
+  setText('rlDetailLastMeasure', fmtDateTime(lastMeasure));
+
+  const routeName = routeState.route ? String(apiField(routeState.route, 'tenTuyen', 'TenTuyen') || currentRouteId) : currentRouteId;
+  setText('rlDetailRoute', `${currentRouteId} – ${routeName}`);
+
+  const cab = routeState.cabinet;
+  const cabId = cab ? String(apiField(cab, 'maTu', 'MaTu') || '').trim() : '';
+  const cabName = cab ? String(apiField(cab, 'tenTu', 'TenTu') || cabId) : '';
+  const cabLink = document.getElementById('rlDetailCabinetLink');
+  if (cabLink) {
+    cabLink.textContent = cabId ? `${cabId} – ${cabName}` : '—';
+    cabLink.href = cabId ? `cabinets-detail.html?id=${encodeURIComponent(cabId)}` : 'cabinets.html';
+  }
+
+  const area = routeState.area;
+  const areaId = area ? String(apiField(area, 'maKhuVuc', 'MaKhuVuc') || '').trim() : '';
+  const areaName = area ? String(apiField(area, 'tenPhuongXa', 'TenPhuongXa') || areaId) : '';
+  const areaLink = document.getElementById('rlDetailAreaLink');
+  if (areaLink) {
+    areaLink.textContent = areaId ? `${areaId} – ${areaName}` : '—';
+    areaLink.href = areaId ? `area-detail.html?id=${encodeURIComponent(areaId)}` : 'areas.html';
+  }
+
+  setText('rlDetailType', type);
+  setText('rlDetailLocation', loc);
+  const hasCoords = lat !== null && lat !== undefined && lng !== null && lng !== undefined && lat !== '' && lng !== '';
+  setText('rlDetailCoords', hasCoords ? `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}` : 'Chưa có tọa độ');
+  setText('rlDetailDesc', desc || 'Không có mô tả');
+
+  const controllable = canControlRoutes();
+  const btnModalLamp = document.getElementById('btnModalControlLamp');
+  if (btnModalLamp) {
+    btnModalLamp.href = `control.html?type=DEN&code=${encodeURIComponent(id)}`;
+    btnModalLamp.classList.toggle('hidden', !controllable);
+  }
+
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
 }
 
 function openEditRouteModal() {
@@ -280,9 +402,8 @@ function updateClock() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  const rbac = typeof window.getCurrentRbacSession === 'function' ? window.getCurrentRbacSession() : null;
   const editBtn = document.getElementById('btnEditRoute');
-  if (editBtn && rbac && !rbac.role?.canWriteDevices) editBtn.style.display = 'none';
+  if (editBtn && !canEditRoutes()) editBtn.style.display = 'none';
 
   document.getElementById('quickRouteSelect')?.addEventListener('change', (e) => {
     if (e.target.value) window.location.href = `route-detail.html?id=${encodeURIComponent(e.target.value)}`;
@@ -320,6 +441,37 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('searchLampInput')?.addEventListener('input', renderLampsTable);
   document.getElementById('filterLampStatus')?.addEventListener('change', renderLampsTable);
+
+  document.getElementById('routeLampsTableBody')?.addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-action="view-lamp"]');
+    if (btn) {
+      event.stopPropagation();
+      openRouteLampDetail(btn.dataset.lampId);
+      return;
+    }
+    const row = event.target.closest('tr.route-lamp-row');
+    if (row) {
+      openRouteLampDetail(row.dataset.lampId);
+    }
+  });
+
+  ['btnCloseRouteLampModal', 'btnCloseRouteLampModalFooter'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('click', closeRouteLampDetail);
+  });
+  document.getElementById('modalRouteLampDetail')?.addEventListener('click', (e) => {
+    if (e.target.id === 'modalRouteLampDetail') closeRouteLampDetail();
+  });
+  document.getElementById('modalEditRoute')?.addEventListener('click', (e) => {
+    if (e.target.id === 'modalEditRoute') closeEditRouteModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!document.getElementById('modalEditRoute')?.classList.contains('hidden')) {
+      closeEditRouteModal();
+    } else if (!document.getElementById('modalRouteLampDetail')?.classList.contains('hidden')) {
+      closeRouteLampDetail();
+    }
+  });
 
   const sidebar = document.getElementById('sidebar');
   const closeSidebar = () => sidebar?.classList.remove('open');
