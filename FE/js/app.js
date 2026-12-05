@@ -21,6 +21,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnResetSearch = document.getElementById('btnResetSearch');
   const emptyAlertState = document.getElementById('emptyAlertState');
   const alertsTableBody = document.getElementById('alertsTableBody');
+  const cabinetsOverviewBody = document.getElementById('cabinetsOverviewBody');
+  const emptyCabinetState = document.getElementById('emptyCabinetState');
+  const cabOnlineCount = document.getElementById('cabOnlineCount');
+  const cabOfflineCount = document.getElementById('cabOfflineCount');
+  const cabTotalCount = document.getElementById('cabTotalCount');
+  const cabFilterButtons = [...document.querySelectorAll('#cabFilterGroup [data-cab-filter]')];
 
   // KPI elements
   const valCabinets = document.getElementById('valCabinets');
@@ -82,8 +88,11 @@ document.addEventListener('DOMContentLoaded', () => {
     routes: [],
     lights: [],
     alerts: [],
-    areas: []
+    areas: [],
+    cabinetReadings: {}
   };
+
+  let cabinetFilterMode = 'all';
 
   const cache = {
     cabinets: {},
@@ -314,12 +323,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     try {
-      const [cabinetsRes, routesRes, lightsRes, alertsRes, areasRes] = await Promise.allSettled([
+      const [cabinetsRes, routesRes, lightsRes, alertsRes, areasRes, readingsRes] = await Promise.allSettled([
         window.api.get('/TuChieuSang'),
         window.api.get('/TuyenChieuSang'),
         window.api.get('/DiemDen'),
         window.api.get('/CanhBao'),
-        window.api.get('/KhuVuc')
+        window.api.get('/KhuVuc'),
+        window.api.get('/DuLieuGiamSatTu', { limit: 200 })
       ]);
 
       // 1. Lưu state & build cache lookups
@@ -329,6 +339,15 @@ document.addEventListener('DOMContentLoaded', () => {
       state.alerts = (alertsRes.status === 'fulfilled' && Array.isArray(alertsRes.value)) ? alertsRes.value : [];
       state.areas = (areasRes.status === 'fulfilled' && Array.isArray(areasRes.value)) ? areasRes.value : [];
 
+      const readingMap = {};
+      if (readingsRes.status === 'fulfilled' && Array.isArray(readingsRes.value)) {
+        readingsRes.value.forEach(r => {
+          const id = String(r.maTu || r.MaTu || '').trim();
+          if (id && !readingMap[id]) readingMap[id] = r;
+        });
+      }
+      state.cabinetReadings = readingMap;
+
       state.cabinets.forEach(c => { if (c.maTu) cache.cabinets[String(c.maTu).trim()] = c; });
       state.routes.forEach(r => { if (r.maTuyen) cache.routes[String(r.maTuyen).trim()] = r; });
       state.lights.forEach(l => { if (l.maDen) cache.lights[String(l.maDen).trim()] = l; });
@@ -337,10 +356,13 @@ document.addEventListener('DOMContentLoaded', () => {
       // 2. Cập nhật thẻ số liệu KPI
       updateKpis();
 
-      // 3. Render bảng cảnh báo gần đây
+      // 3. Render bảng trạng thái kết nối tủ (Online / Offline)
+      renderCabinetsOverview();
+
+      // 4. Render bảng cảnh báo gần đây
       renderRecentAlertsTable();
 
-      // 4. Render danh sách thông báo trên Topbar
+      // 5. Render danh sách thông báo trên Topbar
       renderNotificationDropdown();
 
       if (isRefresh) {
@@ -381,7 +403,132 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // -------------------------------------------------------------------------
-  // 7. Recent Alerts Table Rendering
+  // 7. Cabinet Connection Status Rendering (Online / Offline / Sự cố - giống HES)
+  // -------------------------------------------------------------------------
+  function checkCabinetHasFault(cabinetId) {
+    const cabRoutes = state.routes.filter(r => String(r.maTu || r.MaTu || '').trim() === cabinetId);
+    const routeIds = new Set(cabRoutes.map(r => String(r.maTuyen || r.MaTuyen || '').trim()));
+    const cabLights = state.lights.filter(l => routeIds.has(String(l.maTuyen || l.MaTuyen || '').trim()));
+    const lightIds = new Set(cabLights.map(l => String(l.maDen || l.MaDen || '').trim()));
+
+    const hasOpenAlert = state.alerts.some(a => {
+      if (Number(a.trangThaiXuLy) === 2) return false;
+      const aTu = String(a.maTu || '').trim();
+      const aTuyen = String(a.maTuyen || '').trim();
+      const aDen = String(a.maDen || '').trim();
+      return aTu === cabinetId || (aTuyen && routeIds.has(aTuyen)) || (aDen && lightIds.has(aDen));
+    });
+    const hasRouteFault = cabRoutes.some(r => Number(r.trangThaiHoatDong) === 3);
+    const hasLightFault = cabLights.some(l => Number(l.trangThaiHoatDong) === 3);
+    return hasOpenAlert || hasRouteFault || hasLightFault;
+  }
+
+  function renderCabinetsOverview() {
+    if (!cabinetsOverviewBody) return;
+
+    const cabs = state.cabinets || [];
+    const onlineTotal = cabs.filter(c => Boolean(c.trangThaiKetNoi)).length;
+    const offlineTotal = Math.max(0, cabs.length - onlineTotal);
+
+    if (cabOnlineCount) cabOnlineCount.textContent = formatNumber(onlineTotal);
+    if (cabOfflineCount) cabOfflineCount.textContent = formatNumber(offlineTotal);
+    if (cabTotalCount) cabTotalCount.textContent = formatNumber(cabs.length);
+
+    if (cabs.length === 0) {
+      cabinetsOverviewBody.innerHTML = `
+        <tr>
+          <td colspan="6" style="text-align: center; padding: 28px; color: #64748b; font-size: 13px;">
+            Chưa có dữ liệu tủ chiếu sáng trong hệ thống.
+          </td>
+        </tr>
+      `;
+      if (emptyCabinetState) emptyCabinetState.style.display = 'none';
+      return;
+    }
+
+    cabinetsOverviewBody.innerHTML = cabs.map(c => {
+      const maTu = String(c.maTu || '').trim();
+      const isOnline = Boolean(c.trangThaiKetNoi);
+      const powerOn = String(c.trangThaiNguon || '').toUpperCase() === 'ON';
+      const hasFault = checkCabinetHasFault(maTu);
+      const reading = state.cabinetReadings[maTu] || null;
+      const u1Raw = reading ? (reading.dienApPha1 ?? reading.DienApPha1) : null;
+      const u1Text = u1Raw !== null && u1Raw !== undefined && !isNaN(Number(u1Raw))
+        ? `${Number(u1Raw).toFixed(1)}V`
+        : '--';
+      const pwrText = powerOn ? `Đang BẬT (${u1Text})` : `Đang TẮT (${u1Text})`;
+      const pwrCls = (hasFault && !powerOn) ? 'cab-power-fault' : (powerOn ? 'cab-power-on' : 'cab-power-off');
+      const areaLabel = resolveAreaName(c.maKhuVuc);
+      const areaText = areaLabel !== 'Chưa phân vùng' ? areaLabel : (c.diaChi || 'Chưa phân vùng');
+      const faultBadge = hasFault ? '<span class="cab-pill cab-badge-fault">SỰ CỐ</span>' : '';
+
+      return `
+        <tr class="cab-row" data-tu="${escapeHtml(maTu)}" data-conn="${isOnline ? 'online' : 'offline'}">
+          <td class="cab-code-cell">${escapeHtml(maTu)}</td>
+          <td><strong>${escapeHtml(c.tenTu || maTu)}</strong></td>
+          <td>${escapeHtml(areaText)}</td>
+          <td>
+            <div class="cab-conn-wrap">
+              <span class="cab-pill ${isOnline ? 'cab-badge-online' : 'cab-badge-offline'}">
+                <span class="cab-pill-dot"></span> ${isOnline ? 'Online' : 'Offline'}
+              </span>
+              ${faultBadge}
+            </div>
+          </td>
+          <td>
+            <span class="cab-power-pill ${pwrCls}">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+              <span>${escapeHtml(pwrText)}</span>
+            </span>
+          </td>
+          <td class="cell-time">${escapeHtml(formatDateTime(c.lanKetNoiCuoi))}</td>
+        </tr>
+      `;
+    }).join('');
+
+    cabinetsOverviewBody.querySelectorAll('.cab-row').forEach(row => {
+      row.addEventListener('click', () => {
+        const maTu = row.getAttribute('data-tu');
+        if (maTu) window.location.href = `cabinets-detail.html?code=${encodeURIComponent(maTu)}`;
+      });
+    });
+
+    applyCabinetFilters();
+  }
+
+  function applyCabinetFilters() {
+    if (!cabinetsOverviewBody) return;
+    const query = (topSearchInput?.value || '').trim().toLowerCase();
+    const rows = cabinetsOverviewBody.querySelectorAll('.cab-row');
+    let visibleCount = 0;
+
+    rows.forEach(row => {
+      const conn = row.getAttribute('data-conn');
+      const matchesMode = cabinetFilterMode === 'all' || conn === cabinetFilterMode;
+      const matchesQuery = query === '' || row.textContent.toLowerCase().includes(query);
+      if (matchesMode && matchesQuery) {
+        row.style.display = '';
+        visibleCount++;
+      } else {
+        row.style.display = 'none';
+      }
+    });
+
+    if (emptyCabinetState) {
+      emptyCabinetState.style.display = (visibleCount === 0 && rows.length > 0) ? 'block' : 'none';
+    }
+  }
+
+  cabFilterButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      cabinetFilterMode = btn.getAttribute('data-cab-filter') || 'all';
+      cabFilterButtons.forEach(b => b.classList.toggle('active', b === btn));
+      applyCabinetFilters();
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // 8. Recent Alerts Table Rendering
   // -------------------------------------------------------------------------
   function renderRecentAlertsTable() {
     if (!alertsTableBody) return;
@@ -601,6 +748,7 @@ document.addEventListener('DOMContentLoaded', () => {
         currentModalAlert.trangThaiXuLy = 1;
         showToast(`Đã điều phối kỹ thuật xử lý cảnh báo #${currentModalAlert.maCanhBao}`, 'success');
         updateKpis();
+        renderCabinetsOverview();
         renderRecentAlertsTable();
         renderNotificationDropdown();
         closeModal();
@@ -630,6 +778,7 @@ document.addEventListener('DOMContentLoaded', () => {
         currentModalAlert.trangThaiXuLy = 2;
         showToast(`Đã cập nhật trạng thái đã xử lý cho cảnh báo #${currentModalAlert.maCanhBao}`, 'success');
         updateKpis();
+        renderCabinetsOverview();
         renderRecentAlertsTable();
         renderNotificationDropdown();
         closeModal();
@@ -647,6 +796,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 10. Instant Search Filtering
   // -------------------------------------------------------------------------
   function applySearchFilter() {
+    applyCabinetFilters();
     if (!alertsTableBody) return;
     const query = (topSearchInput?.value || '').trim().toLowerCase();
     const rows = alertsTableBody.querySelectorAll('.alert-row');

@@ -21,9 +21,29 @@ public sealed class CabinetSimulationEngine
     private readonly SimulatedCabinet _cabinet;
     private readonly Random _random;
     private DateTime _lastEnergySampleUtc = DateTime.UtcNow;
+    private bool _faultInjectionEnabled;
 
     public CommandResponseMode ResponseMode { get; set; } = CommandResponseMode.Normal;
-    public bool FaultInjectionEnabled { get; set; }
+    public bool FaultInjectionEnabled
+    {
+        get { lock (_sync) return _faultInjectionEnabled; }
+        set
+        {
+            lock (_sync)
+            {
+                _faultInjectionEnabled = value;
+                if (!value)
+                {
+                    foreach (var lamp in _cabinet.AllLamps)
+                    {
+                        lamp.NhietDoLed = (!lamp.IsOn || lamp.DoSang == 0)
+                            ? 29.00m
+                            : Round2(30.0m + (0.16m * lamp.DoSang) + Jitter(-0.4m, 0.4m));
+                    }
+                }
+            }
+        }
+    }
     public TimeSpan SimulatedCommandDelay { get; set; } = TimeSpan.FromMilliseconds(250);
 
     public string MaTu => _cabinet.MaTu;

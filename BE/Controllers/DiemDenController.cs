@@ -138,12 +138,12 @@ public class DiemDenController : ControllerBase
         }
     }
 
-    // POST: api/DiemDen (Admin & Operator)
+    // POST: api/DiemDen
     [HttpPost]
     public async Task<ActionResult<DiemDen>> Create([FromBody] DiemDen model)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN, RbacHelper.ROLE_OPERATOR }, "Thêm mới điểm đèn");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_LIGHTS, requireUpdate: true, "Thêm mới điểm đèn");
         if (forbidden != null) return forbidden;
 
         if (string.IsNullOrWhiteSpace(model.MaDen) || string.IsNullOrWhiteSpace(model.MaTuyen))
@@ -184,12 +184,12 @@ public class DiemDenController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = model.MaDen }, model);
     }
 
-    // PUT: api/DiemDen/DEN00001 (Admin & Operator)
+    // PUT: api/DiemDen/DEN00001
     [HttpPut("{id}")]
     public async Task<ActionResult<DiemDen>> Update(string id, [FromBody] UpdateDiemDenRequest model)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN, RbacHelper.ROLE_OPERATOR }, "Cập nhật thông tin điểm đèn");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_LIGHTS, requireUpdate: true, "Cập nhật thông tin điểm đèn");
         if (forbidden != null) return forbidden;
 
         var item = await _context.DiemDen.FirstOrDefaultAsync(x => x.MaDen == id);
@@ -235,12 +235,12 @@ public class DiemDenController : ControllerBase
         return Ok(item);
     }
 
-    // DELETE: api/DiemDen/DEN00001 (Admin & Operator)
+    // DELETE: api/DiemDen/DEN00001
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(string id)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN, RbacHelper.ROLE_OPERATOR }, "Xóa điểm đèn");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_LIGHTS, requireUpdate: true, "Xóa điểm đèn");
         if (forbidden != null) return forbidden;
 
         var item = await _context.DiemDen.FirstOrDefaultAsync(x => x.MaDen == id);

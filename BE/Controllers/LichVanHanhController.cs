@@ -63,12 +63,12 @@ public class LichVanHanhController : ControllerBase
         return Ok(item);
     }
 
-    // POST: api/LichVanHanh (Admin & Operator)
+    // POST: api/LichVanHanh
     [HttpPost]
     public async Task<ActionResult<LichVanHanh>> Create([FromBody] SaveLichVanHanhRequest request)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN, RbacHelper.ROLE_OPERATOR }, "Thiết lập lịch vận hành tự động");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_SCHEDULES, requireUpdate: true, "Thiết lập lịch vận hành tự động");
         if (forbidden != null) return forbidden;
 
         var error = await ValidateRequest(request);
@@ -97,12 +97,12 @@ public class LichVanHanhController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = schedule.MaLich }, schedule);
     }
 
-    // PUT: api/LichVanHanh/1 (Admin & Operator)
+    // PUT: api/LichVanHanh/1
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, [FromBody] SaveLichVanHanhRequest request)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN, RbacHelper.ROLE_OPERATOR }, "Cập nhật lịch vận hành tự động");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_SCHEDULES, requireUpdate: true, "Cập nhật lịch vận hành tự động");
         if (forbidden != null) return forbidden;
 
         var schedule = await _context.LichVanHanh.FirstOrDefaultAsync(item => item.MaLich == id);
@@ -132,12 +132,12 @@ public class LichVanHanhController : ControllerBase
         return NoContent();
     }
 
-    // DELETE: api/LichVanHanh/1 (Admin & Operator)
+    // DELETE: api/LichVanHanh/1
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN, RbacHelper.ROLE_OPERATOR }, "Xóa lịch vận hành tự động");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_SCHEDULES, requireUpdate: true, "Xóa lịch vận hành tự động");
         if (forbidden != null) return forbidden;
 
         var schedule = await _context.LichVanHanh.FirstOrDefaultAsync(item => item.MaLich == id);

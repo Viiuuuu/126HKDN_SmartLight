@@ -10,12 +10,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------------------
   const topbarLiveClock = document.getElementById('topbarLiveClock');
   const topSearchInput = document.getElementById('topSearchInput');
-  const btnNotifications = document.getElementById('btnNotifications');
-  const notificationDropdown = document.getElementById('notificationDropdown');
+  const notiDropdownHeader = document.getElementById('notiDropdownHeader');
+  const notificationList = document.getElementById('notificationList');
+  const notiBadgeDot = document.querySelector('.notification-badge-dot');
   const btnMarkAllRead = document.getElementById('btnMarkAllRead');
-  const btnUserProfile = document.getElementById('btnUserProfile');
-  const userDropdown = document.getElementById('userDropdown');
-  const linkLogout = document.getElementById('linkLogout');
 
   // Mobile Sidebar
   const sidebar = document.getElementById('sidebar');
@@ -50,7 +48,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const detailAvatarIcon = document.getElementById('detailAvatarIcon');
   const btnInspectDetail = document.getElementById('btnInspectDetail');
   const btnQuickControl = document.getElementById('btnQuickControl');
-  const btnDispatchPatrol = document.getElementById('btnDispatchPatrol');
 
   // Map Controls
   const mapBgLayer = document.getElementById('mapBgLayer');
@@ -59,7 +56,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnZoomOut = document.getElementById('btnZoomOut');
   const btnRecenterGps = document.getElementById('btnRecenterGps');
   const btnToggleLayers = document.getElementById('btnToggleLayers');
-  const btnSwitchSatellite = document.getElementById('btnSwitchSatellite');
+  const btnRefreshMap = document.getElementById('btnRefreshMap');
   const toastContainer = document.getElementById('toastContainer');
 
   // Telemetry chips
@@ -267,24 +264,12 @@ document.addEventListener('DOMContentLoaded', () => {
   updateClocks();
   setInterval(updateClocks, 1000);
 
-  // User session restore
-  try {
-    const sessionData = sessionStorage.getItem('smartlight_user_session');
-    if (sessionData) {
-      const user = JSON.parse(sessionData);
-      const userNameEl = document.querySelector('.user-name');
-      if (userNameEl && user.username) {
-        userNameEl.textContent = user.username.charAt(0).toUpperCase() + user.username.slice(1);
-      }
-    }
-  } catch (e) {
-    console.warn(e);
-  }
-
   // -------------------------------------------------------------------------
   // 3. Device Database & Map Rendering
   // -------------------------------------------------------------------------
   const deviceDatabase = {};
+  let cachedRoutes = [];
+  let cachedCabinetAreaById = new Map();
   let mapNodes = [];
   let selectedDevice = null;
 
@@ -502,6 +487,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     routes.forEach(route => {
       const routeId = String(apiField(route, 'maTuyen', 'MaTuyen') || '').trim();
+      const routeCabId = String(apiField(route, 'maTu', 'MaTu') || '').trim();
+      const routeAreaId = cachedCabinetAreaById.get(routeCabId) || '';
+      const selectedArea = document.getElementById('selectDistrict')?.value || 'all';
+      if (selectedArea !== 'all' && routeAreaId && routeAreaId !== selectedArea) return;
+
       const points = routeGeoJsonLatLngs(route);
       if (!points.length) return;
 
@@ -557,7 +547,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (detailPower) detailPower.textContent = data.power;
     if (detailDimming) detailDimming.textContent = data.dim;
     if (metaUpdatedAt) metaUpdatedAt.textContent = data.updated || '—';
-    if (metaVoltage) metaVoltage.textContent = data.voltage ? `${data.voltage} VAC` : '—';
+    if (metaVoltage) metaVoltage.textContent = data.voltage !== null && data.voltage !== undefined
+      ? formatMetric(data.voltage, ' VAC', 1)
+      : '—';
 
     if (detailStatusText) detailStatusText.textContent = data.status;
     if (detailStatusBadge) {
@@ -692,10 +684,26 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  filterSearchInput?.addEventListener('input', () => {
+    if (topSearchInput && topSearchInput.value !== filterSearchInput.value) {
+      topSearchInput.value = filterSearchInput.value;
+    }
+    applyMapFilters(false);
+  });
   filterSearchInput?.addEventListener('keydown', event => {
     if (event.key === 'Enter') applyMapFilters();
   });
-  applyMapFilters(false);
+  topSearchInput?.addEventListener('input', () => {
+    if (filterSearchInput) filterSearchInput.value = topSearchInput.value;
+    applyMapFilters(false);
+  });
+  document.getElementById('selectDistrict')?.addEventListener('change', () => {
+    if (cachedRoutes.length) renderMapRoutes(cachedRoutes);
+    applyMapFilters(false);
+  });
+  ['chkCabinet', 'chkLamp', 'chkStatusNormal', 'chkStatusWarning', 'chkStatusLost'].forEach(id => {
+    document.getElementById(id)?.addEventListener('change', () => applyMapFilters(false));
+  });
 
   function formatMetric(value, unit = '', digits = 1) {
     if (value === null || value === undefined || value === '') return '—';
@@ -710,69 +718,98 @@ document.addEventListener('DOMContentLoaded', () => {
     return numbers.reduce((sum, value) => sum + value, 0) / numbers.length;
   }
 
-  async function enrichCabinetMetrics(device) {
-    try {
-      const readings = await window.api.get('/DuLieuGiamSatTu', { maTu: device.id, limit: 1 });
-      const latest = Array.isArray(readings) ? readings[0] : null;
-      if (!latest) return;
+  function applyCabinetReading(device, latest) {
+    if (!latest) return;
 
-      const voltage = averagePhase([
-        apiField(latest, 'dienApPha1', 'DienApPha1'),
-        apiField(latest, 'dienApPha2', 'DienApPha2'),
-        apiField(latest, 'dienApPha3', 'DienApPha3')
-      ]);
-      const current = averagePhase([
-        apiField(latest, 'dongDienPha1', 'DongDienPha1'),
-        apiField(latest, 'dongDienPha2', 'DongDienPha2'),
-        apiField(latest, 'dongDienPha3', 'DongDienPha3')
-      ]);
-      const power = apiField(latest, 'congSuat', 'CongSuat');
-      const energy = apiField(latest, 'dienNang', 'DienNang');
+    const voltage = averagePhase([
+      apiField(latest, 'dienApPha1', 'DienApPha1'),
+      apiField(latest, 'dienApPha2', 'DienApPha2'),
+      apiField(latest, 'dienApPha3', 'DienApPha3')
+    ]);
+    const current = averagePhase([
+      apiField(latest, 'dongDienPha1', 'DongDienPha1'),
+      apiField(latest, 'dongDienPha2', 'DongDienPha2'),
+      apiField(latest, 'dongDienPha3', 'DongDienPha3')
+    ]);
+    const power = apiField(latest, 'congSuat', 'CongSuat');
+    const energy = apiField(latest, 'dienNang', 'DienNang');
 
-      device.voltage = voltage;
-      device.current = current;
-      device.powerKw = power;
-      device.energyKwh = energy;
-      device.power = power !== null && power !== undefined
-        ? `${formatMetric(power, ' kW', 2)} · U ${formatMetric(voltage, ' V', 0)} · I ${formatMetric(current, ' A', 1)}`
-        : `U ${formatMetric(voltage, ' V', 0)} · I ${formatMetric(current, ' A', 1)}`;
-      device.dim = energy !== null && energy !== undefined
-        ? `Điện năng ${formatMetric(energy, ' kWh', 1)}`
-        : device.dim;
-      if (Number(power) > 0 && device.statusClass !== 'status-lost') {
-        device.status = 'Hoạt động';
-        device.statusClass = 'status-active';
-      } else if (Number(power) === 0 && device.statusClass === 'status-active') {
-        device.status = 'Đang tắt';
-        device.dim = 'Tắt tải (P = 0)';
-      }
-    } catch (error) {
-      console.warn(`Không tải được giám sát tủ ${device.id}.`, error);
+    device.voltage = voltage;
+    device.current = current;
+    device.powerKw = power;
+    device.energyKwh = energy;
+    device.power = power !== null && power !== undefined
+      ? `${formatMetric(power, ' kW', 2)} · U ${formatMetric(voltage, ' V', 0)} · I ${formatMetric(current, ' A', 1)}`
+      : `U ${formatMetric(voltage, ' V', 0)} · I ${formatMetric(current, ' A', 1)}`;
+    device.dim = energy !== null && energy !== undefined
+      ? `Điện năng ${formatMetric(energy, ' kWh', 1)}`
+      : device.dim;
+    if (Number(power) > 0 && device.statusClass !== 'status-lost' && !device.hasFault) {
+      device.status = 'Hoạt động';
+      device.statusClass = 'status-active';
+    } else if (Number(power) === 0 && device.statusClass === 'status-active' && !device.hasFault) {
+      device.status = 'Đang tắt';
+      device.dim = 'Tắt tải (P = 0)';
     }
   }
 
-  async function enrichLampMetrics(device) {
-    try {
-      const readings = await window.api.get('/DuLieuGiamSatDen', { maDen: device.id, limit: 1 });
-      const latest = Array.isArray(readings) ? readings[0] : null;
-      if (!latest) return;
+  function applyLampReading(device, latest) {
+    if (!latest) return;
 
-      const voltage = apiField(latest, 'dienAp', 'DienAp');
-      const current = apiField(latest, 'dongDien', 'DongDien');
-      const power = apiField(latest, 'congSuatThucTe', 'CongSuatThucTe');
-      const dim = apiField(latest, 'doSang', 'DoSang');
+    const voltage = apiField(latest, 'dienAp', 'DienAp');
+    const current = apiField(latest, 'dongDien', 'DongDien');
+    const power = apiField(latest, 'congSuatThucTe', 'CongSuatThucTe');
+    const dim = apiField(latest, 'doSang', 'DoSang');
 
-      device.voltage = voltage;
-      device.current = current;
-      device.power = power !== null && power !== undefined
-        ? `${formatMetric(power, ' W', 1)} · U ${formatMetric(voltage, ' V', 0)} · I ${formatMetric(current, ' A', 2)}`
-        : `U ${formatMetric(voltage, ' V', 0)} · I ${formatMetric(current, ' A', 2)}`;
-      if (dim !== null && dim !== undefined) {
-        device.dim = `${dim}%`;
-      }
-    } catch (error) {
-      console.warn(`Không tải được giám sát đèn ${device.id}.`, error);
+    device.voltage = voltage;
+    device.current = current;
+    device.power = power !== null && power !== undefined
+      ? `${formatMetric(power, ' W', 1)} · U ${formatMetric(voltage, ' V', 0)} · I ${formatMetric(current, ' A', 2)}`
+      : `U ${formatMetric(voltage, ' V', 0)} · I ${formatMetric(current, ' A', 2)}`;
+    if (dim !== null && dim !== undefined) {
+      device.dim = `${dim}%`;
     }
+  }
+
+  function renderMapNotifications(alertList) {
+    const openAlerts = alertList.filter(a => Number(apiField(a, 'trangThaiXuLy', 'TrangThaiXuLy')) !== 2);
+    if (notiDropdownHeader) {
+      notiDropdownHeader.textContent = `Thông báo mới (${openAlerts.length})`;
+    }
+    if (notiBadgeDot) {
+      notiBadgeDot.style.display = openAlerts.length > 0 ? 'block' : 'none';
+    }
+    if (!notificationList) return;
+
+    if (!openAlerts.length) {
+      notificationList.innerHTML = `
+        <li class="notification-item">
+          <div>
+            <p class="noti-title">Không có cảnh báo sự cố cần xử lý</p>
+            <small class="noti-time">Hệ thống vận hành bình thường</small>
+          </div>
+        </li>
+      `;
+      return;
+    }
+
+    notificationList.innerHTML = openAlerts.slice(0, 5).map(a => {
+      const mucDo = Number(apiField(a, 'mucDo', 'MucDo'));
+      const indicator = mucDo >= 3 ? 'danger' : mucDo === 2 ? 'warning' : 'info';
+      const target = String(apiField(a, 'maDen', 'MaDen') || apiField(a, 'maTuyen', 'MaTuyen') || apiField(a, 'maTu', 'MaTu') || 'Hệ thống').trim();
+      const noiDung = String(apiField(a, 'noiDung', 'NoiDung') || 'Cảnh báo hệ thống').replace(/[<>&"']/g, '');
+      const ts = apiField(a, 'thoiGianPhatSinh', 'ThoiGianPhatSinh');
+      const timeText = ts ? new Date(ts).toLocaleString('vi-VN') : '';
+      return `
+        <li class="notification-item unread" style="cursor:pointer;" onclick="location.href='alert-detail.html?id=${encodeURIComponent(apiField(a, 'maCanhBao', 'MaCanhBao'))}'">
+          <span class="noti-indicator ${indicator}"></span>
+          <div>
+            <p class="noti-title">${target}: ${noiDung}</p>
+            <small class="noti-time">${timeText}</small>
+          </div>
+        </li>
+      `;
+    }).join('');
   }
 
   function populateDistrictFilter(areas) {
@@ -826,30 +863,49 @@ document.addEventListener('DOMContentLoaded', () => {
     if (countStatusLost) countStatusLost.textContent = lost.toLocaleString('vi-VN');
   }
 
-  async function loadMapInfrastructure() {
+  async function loadMapInfrastructure(notifyRefresh = false) {
     if (!window.api) {
-      showToast('Chưa nạp API client; bản đồ đang ở chế độ mô phỏng.', 'warning');
+      showToast('Chưa nạp API client; không thể tải dữ liệu bản đồ.', 'warning');
       return;
     }
 
     try {
-      const [areas, cabinets, routes, lamps] = await Promise.all([
+      const [areas, cabinets, routes, lamps, alerts, cabinetReadings, lampReadings] = await Promise.all([
         window.api.get('/KhuVuc'),
         window.api.get('/TuChieuSang'),
         window.api.get('/TuyenChieuSang'),
-        window.api.get('/DiemDen')
+        window.api.get('/DiemDen'),
+        window.api.get('/CanhBao').catch(() => []),
+        window.api.get('/DuLieuGiamSatTu', { limit: 200 }).catch(() => []),
+        window.api.get('/DuLieuGiamSatDen', { limit: 500 }).catch(() => [])
       ]);
       if (![areas, cabinets, routes, lamps].every(Array.isArray)) {
         throw new TypeError('API hạ tầng phải trả về danh sách thiết bị.');
       }
+      const alertList = Array.isArray(alerts) ? alerts : [];
+      renderMapNotifications(alertList);
+      cachedRoutes = routes;
+
+      const latestCabReading = new Map();
+      (Array.isArray(cabinetReadings) ? cabinetReadings : []).forEach(r => {
+        const key = String(apiField(r, 'maTu', 'MaTu') || '').trim();
+        if (key && !latestCabReading.has(key)) latestCabReading.set(key, r);
+      });
+
+      const latestLampReading = new Map();
+      (Array.isArray(lampReadings) ? lampReadings : []).forEach(r => {
+        const key = String(apiField(r, 'maDen', 'MaDen') || '').trim();
+        if (key && !latestLampReading.has(key)) latestLampReading.set(key, r);
+      });
+
+      populateDistrictFilter(areas);
+
       if (!cabinets.length && !lamps.length) {
         showToast('Backend chưa có tủ/điểm đèn; bản đồ đang trống.', 'warning');
         renderMapNodes([]);
         updateTelemetryCounts([]);
         return;
       }
-
-      populateDistrictFilter(areas);
 
       const areaNames = new Map(areas.map(item => [
         String(apiField(item, 'maKhuVuc', 'MaKhuVuc') || '').trim(),
@@ -859,6 +915,10 @@ document.addEventListener('DOMContentLoaded', () => {
         String(apiField(item, 'maTuyen', 'MaTuyen') || '').trim(),
         item
       ]));
+      cachedCabinetAreaById = new Map(cabinets.map(item => [
+        String(apiField(item, 'maTu', 'MaTu') || '').trim(),
+        String(apiField(item, 'maKhuVuc', 'MaKhuVuc') || '').trim()
+      ]));
 
       const devices = [];
 
@@ -867,8 +927,22 @@ document.addEventListener('DOMContentLoaded', () => {
         const connected = Boolean(apiField(item, 'trangThaiKetNoi', 'TrangThaiKetNoi'));
         const areaId = String(apiField(item, 'maKhuVuc', 'MaKhuVuc') || '').trim();
         const lastSeen = apiField(item, 'lanKetNoiCuoi', 'LanKetNoiCuoi');
+        const cabinetRoutes = routes.filter(r => String(apiField(r, 'maTu', 'MaTu') || '').trim() === id);
+        const routeIds = new Set(cabinetRoutes.map(r => String(apiField(r, 'maTuyen', 'MaTuyen') || '').trim()));
+        const cabinetLamps = lamps.filter(l => routeIds.has(String(apiField(l, 'maTuyen', 'MaTuyen') || '').trim()));
+        const lampIds = new Set(cabinetLamps.map(l => String(apiField(l, 'maDen', 'MaDen') || '').trim()));
+        const hasOpenAlert = alertList.some(a => {
+          if (Number(apiField(a, 'trangThaiXuLy', 'TrangThaiXuLy')) === 2) return false;
+          const aTu = String(apiField(a, 'maTu', 'MaTu') || '').trim();
+          const aTuyen = String(apiField(a, 'maTuyen', 'MaTuyen') || '').trim();
+          const aDen = String(apiField(a, 'maDen', 'MaDen') || '').trim();
+          return aTu === id || (aTuyen && routeIds.has(aTuyen)) || (aDen && lampIds.has(aDen));
+        });
+        const hasRouteFault = cabinetRoutes.some(r => Number(apiField(r, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 3);
+        const hasLampFault = cabinetLamps.some(l => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 3);
+        const hasFault = hasOpenAlert || hasRouteFault || hasLampFault;
 
-        devices.push({
+        const cabDevice = {
           id,
           code: id,
           type: 'Tủ điều khiển trung tâm',
@@ -876,15 +950,18 @@ document.addEventListener('DOMContentLoaded', () => {
           areaId,
           route: String(apiField(item, 'tenTu', 'TenTu') || ''),
           location: String(apiField(item, 'diaChi', 'DiaChi') || 'Chưa có vị trí'),
-          status: connected ? 'Hoạt động' : 'Mất kết nối',
-          statusClass: connected ? 'status-active' : 'status-lost',
+          hasFault,
+          status: hasFault ? (connected ? 'Sự cố' : 'Mất kết nối • Sự cố') : (connected ? 'Hoạt động' : 'Mất kết nối'),
+          statusClass: hasFault ? 'status-warning' : (connected ? 'status-active' : 'status-lost'),
           power: 'Chưa có dữ liệu giám sát',
           dim: connected ? 'Đã kết nối' : 'Mất kết nối',
           iconType: 'cabinet',
           updated: lastSeen ? new Date(lastSeen).toLocaleString('vi-VN') : '—',
           lat: readCoordinate(apiField(item, 'viDo', 'ViDo')),
           lng: readCoordinate(apiField(item, 'kinhDo', 'KinhDo'))
-        });
+        };
+        applyCabinetReading(cabDevice, latestCabReading.get(id));
+        devices.push(cabDevice);
       });
 
       const cabinetById = new Map(cabinets.map(item => [
@@ -899,12 +976,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const cabinet = cabinetById.get(String(apiField(route, 'maTu', 'MaTu') || '').trim());
         const areaId = String(apiField(cabinet, 'maKhuVuc', 'MaKhuVuc') || '').trim();
         const lampSt = Number(apiField(item, 'trangThaiHoatDong', 'TrangThaiHoatDong'));
-        const isActive = lampSt === 1;
         const dim = apiField(item, 'doSang', 'DoSang');
         const power = apiField(item, 'congSuat', 'CongSuat');
         const lastSeen = apiField(item, 'lanDoCuoi', 'LanDoCuoi');
 
-        devices.push({
+        const lampDevice = {
           id,
           code: id,
           type: String(apiField(item, 'loaiBongDen', 'LoaiBongDen') || 'Điểm đèn LED'),
@@ -920,31 +996,25 @@ document.addEventListener('DOMContentLoaded', () => {
           updated: lastSeen ? new Date(lastSeen).toLocaleString('vi-VN') : '—',
           lat: readCoordinate(apiField(item, 'viDo', 'ViDo')),
           lng: readCoordinate(apiField(item, 'kinhDo', 'KinhDo'))
-        });
+        };
+        applyLampReading(lampDevice, latestLampReading.get(id));
+        devices.push(lampDevice);
       });
 
       Object.keys(deviceDatabase).forEach(key => delete deviceDatabase[key]);
       devices.forEach(device => { deviceDatabase[device.id] = device; });
 
       renderMapNodes(devices);
-      const renderedRoutes = renderMapRoutes(routes);
+      renderMapRoutes(routes);
       bindNodeEvents();
-      updateTelemetryCounts(devices);
-
-      await Promise.all(devices.map(device =>
-        device.iconType === 'cabinet' ? enrichCabinetMetrics(device) : enrichLampMetrics(device)
-      ));
-
       updateTelemetryCounts(devices);
       applyMapFilters(false);
 
-      const selectedNode = document.querySelector('.map-node.selected');
-      if (selectedNode?.dataset.id && deviceDatabase[selectedNode.dataset.id]) {
-        displayDeviceDetail(selectedNode.dataset.id);
+      if (selectedDevice?.id && deviceDatabase[selectedDevice.id]) {
+        displayDeviceDetail(selectedDevice.id);
       }
-      console.info(`Đã tải ${devices.length} thiết bị hạ tầng từ Backend lên bản đồ.`);
-      if (routes.length > renderedRoutes) {
-        console.info(`${routes.length - renderedRoutes} tuyến chưa có GeoJSON; cần số hóa tuyến theo tim đường để hiển thị.`);
+      if (notifyRefresh) {
+        showToast(`Đã đồng bộ ${devices.length} thiết bị từ cơ sở dữ liệu.`, 'success');
       }
     } catch (error) {
       console.warn('Không tải được dữ liệu bản đồ từ API.', error);
@@ -993,8 +1063,10 @@ document.addEventListener('DOMContentLoaded', () => {
     btnToggleLayers.addEventListener('click', toggleSatellite);
   }
 
-  if (btnSwitchSatellite) {
-    btnSwitchSatellite.addEventListener('click', toggleSatellite);
+  if (btnRefreshMap) {
+    btnRefreshMap.addEventListener('click', () => {
+      loadMapInfrastructure(true);
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -1007,9 +1079,8 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      const isCab = (selectedDevice.type && selectedDevice.type.includes('Tủ')) || /^TC/i.test(selectedDevice.id);
-      if (isCab) {
-        window.location.href = `cabinets-detail.html?id=${encodeURIComponent(selectedDevice.id)}`;
+      if (selectedDevice.iconType === 'cabinet') {
+        window.location.href = `cabinets-detail.html?code=${encodeURIComponent(selectedDevice.id)}`;
       } else {
         window.location.href = `light-detail.html?id=${encodeURIComponent(selectedDevice.id)}`;
       }
@@ -1022,70 +1093,20 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast('Hãy chọn một thiết bị trước khi mở điều khiển.', 'warning');
         return;
       }
-
-      const isCab = (selectedDevice.type && selectedDevice.type.includes('Tủ')) || /^TC/i.test(selectedDevice.id);
-      if (isCab) {
-        window.location.href = `cabinets-detail.html?id=${encodeURIComponent(selectedDevice.id)}`;
-      } else {
-        window.location.href = `light-detail.html?id=${encodeURIComponent(selectedDevice.id)}`;
-      }
-    });
-  }
-
-  if (btnDispatchPatrol) {
-    btnDispatchPatrol.addEventListener('click', () => {
-      showToast('Chức năng điều phối đội hiện chưa được kết nối API.', 'warning');
+      window.location.href = 'control.html';
     });
   }
 
   // -------------------------------------------------------------------------
-  // 7. Topbar Popovers (Notifications & User Profile)
+  // 7. Topbar Notifications Mark All Read
   // -------------------------------------------------------------------------
-  function closeAllPopovers() {
-    notificationDropdown?.classList.remove('active');
-    userDropdown?.classList.remove('active');
-  }
-
-  if (btnNotifications) {
-    btnNotifications.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const isOpen = notificationDropdown.classList.contains('active');
-      closeAllPopovers();
-      if (!isOpen) notificationDropdown.classList.add('active');
-    });
-  }
-
   if (btnMarkAllRead) {
     btnMarkAllRead.addEventListener('click', (e) => {
       e.stopPropagation();
-      const dot = document.querySelector('.notification-badge-dot');
-      if (dot) dot.style.display = 'none';
-      const unreads = document.querySelectorAll('.notification-item.unread');
-      unreads.forEach(i => i.classList.remove('unread'));
-      const headerTitle = document.querySelector('.dropdown-header strong');
-      if (headerTitle) headerTitle.textContent = 'Thông báo mới (0)';
+      if (notiBadgeDot) notiBadgeDot.style.display = 'none';
+      document.querySelectorAll('.notification-item.unread').forEach(i => i.classList.remove('unread'));
+      if (notiDropdownHeader) notiDropdownHeader.textContent = 'Thông báo mới (0)';
       showToast('Đã đánh dấu đọc tất cả thông báo', 'success');
-    });
-  }
-
-  if (btnUserProfile) {
-    btnUserProfile.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const isOpen = userDropdown.classList.contains('active');
-      closeAllPopovers();
-      if (!isOpen) userDropdown.classList.add('active');
-    });
-  }
-
-  document.addEventListener('click', (e) => {
-    if (!e.target.closest('.notification-wrapper') && !e.target.closest('.user-profile-wrapper')) {
-      closeAllPopovers();
-    }
-  });
-
-  if (linkLogout) {
-    linkLogout.addEventListener('click', () => {
-      sessionStorage.removeItem('smartlight_user_session');
     });
   }
 

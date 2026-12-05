@@ -54,36 +54,28 @@
          ========================================================================== -->
     <div class="hes-tracking-kpi-grid">
         <!-- Card 1: CẢNH BÁO NGHIÊM TRỌNG -->
-        <div class="hes-tracking-kpi-card kpi-accent-red">
+        <div class="hes-tracking-kpi-card kpi-accent-red" onclick="openAlertCatalogModal('critical')" style="cursor: pointer;" title="Bấm để xem danh sách các lỗi nghiêm trọng">
             <div>
                 <div class="hes-kpi-title">CẢNH BÁO NGHIÊM TRỌNG</div>
                 <div class="hes-kpi-val-row">
                     <div class="hes-kpi-number-wrap">
-                        <span class="hes-kpi-big-num">03</span>
+                        <span class="hes-kpi-big-num">0</span>
                         <span class="hes-kpi-badge badge-kpi-red">Chưa xử lý</span>
                     </div>
                 </div>
             </div>
-            <div style="display: flex; justify-content: space-between; font-size: 11px; color: #64748B;">
-                <span>Mất nguồn AC, Đứt cáp, Ngắt CB</span>
-                <strong style="color: #DC2626;">Priority 1</strong>
-            </div>
         </div>
 
         <!-- Card 2: CẢNH BÁO VỪA & NHẸ -->
-        <div class="hes-tracking-kpi-card kpi-accent-blue">
+        <div class="hes-tracking-kpi-card kpi-accent-blue" onclick="openAlertCatalogModal('warning')" style="cursor: pointer;" title="Bấm để xem danh sách các cảnh báo vừa và nhẹ">
             <div>
                 <div class="hes-kpi-title">CẢNH BÁO VỪA &amp; NHẸ</div>
                 <div class="hes-kpi-val-row">
                     <div class="hes-kpi-number-wrap">
-                        <span class="hes-kpi-big-num">07</span>
+                        <span class="hes-kpi-big-num">0</span>
                         <span class="hes-kpi-badge badge-kpi-blue">Cần kiểm tra</span>
                     </div>
                 </div>
-            </div>
-            <div style="display: flex; justify-content: space-between; font-size: 11px; color: #64748B;">
-                <span>Nhiệt độ Driver &gt; 75°C, Quá dòn...</span>
-                <strong style="color: #0284C7;">Priority 2</strong>
             </div>
         </div>
 
@@ -93,13 +85,10 @@
                 <div class="hes-kpi-title">ĐÃ KHẮC PHỤC / XÁC NHẬN</div>
                 <div class="hes-kpi-val-row">
                     <div class="hes-kpi-number-wrap">
-                        <span class="hes-kpi-big-num">52</span>
+                        <span class="hes-kpi-big-num">0</span>
                         <span class="hes-kpi-badge badge-kpi-green">Hôm nay</span>
                     </div>
                 </div>
-            </div>
-            <div style="font-size: 11px; color: #64748B;">
-                Khắc phục tự động &amp; Hiện trường: <strong>91.2% OK</strong>
             </div>
         </div>
 
@@ -109,14 +98,10 @@
                 <div class="hes-kpi-title">TỔNG SỰ KIỆN GHI NHẬN</div>
                 <div class="hes-kpi-val-row">
                     <div class="hes-kpi-number-wrap">
-                        <span class="hes-kpi-big-num">148</span>
+                        <span class="hes-kpi-big-num">0</span>
                         <span class="hes-kpi-badge badge-kpi-blue">24h qua</span>
                     </div>
                 </div>
-            </div>
-            <div style="display: flex; justify-content: space-between; font-size: 11px; color: #64748B;">
-                <span>Telemetry, Lệnh điều khiển, Hệ...</span>
-                <strong style="color: #2563EB;">Audit Ready</strong>
             </div>
         </div>
     </div>
@@ -196,17 +181,17 @@
         <div class="hes-table-toolbar">
             <div class="hes-table-title-group">
                 <h3 class="hes-card-title" style="font-size: 14px;">DANH SÁCH CHI TIẾT CẢNH BÁO</h3>
-                <span class="hes-badge-primary-top" style="background-color: #2563EB; color: #FFFFFF; border: none;">148 Records</span>
+                <span class="hes-badge-primary-top" id="alarmRecordCountBadge" style="background-color: #2563EB; color: #FFFFFF; border: none;">0 cảnh báo</span>
             </div>
             <div style="display: flex; align-items: center; gap: 14px; font-size: 12px; font-weight: 600;">
                 <span style="display: inline-flex; align-items: center; gap: 4px; color: #DC2626;">
-                    <span style="width: 7px; height: 7px; border-radius: 50%; background-color: #DC2626;"></span> Khẩn cấp (3)
+                    <span style="width: 7px; height: 7px; border-radius: 50%; background-color: #DC2626;"></span> Khẩn cấp (<span id="alarmCountCrit">0</span>)
                 </span>
                 <span style="display: inline-flex; align-items: center; gap: 4px; color: #2563EB;">
-                    <span style="width: 7px; height: 7px; border-radius: 50%; background-color: #2563EB;"></span> Cảnh báo (7)
+                    <span style="width: 7px; height: 7px; border-radius: 50%; background-color: #2563EB;"></span> Cảnh báo (<span id="alarmCountWarn">0</span>)
                 </span>
                 <span style="display: inline-flex; align-items: center; gap: 4px; color: #16A34A;">
-                    <span style="width: 7px; height: 7px; border-radius: 50%; background-color: #16A34A;"></span> Thông thường (138)
+                    <span style="width: 7px; height: 7px; border-radius: 50%; background-color: #16A34A;"></span> Thông tin (<span id="alarmCountInfo">0</span>)
                 </span>
             </div>
         </div>
@@ -226,184 +211,25 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <!-- Hàng 1 (Đang chọn) -->
-                    <tr class="selected-row" id="row_ALM_089" onclick="selectAlarmRow('ALM_20241024_089', 'TCS-03 (Trần Hưng Đạo)', 'TCS_03/D_02', '0.0 V (Mất pha)', '0.0 V (Mất pha)', '224.5 V (Bình thường)', '142 mA (> Ngưỡng 30mA)', 'Tủ TCS-03 - Nút giao Trần Hưng Đạo x Hàm Nghi', '10.7684° N, 106.6900° E', '84982001928', '16:30 24/10/2024', this)">
-                        <td style="text-align: center; font-weight: 600;">01</td>
-                        <td>
-                            <div style="font-weight: 700;">14:31:18</div>
-                            <div style="font-size: 11px; color: #64748B;">24/10/2024</div>
-                        </td>
-                        <td class="hes-col-code" style="color: #2563EB;">ALM_20241024_089</td>
-                        <td style="text-align: center;"><span class="badge-sev-crit">NGHIÊM TRỌNG</span></td>
-                        <td>
-                            <div style="font-weight: 700; color: #0F172A;">TCS-03 (Trần Hưng Đạo)</div>
-                            <div style="font-size: 11px; color: #64748B;">Substation-Kiosk 645</div>
-                        </td>
-                        <td>
-                            <div style="color: #DC2626; font-weight: 700;">Mất nguồn AC 220V ngõ vào (Pha A &amp; Pha B = 0V)</div>
-                            <div style="font-size: 11.5px; color: #475569; margin-top: 2px;">CB nhánh rò chống giật ELCB kích hoạt dây tải động lúc 14:31:12</div>
-                        </td>
-                        <td style="text-align: center;">
-                            <span class="badge-status-sent" style="color: #2563EB;">
-                                <span class="hes-status-dot-inline" style="background-color: #2563EB;"></span>
-                                Chờ xác nhận
-                            </span>
-                        </td>
-                        <td style="text-align: center;">
-                            <div style="display: flex; align-items: center; justify-content: center; gap: 6px;">
-                                <button type="button" class="hes-table-view-btn" title="Chi tiết"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></button>
-                                <button type="button" class="hes-btn-action-fix" onclick="event.stopPropagation(); alert('Điều động khẩn cấp KTV tới tủ TCS-03!')">Xử lý ngay</button>
-                            </div>
-                        </td>
-                    </tr>
-
-                    <!-- Hàng 2 -->
-                    <tr id="row_ALM_088" onclick="selectAlarmRow('ALM_20241024_088', 'DD_07 (Nhánh Lê Lợi)', 'DD_07/LED_01', '224.2 V', '223.8 V', '224.0 V', '12 mA (An toàn)', 'Điểm đèn DD_07 - Đường Lê Lợi, Quận 1', '10.7720° N, 106.6980° E', 'LoRa Mesh Hop 1', '15:00 24/10/2024', this)">
-                        <td style="text-align: center; font-weight: 600;">02</td>
-                        <td>
-                            <div style="font-weight: 700;">14:28:05</div>
-                            <div style="font-size: 11px; color: #64748B;">24/10/2024</div>
-                        </td>
-                        <td class="hes-col-code">ALM_20241024_088</td>
-                        <td style="text-align: center;"><span class="badge-sev-warn">● CẢNH BÁO</span></td>
-                        <td>
-                            <div style="font-weight: 700; color: #0F172A;">DD_07 (Nhánh Lê Lợi)</div>
-                            <div style="font-size: 11px; color: #64748B;">LED Luminaire 150W</div>
-                        </td>
-                        <td>
-                            <div style="font-weight: 600; color: #0F172A;">Nhiệt độ chip LED 78°C (Vượt ngưỡng an toàn 75°C)</div>
-                            <div style="font-size: 11.5px; color: #64748B; margin-top: 2px;">Tự động giảm dimmer xuống 60% để giải nhiệt</div>
-                        </td>
-                        <td style="text-align: center;">
-                            <span class="badge-status-sent">
-                                <span class="hes-status-dot-inline" style="background-color: #2563EB;"></span>
-                                Đang xử lý
-                            </span>
-                        </td>
-                        <td style="text-align: center;">
-                            <div style="display: flex; align-items: center; justify-content: center; gap: 6px;">
-                                <button type="button" class="hes-table-view-btn" title="Chi tiết"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></button>
-                                <button type="button" class="hes-btn-action-outline" onclick="event.stopPropagation(); alert('Mở điều khiển đèn DD_07!')">Điều khiển</button>
-                            </div>
-                        </td>
-                    </tr>
-
-                    <!-- Hàng 3 -->
-                    <tr id="row_ALM_087" onclick="selectAlarmRow('ALM_20241024_087', 'TCS-01 (Tủ Lê Lợi)', 'TCS_01/MAIN', '185.0 V (Sụt áp)', '224.0 V', '226.0 V', '18 mA (An toàn)', 'Tủ nguồn trung tâm 3P-100A Lê Lợi', '10.7735° N, 106.7001° E', '84982001920', '15:30 24/10/2024', this)">
-                        <td style="text-align: center; font-weight: 600;">03</td>
-                        <td>
-                            <div style="font-weight: 700;">14:15:40</div>
-                            <div style="font-size: 11px; color: #64748B;">24/10/2024</div>
-                        </td>
-                        <td class="hes-col-code">ALM_20241024_087</td>
-                        <td style="text-align: center;"><span class="badge-sev-warn">● CẢNH BÁO</span></td>
-                        <td>
-                            <div style="font-weight: 700; color: #0F172A;">TCS-01 (Tủ Lê Lợi)</div>
-                            <div style="font-size: 11px; color: #64748B;">Tủ nguồn trung tâm 3P-100A</div>
-                        </td>
-                        <td>
-                            <div style="font-weight: 600; color: #0F172A;">Điện áp pha A sụt giảm còn 185V (Tiêu chuẩn &gt; 198V)</div>
-                            <div style="font-size: 11.5px; color: #64748B; margin-top: 2px;">Lệch pha: Ua=185V, Ub=224V, Uc=226V, CosPhi = 0.88</div>
-                        </td>
-                        <td style="text-align: center;">
-                            <span class="badge-status-ack">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                                Đã xác nhận
-                            </span>
-                        </td>
-                        <td style="text-align: center;">
-                            <div style="display: flex; align-items: center; justify-content: center; gap: 6px;">
-                                <button type="button" class="hes-table-view-btn" title="Chi tiết"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></button>
-                                <button type="button" class="hes-btn-action-outline" onclick="event.stopPropagation(); alert('Mở điều khiển tủ TCS-01!')">Điều khiển</button>
-                            </div>
-                        </td>
-                    </tr>
-
-                    <!-- Hàng 4 -->
-                    <tr id="row_ALM_084" onclick="selectAlarmRow('ALM_20241024_084', 'Gateway-Port8088', 'GW_HES_01', 'Offline', 'Offline', 'Offline', '--', 'HES Gateway Server Hub - Port 8088', '10.7750° N, 106.7020° E', '4G LTE Cat 4', 'Đang kết nối lại', this)">
-                        <td style="text-align: center; font-weight: 600;">04</td>
-                        <td>
-                            <div style="font-weight: 700;">13:58:22</div>
-                            <div style="font-size: 11px; color: #64748B;">24/10/2024</div>
-                        </td>
-                        <td class="hes-col-code">ALM_20241024_084</td>
-                        <td style="text-align: center;"><span class="badge-sev-crit">NGHIÊM TRỌNG</span></td>
-                        <td>
-                            <div style="font-weight: 700; color: #0F172A;">Gateway-Port8088</div>
-                            <div style="font-size: 11px; color: #64748B;">Ethernet / 4G LTE Cat 4</div>
-                        </td>
-                        <td>
-                            <div style="color: #DC2626; font-weight: 700;">Mất tín hiệu kết nối TCP/IP socket vượt quá 5 phút</div>
-                            <div style="font-size: 11.5px; color: #475569; margin-top: 2px;">IP: 192.168.1.144 - HES Socket Timeout sau 3 lần retry SYN-ACK</div>
-                        </td>
-                        <td style="text-align: center;">
-                            <span class="badge-status-sent">
-                                <span class="hes-status-dot-inline" style="background-color: #2563EB;"></span>
-                                Đang xử lý
-                            </span>
-                        </td>
-                        <td style="text-align: center;">
-                            <div style="display: flex; align-items: center; justify-content: center; gap: 6px;">
-                                <button type="button" class="hes-table-view-btn" title="Chi tiết"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></button>
-                                <button type="button" class="hes-btn-action-ping" onclick="event.stopPropagation(); alert('Đang ping gói tin ICMP tới Gateway Port 8088...')">Ping lại</button>
-                            </div>
-                        </td>
-                    </tr>
-
-                    <!-- Hàng 5 -->
-                    <tr id="row_EVT_045" onclick="selectAlarmRow('EVT_20241024_045', 'AutoScheduler Engine', 'JOB_DAEMON_34', '225.0 V', '224.2 V', '224.8 V', '14 mA', 'Hệ thống tự động điều khiển phụ tải chiếu sáng', 'Server Localhost', 'Daemon Service', 'Hoàn tất', this)">
-                        <td style="text-align: center; font-weight: 600;">05</td>
-                        <td>
-                            <div style="font-weight: 700;">13:30:00</div>
-                            <div style="font-size: 11px; color: #64748B;">24/10/2024</div>
-                        </td>
-                        <td class="hes-col-code">EVT_20241024_045</td>
-                        <td style="text-align: center;"><span class="badge-sev-info">● THÔNG TIN</span></td>
-                        <td>
-                            <div style="font-weight: 700; color: #0F172A;">AutoScheduler Engine</div>
-                            <div style="font-size: 11px; color: #64748B;">Job Daemon v3.4</div>
-                        </td>
-                        <td>
-                            <div style="font-weight: 600; color: #0F172A;">Thực thi lịch trình bật bóng tiết kiệm ban chiều theo độ rọi LDR (&lt; 25 Lux)</div>
-                            <div style="font-size: 11.5px; color: #64748B; margin-top: 2px;">Kích hoạt 18 tủ trạm, tổng công suất điều khiển: 42.6 kW</div>
-                        </td>
-                        <td style="text-align: center;">
-                            <span class="badge-status-ack" style="background-color: #ECFDF5; color: #059669;">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                                Hoàn tất
-                            </span>
-                        </td>
-                        <td style="text-align: center;">
-                            <div style="display: flex; align-items: center; justify-content: center; gap: 6px;">
-                                <button type="button" class="hes-table-view-btn" title="Chi tiết"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></button>
-                                <button type="button" class="hes-btn-action-outline" onclick="event.stopPropagation(); alert('Mở chi tiết nhật ký Event Log!')">Xem Log</button>
-                            </div>
-                        </td>
+                    <tr>
+                        <td colspan="8" style="text-align: center; color: #94A3B8; padding: 24px;">Đang tải danh sách cảnh báo từ dbSmartLight...</td>
                     </tr>
                 </tbody>
             </table>
         </div>
 
         <div class="hes-table-footer-row">
-            <div class="hes-footer-info">
-                Hiển thị 1 - 5 trên 148 mục cảnh báo &nbsp;|&nbsp; Phân trang SQL: <code>OFFSET 0 ROWS FETCH NEXT 5 ROWS ONLY</code>
+            <div class="hes-footer-info" id="alarmFooterInfo">
+                Đang đồng bộ danh sách cảnh báo...
             </div>
-            <div class="hes-pagination">
-                <button type="button" class="hes-page-nav">&vert;&lt;</button>
-                <button type="button" class="hes-page-nav">&lt;</button>
-                <button type="button" class="hes-page-num active">1</button>
-                <button type="button" class="hes-page-num">2</button>
-                <button type="button" class="hes-page-num">3</button>
-                <button type="button" class="hes-page-nav">&gt;</button>
-                <button type="button" class="hes-page-nav">&gt;&vert;</button>
-            </div>
+            <div class="hes-pagination" id="alarmPagination"></div>
         </div>
     </div>
 
     <!-- ==========================================================================
-         E. HÀNG 4: CHI TIẾT CẢNH BÁO ĐANG CHỌN (ALARM DETAILS & AUDIT LOG)
+         E. HÀNG 4: CHI TIẾT CẢNH BÁO ĐANG CHỌN (CHỈ HIỆN KHI NGƯỜI DÙNG CHỌN 1 DÒNG)
          ========================================================================== -->
-    <div class="hes-cmd-detail-card">
+    <div class="hes-cmd-detail-card" id="alarmDetailCard" style="display: none;">
         <div class="hes-cmd-detail-header">
             <div class="hes-cmd-detail-title-group">
                 <svg viewBox="0 0 24 24">
@@ -412,149 +238,87 @@
                     <line x1="12" y1="17" x2="12.01" y2="17"></line>
                 </svg>
                 <h3 class="hes-cmd-detail-title">
-                    CHI TIẾT CẢNH BÁO ĐANG CHỌN: <span class="badge-sev-crit" id="detailAlarmCode">ALM_20241024_089</span>
-                    <span style="font-weight: 500; font-size: 12px; color: #64748B; margin-left: 6px;" id="detailNodeId">Node ID: TCS_03/D_02</span>
+                    CHI TIẾT CẢNH BÁO: <span class="badge-sev-crit" id="detailAlarmCode">--</span>
+                    <span style="font-weight: 500; font-size: 12px; color: #64748B; margin-left: 6px;" id="detailNodeId">--</span>
                 </h3>
             </div>
-            <div style="font-size: 12px; color: #64748B; font-weight: 600;">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2.5" style="vertical-align: middle; margin-right: 4px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                NHẬT KÝ XỬ LÝ (AUDIT LOG) &nbsp;&bull;&nbsp; <strong style="color: #2563EB;">SQL Transaction Safe</strong>
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <span id="detailAlarmStatusBadge" class="badge-status-waiting">--</span>
+                <button type="button" class="hes-btn-comm-action" onclick="closeAlertDetail()" style="padding: 4px 10px;">Đóng</button>
             </div>
         </div>
 
         <div class="hes-alarm-detail-grid">
-            <!-- Cột trái: Giá trị cảm biến & Sơ đồ vị trí -->
+            <!-- Cột trái: Thông tin sự cố & thông số đo gần nhất -->
             <div>
-                <!-- Subcard 1: Giá trị cảm biến tại thời điểm lỗi -->
                 <div class="hes-alarm-sub-card">
-                    <div class="hes-alarm-sub-title">GIÁ TRỊ CẢM BIẾN TẠI THỜI ĐIỂM LỖI</div>
-                    <div class="hes-sensor-param-row">
-                        <span class="hes-sensor-param-lbl">Điện áp Pha A (Ua):</span>
-                        <span class="hes-sensor-param-val danger" id="valDetailUa">0.0 V (Mất pha)</span>
-                    </div>
-                    <div class="hes-sensor-param-row">
-                        <span class="hes-sensor-param-lbl">Điện áp Pha B (Ub):</span>
-                        <span class="hes-sensor-param-val danger" id="valDetailUb">0.0 V (Mất pha)</span>
-                    </div>
-                    <div class="hes-sensor-param-row">
-                        <span class="hes-sensor-param-lbl">Điện áp Pha C (Uc):</span>
-                        <span class="hes-sensor-param-val" id="valDetailUc">224.5 V (Bình thường)</span>
-                    </div>
-                    <div class="hes-sensor-param-row">
-                        <span class="hes-sensor-param-lbl">Dòng rò tiếp địa (In):</span>
-                        <span class="hes-sensor-param-val danger" id="valDetailIn">142 mA (&gt; Ngưỡng 30mA)</span>
+                    <div class="hes-alarm-sub-title">THÔNG TIN CẢNH BÁO</div>
+                    <div class="hes-comm-kv-grid">
+                        <div class="hes-comm-kv-item">
+                            <span>Đối tượng / Tủ liên quan</span>
+                            <strong id="detailSubstationName">--</strong>
+                        </div>
+                        <div class="hes-comm-kv-item">
+                            <span>Thời gian phát sinh</span>
+                            <strong id="detailOccurredAt">--</strong>
+                        </div>
+                        <div class="hes-comm-kv-item" style="grid-column: 1 / -1;">
+                            <span>Nội dung cảnh báo</span>
+                            <strong id="detailContent">--</strong>
+                        </div>
+                        <div class="hes-comm-kv-item">
+                            <span>Trạng thái &amp; Thời gian xử lý</span>
+                            <strong id="detailEta">--</strong>
+                        </div>
+                        <div class="hes-comm-kv-item">
+                            <span>Ghi chú xử lý hiện tại</span>
+                            <strong id="detailSim">--</strong>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Subcard 2: Vị trí & Cấu hình trạm -->
-                <div class="hes-alarm-sub-card">
-                    <div class="hes-alarm-sub-title">VỊ TRÍ &amp; CẤU HÌNH TRẠM</div>
-                    <div style="font-weight: 700; color: #0F172A; font-size: 13px; margin-bottom: 4px;" id="detailSubstationName">
-                        Tủ TCS-03 - Nút giao Trần Hưng Đạo x Hàm Nghi
-                    </div>
-                    <div style="font-size: 11.5px; color: #64748B; margin-bottom: 2px;">
-                        Tọa độ GPS: <span id="detailGps">10.7684° N, 106.6900° E</span>
-                    </div>
-                    <div style="font-size: 11.5px; color: #64748B; margin-bottom: 6px;">
-                        Sim 4G Viettel IoT: <span id="detailSim">84982001928</span>
-                    </div>
-                    <div style="font-size: 12px; color: #0F172A;">
-                        Dự kiến phục hồi: <strong style="color: #2563EB;" id="detailEta">16:30 24/10/2024</strong>
-                    </div>
-                </div>
-
-                <!-- Subcard 3: Sơ đồ vị trí sự cố trên tuyến & Điểm ngắt mạch -->
-                <div class="hes-alarm-sub-card">
-                    <div class="hes-alarm-sub-title">
-                        <span>SƠ ĐỒ VỊ TRÍ SỰ CỐ TRÊN TUYẾN &amp; ĐIỂM NGẮT MẠCH</span>
-                        <span style="font-size: 10px; font-weight: 500; text-transform: none; color: #64748B;">GIS Map: District 1 Grid #14</span>
-                    </div>
-                    <div class="hes-gis-map-box">
-                        <div class="hes-gis-alert-banner">
-                            <div>
-                                <div style="color: #DC2626; font-weight: 800; font-size: 12px; display: flex; align-items: center; gap: 4px;">
-                                    <span style="width: 8px; height: 8px; border-radius: 50%; background-color: #DC2626;"></span>
-                                    SỰ CỐ ĐOẠN DÂY TỦ TCS-03
-                                </div>
-                                <div style="font-size: 10.5px; color: #475569; margin-top: 2px;">
-                                    Khóa liên động tự trạm để đảm bảo an toàn điện
-                                </div>
-                            </div>
-                            <button type="button" class="hes-btn-open-gis" onclick="alert('Đang mở bản đồ GIS không gian lưới chiếu sáng...')">Mở bản đồ GIS</button>
+                <div class="hes-alarm-sub-card" style="margin-bottom: 0;">
+                    <div class="hes-alarm-sub-title">THÔNG SỐ ĐO GẦN NHẤT TỪ THIẾT BỊ</div>
+                    <div class="hes-comm-kv-grid">
+                        <div class="hes-comm-kv-item">
+                            <span>Điện áp Pha A (Ua)</span>
+                            <strong id="valDetailUa">--</strong>
+                        </div>
+                        <div class="hes-comm-kv-item">
+                            <span>Điện áp Pha B (Ub)</span>
+                            <strong id="valDetailUb">--</strong>
+                        </div>
+                        <div class="hes-comm-kv-item">
+                            <span>Điện áp Pha C (Uc)</span>
+                            <strong id="valDetailUc">--</strong>
+                        </div>
+                        <div class="hes-comm-kv-item">
+                            <span>Nhiệt độ LED</span>
+                            <strong id="valDetailIn">--</strong>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Cột phải: Nhật ký xử lý (Audit Log) & Form ghi nhận -->
+            <!-- Cột phải: Ghi nhận xử lý lưu dbo.CanhBao -->
             <div>
-                <!-- Timeline các sự kiện xử lý -->
-                <div class="hes-alarm-sub-card">
-                    <div class="hes-timeline-list" style="padding-left: 24px;">
-                        <!-- Bước 1 -->
-                        <div class="hes-timeline-step">
-                            <div class="hes-step-icon step-create" style="width: 20px; height: 20px; left: -24px;">
-                                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-                            </div>
-                            <div class="hes-step-head">
-                                <span class="hes-step-time" style="color: #DC2626;">[14:31:18] Tự động phát hiện</span>
-                            </div>
-                            <div class="hes-step-desc">
-                                Core Telemetry Engine ghi nhận tín hiệu sụt áp rò rỉ rơ le tiếp địa vượt ngưỡng 30mA.
-                            </div>
-                        </div>
+                <div class="hes-audit-form-box" style="margin-top: 0;">
+                    <div class="hes-audit-form-title">CẬP NHẬT TRẠNG THÁI &amp; GHI CHÚ XỬ LÝ</div>
 
-                        <!-- Bước 2 -->
-                        <div class="hes-timeline-step">
-                            <div class="hes-step-icon step-send" style="width: 20px; height: 20px; left: -24px;">
-                                <svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
-                            </div>
-                            <div class="hes-step-head">
-                                <span class="hes-step-time" style="color: #2563EB;">[14:32:00] Hệ thống gửi cảnh báo</span>
-                            </div>
-                            <div class="hes-step-desc">
-                                Gửi tin nhắn SMS cảnh báo và thông báo SCADA Push tới Tổ kỹ thuật Đội Chiếu sáng Quận 1.
-                            </div>
-                        </div>
-
-                        <!-- Bước 3 -->
-                        <div class="hes-timeline-step">
-                            <div class="hes-step-icon step-ack" style="width: 20px; height: 20px; left: -24px;">
-                                <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                            </div>
-                            <div class="hes-step-head">
-                                <span class="hes-step-time" style="color: #059669;">[14:35:10] Admin (KTV Nguyễn Văn Nam)</span>
-                            </div>
-                            <div class="hes-step-desc">
-                                Đã xác nhận tiếp nhận thông tin cảnh báo. Đang xuất lệnh điều động xe gắn kiểm tra tủ trạm.
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Form Ghi nhận xử lý & cập nhật nhật ký kỹ thuật -->
-                <div class="hes-audit-form-box">
-                    <div class="hes-audit-form-title">GHI NHẬN XỬ LÝ &amp; CẬP NHẬT NHẬT KÝ KỸ THUẬT</div>
-                    
-                    <div style="font-size: 11.5px; font-weight: 600; color: #475569; margin-bottom: 4px;">Hành động:</div>
-                    <select class="hes-filter-select" id="auditActionSelect">
-                        <option value="1">Điều động kỹ thuật hiện trường kiểm tra</option>
-                        <option value="2">Khóa tạm thời lộ nhánh cấp nguồn</option>
-                        <option value="3">Reset rơ le chống rò từ xa qua Modbus</option>
-                        <option value="4">Đóng CB nguồn cưỡng bức</option>
+                    <div style="font-size: 11.5px; font-weight: 600; color: #475569; margin-bottom: 4px;">Trạng thái mới:</div>
+                    <select class="hes-filter-select" id="auditActionSelect" style="margin-bottom: 10px;">
+                        <option value="2">Đã xử lý (Hoàn tất)</option>
+                        <option value="1">Đang xử lý</option>
                     </select>
 
-                    <textarea class="hes-audit-textarea" id="auditNotes" placeholder="Nhập ghi chú kỹ thuật (VD: Cử KTV Trần Bảo kiểm tra tiếp điểm CB chống rò tủ TCS-03)..."></textarea>
+                    <div style="font-size: 11.5px; font-weight: 600; color: #475569; margin-bottom: 4px;">Ghi chú xử lý:</div>
+                    <textarea class="hes-audit-textarea" id="auditNotes" placeholder="Nhập ghi chú xử lý sự cố để lưu vào dbo.CanhBao..."></textarea>
 
                     <div class="hes-audit-footer-actions">
-                        <label class="hes-audit-checkbox">
-                            <input type="checkbox" id="chkAuditLogSql" checked="checked" />
-                            <span>Lưu Audit Log vào CSDL SQL</span>
-                        </label>
-
+                        <span style="font-size: 11px; color: #64748B;">Lưu trực tiếp vào bảng <code>dbo.CanhBao</code></span>
                         <button type="button" class="hes-btn-save-audit" onclick="saveAuditLog()">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-                            <span>Lưu biên bản xử lý</span>
+                            <span>Lưu xử lý</span>
                         </button>
                     </div>
                 </div>
@@ -563,26 +327,26 @@
     </div>
 
     <!-- ==========================================================================
-         F. DẢI TRẠNG THÁI SCADA CHUẨN
+         F. MODAL DANH SÁCH LỖI THEO MỨC ĐỘ (KHI CLICK VÀO THẺ NGHIÊM TRỌNG / VỪA & NHẸ)
          ========================================================================== -->
-    <div class="hes-bottom-status-strip">
-        <div class="hes-bottom-status-left">
-            <span class="hes-status-dot-green"></span>
-            <span class="hes-engine-badge">Engine .NET 8.0</span>
-            <span class="hes-badge-arch" style="background-color: #ECFDF5; color: #059669;">RUNNING</span>
-            <span class="hes-gateway-text">HES Gateway Server v3.4.1 x64</span>
-        </div>
-        <div class="hes-bottom-status-middle">
-            <span>HES Service: Hoạt động liên tục (PID: 4092)</span>
-            <span class="hes-status-sep">&bull;</span>
-            <span>SQL Server: Đã kết nối (dbSmartLight)</span>
-            <span class="hes-status-sep">&bull;</span>
-            <span>TCP Server: Đang lắng nghe Port 8088 (3 Tủ Online)</span>
-            <span class="hes-status-sep">&bull;</span>
-            <span>Đồng bộ lần cuối: 14:32:05 24/10/2024</span>
-        </div>
-        <div class="hes-bottom-status-right">
-            <span class="hes-badge-ready">READY</span>
+    <div class="hes-modal-backdrop" id="alertCatalogModalBackdrop" onclick="if (event.target === this) closeAlertCatalogModal()">
+        <div class="hes-modal-dialog" style="max-width: 560px;">
+            <div class="hes-modal-header">
+                <svg viewBox="0 0 24 24" id="catalogModalIcon">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+                <h4 class="hes-modal-title" id="catalogModalTitle">DANH SÁCH CÁC LỖI</h4>
+            </div>
+            <div class="hes-modal-body">
+                <div id="catalogModalDesc" style="margin-bottom: 10px; color: #475569; font-size: 13px;"></div>
+                <ul id="catalogModalList" style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; color: #0F172A; font-size: 13px; line-height: 1.5;"></ul>
+            </div>
+            <div class="hes-modal-footer" style="display: flex; justify-content: flex-end; gap: 8px;">
+                <button type="button" class="hes-btn-comm-action" onclick="filterByCatalogSeverity()">Lọc danh sách theo nhóm này</button>
+                <button type="button" class="hes-btn-modal-confirm" onclick="closeAlertCatalogModal()">Đóng</button>
+            </div>
         </div>
     </div>
 </asp:Content>

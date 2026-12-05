@@ -36,12 +36,12 @@ public class KhuVucController : ControllerBase
         return Ok(item);
     }
 
-    // POST: api/KhuVuc (Chỉ Quản trị viên - Admin)
+    // POST: api/KhuVuc
     [HttpPost]
     public async Task<ActionResult<KhuVuc>> Create([FromBody] KhuVuc model)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN }, "Thêm mới khu vực chiếu sáng");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_AREAS, requireUpdate: true, "Thêm mới khu vực chiếu sáng");
         if (forbidden != null) return forbidden;
 
         if (string.IsNullOrWhiteSpace(model.MaKhuVuc))
@@ -69,12 +69,12 @@ public class KhuVucController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = model.MaKhuVuc }, model);
     }
 
-    // PUT: api/KhuVuc/KV001 (Chỉ Quản trị viên - Admin)
+    // PUT: api/KhuVuc/KV001
     [HttpPut("{id}")]
     public async Task<ActionResult<KhuVuc>> Update(string id, [FromBody] KhuVuc model)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN }, "Cập nhật thông tin khu vực chiếu sáng");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_AREAS, requireUpdate: true, "Cập nhật thông tin khu vực chiếu sáng");
         if (forbidden != null) return forbidden;
 
         var item = await _context.KhuVuc.FirstOrDefaultAsync(x => x.MaKhuVuc == id);
@@ -98,12 +98,12 @@ public class KhuVucController : ControllerBase
         return Ok(item);
     }
 
-    // DELETE: api/KhuVuc/KV001 (Chỉ Quản trị viên - Admin)
+    // DELETE: api/KhuVuc/KV001
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(string id)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN }, "Xóa khu vực chiếu sáng");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_AREAS, requireUpdate: true, "Xóa khu vực chiếu sáng");
         if (forbidden != null) return forbidden;
 
         var item = await _context.KhuVuc.FirstOrDefaultAsync(x => x.MaKhuVuc == id);

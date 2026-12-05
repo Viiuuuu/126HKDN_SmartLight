@@ -17,6 +17,28 @@ public static class RbacHelper
     public const int ROLE_OPERATOR = 2;   // Nhân viên vận hành
     public const int ROLE_TECHNICIAN = 3; // Nhân viên kỹ thuật
 
+    // Tên quyền chuẩn khớp cột QuyenHan.tenQuyenHan trong CSDL
+    public const string PERM_AREAS = "Quản lý khu vực";
+    public const string PERM_CABINETS = "Quản lý tủ chiếu sáng";
+    public const string PERM_ROUTES = "Quản lý tuyến chiếu sáng";
+    public const string PERM_LIGHTS = "Quản lý điểm đèn";
+    public const string PERM_USERS = "Quản lý người dùng";
+    public const string PERM_ALERTS = "Giám sát và cảnh báo";
+    public const string PERM_SCHEDULES = "Lịch vận hành";
+    public const string PERM_REPORTS = "Báo cáo thống kê";
+    public const string PERM_CONTROL = "Điều khiển thiết bị";
+
+    private static readonly SemaphoreSlim ControlSeedLock = new(1, 1);
+
+    public sealed class RolePermissionRecord
+    {
+        public int MaQuyenHan { get; init; }
+        public string TenQuyenHan { get; init; } = string.Empty;
+        public string? MoTa { get; init; }
+        public bool DuocXem { get; init; }
+        public bool DuocCapNhat { get; init; }
+    }
+
     public sealed class CallerContext
     {
         public NguoiDung? User { get; init; }
@@ -162,6 +184,192 @@ public static class RbacHelper
             var forbidden = new ObjectResult(new
             {
                 message = $"Vai trò [{caller.RoleName}] không có quyền thực hiện thao tác: {actionDescription}."
+            })
+            {
+                StatusCode = StatusCodes.Status403Forbidden
+            };
+            return (caller, forbidden);
+        }
+
+        return (caller, null);
+    }
+
+    /// <summary>
+    /// Đảm bảo quyền "Điều khiển thiết bị" tồn tại trong QuyenHan nếu CSDL được khởi tạo từ seed cũ.
+    /// Chỉ chèn 1 lần duy nhất khi dòng quyền chưa tồn tại, không ghi đè cấu hình Admin đã chỉnh sau đó.
+    /// </summary>
+    public static async Task EnsureControlPermissionSeededAsync(SmartLightDbContext db)
+    {
+        if (await db.QuyenHan.AsNoTracking().AnyAsync(q => q.TenQuyenHan == PERM_CONTROL && !q.DaXoa))
+        {
+            return;
+        }
+
+        await ControlSeedLock.WaitAsync();
+        try
+        {
+            if (await db.QuyenHan.AsNoTracking().AnyAsync(q => q.TenQuyenHan == PERM_CONTROL && !q.DaXoa))
+            {
+                return;
+            }
+
+            var existingDeleted = await db.QuyenHan.FirstOrDefaultAsync(q => q.TenQuyenHan == PERM_CONTROL);
+            QuyenHan controlPerm;
+            if (existingDeleted != null)
+            {
+                existingDeleted.DaXoa = false;
+                existingDeleted.NgayCapNhat = DateTime.Now;
+                controlPerm = existingDeleted;
+            }
+            else
+            {
+                controlPerm = new QuyenHan
+                {
+                    TenQuyenHan = PERM_CONTROL,
+                    MoTa = "Gửi lệnh bật, tắt, điều chỉnh độ sáng (DIM) tức thời tới tủ, tuyến, điểm đèn",
+                    DaXoa = false,
+                    NgayTao = DateTime.Now
+                };
+                db.QuyenHan.Add(controlPerm);
+            }
+
+            await db.SaveChangesAsync();
+
+            var defaultRoles = new[] { ROLE_ADMIN, ROLE_OPERATOR };
+            var existingRoleIds = await db.VaiTro.AsNoTracking()
+                .Where(r => !r.DaXoa && defaultRoles.Contains(r.MaVaiTro))
+                .Select(r => r.MaVaiTro)
+                .ToListAsync();
+
+            foreach (var roleId in existingRoleIds)
+            {
+                var hasMap = await db.VaiTroQuyenHan.AsNoTracking()
+                    .AnyAsync(vq => vq.MaVaiTro == roleId && vq.MaQuyenHan == controlPerm.MaQuyenHan);
+                if (!hasMap)
+                {
+                    db.VaiTroQuyenHan.Add(new VaiTroQuyenHan
+                    {
+                        MaVaiTro = roleId,
+                        MaQuyenHan = controlPerm.MaQuyenHan,
+                        DuocCapNhat = true
+                    });
+                }
+            }
+
+            await db.SaveChangesAsync();
+        }
+        finally
+        {
+            ControlSeedLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Lấy danh sách quyền thực tế của một vai trò từ CSDL (Quản trị viên luôn có toàn quyền).
+    /// </summary>
+    public static async Task<List<RolePermissionRecord>> GetRolePermissionsAsync(SmartLightDbContext db, int maVaiTro)
+    {
+        await EnsureControlPermissionSeededAsync(db);
+
+        if (maVaiTro == ROLE_ADMIN)
+        {
+            return await db.QuyenHan.AsNoTracking()
+                .Where(q => !q.DaXoa)
+                .OrderBy(q => q.MaQuyenHan)
+                .Select(q => new RolePermissionRecord
+                {
+                    MaQuyenHan = q.MaQuyenHan,
+                    TenQuyenHan = q.TenQuyenHan,
+                    MoTa = q.MoTa,
+                    DuocXem = true,
+                    DuocCapNhat = true
+                })
+                .ToListAsync();
+        }
+
+        return await (
+            from vq in db.VaiTroQuyenHan.AsNoTracking()
+            join q in db.QuyenHan.AsNoTracking() on vq.MaQuyenHan equals q.MaQuyenHan
+            where vq.MaVaiTro == maVaiTro && !q.DaXoa
+            orderby q.MaQuyenHan
+            select new RolePermissionRecord
+            {
+                MaQuyenHan = q.MaQuyenHan,
+                TenQuyenHan = q.TenQuyenHan,
+                MoTa = q.MoTa,
+                DuocXem = true,
+                DuocCapNhat = vq.DuocCapNhat
+            }
+        ).ToListAsync();
+    }
+
+    /// <summary>
+    /// Kiểm tra một vai trò có quyền Xem hoặc Cập nhật đối với tên quyền hạn trong VaiTro_QuyenHan hay không.
+    /// </summary>
+    public static async Task<bool> HasPermissionAsync(
+        SmartLightDbContext db,
+        int maVaiTro,
+        string permissionName,
+        bool requireUpdate = false)
+    {
+        if (maVaiTro == ROLE_ADMIN) return true;
+        if (maVaiTro <= 0 || string.IsNullOrWhiteSpace(permissionName)) return false;
+
+        if (string.Equals(permissionName, PERM_CONTROL, StringComparison.OrdinalIgnoreCase))
+        {
+            await EnsureControlPermissionSeededAsync(db);
+        }
+
+        var mapping = await (
+            from vq in db.VaiTroQuyenHan.AsNoTracking()
+            join q in db.QuyenHan.AsNoTracking() on vq.MaQuyenHan equals q.MaQuyenHan
+            where vq.MaVaiTro == maVaiTro && !q.DaXoa && q.TenQuyenHan == permissionName
+            select new { vq.DuocCapNhat }
+        ).FirstOrDefaultAsync();
+
+        if (mapping == null) return false;
+        return !requireUpdate || mapping.DuocCapNhat;
+    }
+
+    /// <summary>
+    /// Kiểm tra phân quyền chi tiết dựa trên bảng VaiTro_QuyenHan (Xem / Được cập nhật).
+    /// Quản trị viên luôn được phép toàn quyền.
+    /// </summary>
+    public static async Task<(CallerContext Caller, ActionResult? ForbiddenResult)> EnforcePermissionAsync(
+        SmartLightDbContext db,
+        HttpRequest request,
+        string permissionName,
+        bool requireUpdate,
+        string actionDescription,
+        bool requireAuth = false)
+    {
+        var caller = await ResolveCallerAsync(db, request, requireAuth);
+        if (caller.ErrorResult != null)
+        {
+            return (caller, caller.ErrorResult);
+        }
+
+        if (caller.User == null || caller.IsAdmin)
+        {
+            return (caller, null);
+        }
+
+        var allowed = await HasPermissionAsync(db, caller.MaVaiTro, permissionName, requireUpdate);
+        if (!allowed)
+        {
+            var levelLabel = requireUpdate ? "cập nhật/thực hiện" : "xem";
+            await LogActivityAsync(
+                db,
+                caller.User.MaNguoiDung,
+                "TRUY_CAP_TRAI_PHEP",
+                actionDescription,
+                caller.User.MaNguoiDung,
+                $"Từ chối quyền {levelLabel} [{permissionName}] ({actionDescription}) đối với vai trò {caller.RoleName}.",
+                0);
+
+            var forbidden = new ObjectResult(new
+            {
+                message = $"Vai trò [{caller.RoleName}] không có quyền {levelLabel} [{permissionName}] cho thao tác: {actionDescription}."
             })
             {
                 StatusCode = StatusCodes.Status403Forbidden

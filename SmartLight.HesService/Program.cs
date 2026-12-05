@@ -14,6 +14,7 @@ builder.Services.AddSingleton<TcpGatewayHostedService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<TcpGatewayHostedService>());
 builder.Services.AddSingleton<CommandDispatcherHostedService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<CommandDispatcherHostedService>());
+builder.Services.AddHostedService<ScheduleExecutorHostedService>();
 
 builder.Services.AddCors(options =>
 {

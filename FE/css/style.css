@@ -1760,3 +1760,136 @@ html[data-rbac-role="technician"] #btnBulkLockUsers,
 html[data-rbac-role="technician"] #btnSaveChanges {
   display: none !important;
 }
+
+/* --------------------------------------------------------------------------
+   Dashboard Cabinet Connection Overview (HES Style)
+   -------------------------------------------------------------------------- */
+.cabinets-overview-card {
+  margin-bottom: 24px;
+}
+
+.cab-icon-box {
+  background-color: #e0f2fe;
+  color: #0284c7;
+}
+
+.cab-summary-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cab-filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background-color: #f1f5f9;
+  padding: 4px;
+  border-radius: 10px;
+}
+
+.cab-filter-btn {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.cab-filter-btn:hover {
+  color: #0f172a;
+}
+
+.cab-filter-btn.active {
+  background-color: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.cab-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cab-pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: currentColor;
+  flex-shrink: 0;
+}
+
+.cab-badge-online {
+  background-color: #dcfce7;
+  color: #047857;
+}
+
+.cab-badge-offline {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+.cab-badge-fault {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.cab-power-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cab-power-on {
+  background-color: #e0edfa;
+  color: #0369a1;
+}
+
+.cab-power-off {
+  background-color: #f1f5f9;
+  color: #475569;
+}
+
+.cab-power-fault {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+.cab-code-cell {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 700;
+  color: #1d4ed8;
+  white-space: nowrap;
+}
+
+.cab-row {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.cab-row:hover {
+  background-color: #f8fafc;
+}
+
+.cab-conn-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}

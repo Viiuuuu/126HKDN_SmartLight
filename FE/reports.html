@@ -400,7 +400,7 @@
         <section class="visual-grid">
           <article class="chart-card card">
             <div class="card-heading">
-              <div><h2>Sản lượng tiêu thụ điện</h2><p>Sản lượng tiêu thụ (kWh) theo thời gian trong tuần</p></div>
+              <div><h2>Sản lượng tiêu thụ điện</h2><p id="energyChartSubtitle">Sản lượng tiêu thụ (kWh) theo 7 ngày gần nhất</p></div>
               <div class="chart-legend"><span><i class="legend-actual"></i>Thực tế</span><span><i class="legend-plan"></i>Kế hoạch</span></div>
             </div>
             <div class="line-chart-wrap"><svg id="energyChart" viewBox="0 0 600 230" role="img" aria-label="Biểu đồ sản lượng điện thực tế và kế hoạch trong 7 ngày"></svg></div>
@@ -450,8 +450,9 @@
     <form id="createReportForm">
       <div class="dialog-heading"><div><span class="dialog-eyebrow">Báo cáo mới</span><h2>Tạo báo cáo</h2></div><button id="btnCloseCreateDialog" type="button" aria-label="Đóng"><span class="material-symbols-outlined">close</span></button></div>
       <label>Tên báo cáo<input id="newReportName" required maxlength="90" placeholder="Ví dụ: Báo cáo vận hành tháng 12"></label>
-      <div class="dialog-fields"><label>Loại báo cáo<select id="newReportType"><option>Tổng hợp vận hành</option><option>Tiêu thụ điện năng</option><option>Sự cố thiết bị</option><option>Phân bổ khu vực</option></select></label><label>Định dạng<select id="newReportFormat"><option>PDF</option><option>XLSX</option></select></label></div>
-      <label>Khu vực<select id="newReportArea"><option value="Toàn thành phố">Toàn thành phố</option><option>Ba Đình</option><option>Hoàn Kiếm</option><option>Đống Đa</option><option>Cầu Giấy</option></select></label>
+      <div class="dialog-fields"><label>Loại báo cáo<select id="newReportType"><option>Tổng hợp vận hành</option><option>Tiêu thụ điện năng</option><option>Sự cố thiết bị</option><option>Phân bổ khu vực</option></select></label><label>Định dạng<select id="newReportFormat"><option value="CSV">CSV (Bảng tính Excel)</option><option value="PDF">PDF (Bản in / Lưu PDF)</option></select></label></div>
+      <div class="dialog-fields"><label>Từ ngày<input id="newReportFrom" type="date" required></label><label>Đến ngày<input id="newReportTo" type="date" required></label></div>
+      <label>Khu vực<select id="newReportArea"><option value="Toàn thành phố">Toàn thành phố</option></select></label>
       <div class="dialog-actions"><button class="button button-secondary" id="btnCancelCreateDialog" type="button">Hủy</button><button class="button button-primary" type="submit"><span class="material-symbols-outlined">add</span>Tạo báo cáo</button></div>
     </form>
   </dialog>

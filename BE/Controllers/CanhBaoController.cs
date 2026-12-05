@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using BE.Data;
 using BE.Models;
+using BE.Security;
 
 namespace BE.Controllers;
 
@@ -79,6 +80,10 @@ public class CanhBaoController : ControllerBase
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(long id, [FromBody] CanhBaoUpdateDto dto)
     {
+        var (_, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_ALERTS, requireUpdate: true, "Cập nhật trạng thái xử lý cảnh báo");
+        if (forbidden != null) return forbidden;
+
         var item = await _context.CanhBao.FirstOrDefaultAsync(x => x.MaCanhBao == id);
         if (item == null)
         {

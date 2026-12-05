@@ -338,38 +338,16 @@
                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
                 <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
               </svg>
-              <span class="notification-badge-dot"></span>
+              <span class="notification-badge-dot" style="display: none;"></span>
             </button>
 
             <!-- Notification Popover -->
             <div class="notification-dropdown" id="notificationDropdown">
               <div class="dropdown-header">
-                <strong>Thông báo mới (3)</strong>
+                <strong>Thông báo mới (0)</strong>
                 <button class="btn-text-subtle" id="btnMarkAllRead" type="button">Đọc tất cả</button>
               </div>
-              <ul class="dropdown-list">
-                <li class="notification-item unread">
-                  <span class="noti-indicator danger"></span>
-                  <div>
-                    <p class="noti-title">Sự cố điện áp Tuyến TL - 05</p>
-                    <small class="noti-time">12 phút trước</small>
-                  </div>
-                </li>
-                <li class="notification-item unread">
-                  <span class="noti-indicator warning"></span>
-                  <div>
-                    <p class="noti-title">Tủ CS - 07 cảnh báo mở cửa</p>
-                    <small class="noti-time">45 phút trước</small>
-                  </div>
-                </li>
-                <li class="notification-item">
-                  <span class="noti-indicator info"></span>
-                  <div>
-                    <p class="noti-title">Đồng bộ dữ liệu IoT Gateway thành công</p>
-                    <small class="noti-time">2 giờ trước</small>
-                  </div>
-                </li>
-              </ul>
+              <ul class="dropdown-list"></ul>
             </div>
           </div>
 
@@ -383,8 +361,8 @@
                 </svg>
               </div>
               <div class="user-meta">
-                <span class="user-name">Nguyễn Văn Minh</span>
-                <span class="user-role">Quản trị hệ thống</span>
+                <span class="user-name" id="topbarUserName">Đang tải...</span>
+                <span class="user-role">--</span>
               </div>
               <span class="user-action-icon">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -398,8 +376,8 @@
             <!-- User Menu Dropdown -->
             <div class="user-dropdown" id="userDropdown">
               <div class="user-dropdown-info">
-                <strong>Nguyễn Văn Minh</strong>
-                <small>quantri@smartlight.evncpc.vn</small>
+                <strong>--</strong>
+                <small>--</small>
               </div>
               <hr class="dropdown-divider">
               <a href="#profile" class="user-menu-item">
@@ -472,29 +450,27 @@
           </div>
 
           <div class="flex flex-wrap sm:flex-nowrap items-center gap-3">
-            <div class="relative min-w-[180px] flex-1 sm:flex-initial">
+            <div class="min-w-[180px] flex-1 sm:flex-initial">
               <select
                 id="filterRoleSelect"
-                class="w-full h-10 pl-3.5 pr-9 rounded-xl bg-white border border-surface-container-high text-xs font-medium text-on-surface-variant appearance-none focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 cursor-pointer transition-all"
+                class="w-full h-10 pl-3.5 pr-9 rounded-xl bg-white border border-surface-container-high text-xs font-medium text-on-surface-variant focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 cursor-pointer transition-all"
               >
                 <option value="all" selected>Tất cả vai trò</option>
                 <option value="Quản trị viên">Quản trị viên</option>
                 <option value="Nhân viên vận hành">Nhân viên vận hành</option>
                 <option value="Nhân viên kỹ thuật">Nhân viên kỹ thuật</option>
               </select>
-              <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[18px]">expand_more</span>
             </div>
 
-            <div class="relative min-w-[180px] flex-1 sm:flex-initial">
+            <div class="min-w-[180px] flex-1 sm:flex-initial">
               <select
                 id="filterStatusSelect"
-                class="w-full h-10 pl-3.5 pr-9 rounded-xl bg-white border border-surface-container-high text-xs font-medium text-on-surface-variant appearance-none focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 cursor-pointer transition-all"
+                class="w-full h-10 pl-3.5 pr-9 rounded-xl bg-white border border-surface-container-high text-xs font-medium text-on-surface-variant focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 cursor-pointer transition-all"
               >
                 <option value="all" selected>Tất cả trạng thái</option>
                 <option value="Hoạt động">Hoạt động</option>
                 <option value="Tạm khóa">Tạm khóa</option>
               </select>
-              <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[18px]">expand_more</span>
             </div>
           </div>
         </section>
@@ -533,22 +509,12 @@
           </div>
 
           <!-- Pagination Footer -->
-          <div class="px-6 py-4 bg-surface-container-low/40 border-t border-surface-container-high/70 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div class="px-6 py-3.5 bg-surface-container-low/40 border-t border-surface-container-high/70 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div class="text-xs text-outline">
-              Hiển thị <strong id="showingRangeText" class="text-on-surface font-bold">1 - 7</strong> của <strong id="totalUsersCountText" class="text-on-surface font-bold">28</strong> người dùng
+              Hiển thị <strong id="showingRangeText" class="text-on-surface font-bold">0 - 0</strong> của <strong id="totalUsersCountText" class="text-on-surface font-bold">0</strong> người dùng
             </div>
 
-            <div id="usersPagination" class="flex items-center gap-1.5">
-              <button type="button" data-page="prev" class="w-8 h-8 rounded-lg border border-surface-container-high bg-white text-outline hover:text-on-surface hover:bg-surface-container-low flex items-center justify-center text-xs transition disabled:opacity-40">
-                <span class="material-symbols-outlined text-[16px]">chevron_left</span>
-              </button>
-              <button type="button" data-page="1" class="page-btn w-8 h-8 rounded-lg bg-primary-container text-white font-bold text-xs shadow-xs flex items-center justify-center transition">1</button>
-              <button type="button" data-page="2" class="page-btn w-8 h-8 rounded-lg border border-surface-container-high bg-white text-on-surface-variant hover:bg-surface-container-low font-semibold text-xs flex items-center justify-center transition">2</button>
-              <button type="button" data-page="3" class="page-btn w-8 h-8 rounded-lg border border-surface-container-high bg-white text-on-surface-variant hover:bg-surface-container-low font-semibold text-xs flex items-center justify-center transition">3</button>
-              <button type="button" data-page="next" class="w-8 h-8 rounded-lg border border-surface-container-high bg-white text-outline hover:text-on-surface hover:bg-surface-container-low flex items-center justify-center text-xs transition">
-                <span class="material-symbols-outlined text-[16px]">chevron_right</span>
-              </button>
-            </div>
+            <div id="usersPagination" class="flex items-center gap-1.5"></div>
           </div>
         </section>
       </main>
@@ -556,12 +522,12 @@
   </div>
 
   <!-- ==================== RIGHT SLIDE-OVER BANNER: CHI TIẾT NGƯỜI DÙNG ==================== -->
-  <div id="userDetailBackdrop" class="user-drawer-backdrop fixed inset-0 z-40 hidden"></div>
+  <div id="userDetailBackdrop" class="user-drawer-backdrop fixed inset-0 z-[1050] hidden"></div>
 
   <aside
     id="userDetailDrawer"
     aria-label="Chi tiết người dùng"
-    class="user-detail-drawer fixed top-0 right-0 h-full w-full max-w-[370px] bg-white border-l border-surface-container-high shadow-2xl z-50 flex flex-col justify-between overflow-y-auto"
+    class="user-detail-drawer fixed top-0 right-0 h-full w-full max-w-[370px] bg-white border-l border-surface-container-high shadow-2xl z-[1060] flex flex-col justify-between overflow-y-auto"
   >
     <div>
       <!-- Drawer Header -->
@@ -573,115 +539,45 @@
       </div>
 
       <div class="p-5 flex flex-col gap-4">
-        <!-- Profile Banner Card -->
-        <div class="p-5 rounded-2xl bg-surface-container-low border border-surface-container-high/60 flex flex-col items-center text-center">
-          <div class="relative mb-3">
-            <div id="drawerAvatarBox" class="w-20 h-20 rounded-full bg-white border-2 border-primary-fixed shadow-md flex items-center justify-center text-xl font-extrabold text-primary overflow-hidden">
-              VM
-            </div>
-            <span id="drawerOnlineDot" class="absolute bottom-1 right-1 w-4 h-4 rounded-full bg-primary-container ring-2 ring-white"></span>
+        <!-- Profile Summary Card -->
+        <div class="p-4 rounded-xl bg-surface-container-low border border-surface-container-high/60 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span id="drawerUidText" class="font-mono text-xs font-bold text-primary">Mã: —</span>
+            <span id="drawerStatusText" class="text-xs font-semibold text-slate-600">—</span>
           </div>
-
-          <h3 id="drawerFullName" class="text-lg font-extrabold text-on-surface leading-snug">Nguyễn Văn Minh</h3>
-
-          <div id="drawerRoleBadgeWrap" class="mt-2">
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-orange-700 border border-orange-200/70 text-xs font-bold">
-              <span class="material-symbols-outlined text-[15px]">verified_user</span>
-              <span>Quản trị viên</span>
-            </span>
-          </div>
-
-          <span id="drawerUidText" class="font-mono text-[11px] font-semibold text-outline tracking-wide mt-2">ID: UID-2024-00109</span>
+          <h3 id="drawerFullName" class="text-lg font-extrabold text-on-surface leading-snug">—</h3>
+          <div id="drawerRoleBadgeWrap"></div>
         </div>
 
-        <!-- 5 Metadata Rows -->
+        <!-- Metadata Rows -->
         <div class="flex flex-col gap-2">
-          <!-- Row 1: Tên đăng nhập -->
           <div class="px-3.5 py-2.5 rounded-xl bg-surface-container-low/80 border border-surface-container-high/40 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 text-outline text-xs">
-              <span class="material-symbols-outlined text-[17px]">person</span>
-              <span>Tên đăng nhập</span>
-            </div>
-            <strong id="drawerUsername" class="font-mono text-xs font-bold text-on-surface">admin</strong>
+            <span class="text-outline text-xs">Tên đăng nhập</span>
+            <strong id="drawerUsername" class="font-mono text-xs font-bold text-on-surface">—</strong>
           </div>
-
-          <!-- Row 2: Số điện thoại -->
           <div class="px-3.5 py-2.5 rounded-xl bg-surface-container-low/80 border border-surface-container-high/40 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 text-outline text-xs">
-              <span class="material-symbols-outlined text-[17px]">call</span>
-              <span>Số điện thoại</span>
-            </div>
-            <strong id="drawerPhone" class="font-mono text-xs font-bold text-on-surface">0901 234 567</strong>
+            <span class="text-outline text-xs">Khu vực phụ trách</span>
+            <strong id="drawerAreaText" class="text-xs font-bold text-on-surface text-right">—</strong>
           </div>
-
-          <!-- Row 3: Email -->
           <div class="px-3.5 py-2.5 rounded-xl bg-surface-container-low/80 border border-surface-container-high/40 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 text-outline text-xs shrink-0">
-              <span class="material-symbols-outlined text-[17px]">mail</span>
-              <span>Email</span>
-            </div>
-            <strong id="drawerEmail" class="text-xs font-bold text-primary truncate">minh.nguyen@smartlight.vn</strong>
+            <span class="text-outline text-xs">Số điện thoại</span>
+            <strong id="drawerPhone" class="font-mono text-xs font-bold text-on-surface">—</strong>
           </div>
-
-          <!-- Row 4: Ngày tạo -->
           <div class="px-3.5 py-2.5 rounded-xl bg-surface-container-low/80 border border-surface-container-high/40 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 text-outline text-xs">
-              <span class="material-symbols-outlined text-[17px]">calendar_today</span>
-              <span>Ngày tạo</span>
-            </div>
-            <strong id="drawerCreatedAt" class="font-mono text-xs font-bold text-on-surface">10/01/2024 08:15</strong>
+            <span class="text-outline text-xs shrink-0">Email</span>
+            <strong id="drawerEmail" class="text-xs font-bold text-primary truncate">—</strong>
           </div>
-
-          <!-- Row 5: Đăng nhập gần nhất -->
           <div class="px-3.5 py-2.5 rounded-xl bg-surface-container-low/80 border border-surface-container-high/40 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 text-outline text-xs">
-              <span class="material-symbols-outlined text-[17px]">schedule</span>
-              <span>Đăng nhập gần nhất</span>
-            </div>
-            <div class="text-right font-mono leading-tight">
-              <strong id="drawerLastLoginDate" class="block text-xs font-bold text-on-surface">18/12/2024</strong>
-              <span id="drawerLastLoginTime" class="text-[10.5px] font-semibold text-outline">14:20</span>
-            </div>
+            <span class="text-outline text-xs">Ngày sinh</span>
+            <strong id="drawerDob" class="font-mono text-xs font-bold text-on-surface">—</strong>
           </div>
-        </div>
-
-        <!-- Mô tả nhiệm vụ Card -->
-        <div class="p-4 rounded-2xl bg-surface-container-low border border-surface-container-high/60 flex flex-col gap-2">
-          <div class="flex items-center gap-2 text-[11px] font-bold text-outline uppercase tracking-wider">
-            <span class="material-symbols-outlined text-[16px]">description</span>
-            <span>Mô tả nhiệm vụ</span>
+          <div class="px-3.5 py-2.5 rounded-xl bg-surface-container-low/80 border border-surface-container-high/40 flex items-center justify-between gap-2">
+            <span class="text-outline text-xs">Ngày tạo</span>
+            <strong id="drawerCreatedAt" class="font-mono text-xs font-bold text-on-surface">—</strong>
           </div>
-          <p id="drawerDutyDesc" class="text-xs text-on-surface-variant leading-relaxed">
-            Quản trị hệ thống SmartLight toàn thành phố, phụ trách quản lý người dùng, phân quyền các trạm chiếu sáng và cấu hình hạ tầng mạng IoT.
-          </p>
-        </div>
-
-        <!-- Phạm vi giám sát Card -->
-        <div class="p-4 rounded-2xl bg-primary-fixed/35 border border-primary-fixed flex items-center justify-between gap-3">
-          <div class="flex flex-col">
-            <span class="text-[10px] font-bold text-outline uppercase tracking-wider">Phạm vi giám sát</span>
-            <strong id="drawerScopeCount" class="text-base font-extrabold text-on-surface mt-0.5">14 / 14 Phân khu</strong>
-            <span id="drawerScopeSub" class="text-xs font-semibold text-primary mt-0.5">Toàn quyền vận hành (Root)</span>
-          </div>
-
-          <!-- Circular Progress Ring -->
-          <div class="relative w-14 h-14 shrink-0 flex items-center justify-center">
-            <svg class="w-14 h-14 -rotate-90" viewBox="0 0 56 56">
-              <circle cx="28" cy="28" r="23" fill="none" stroke="#dbeafe" stroke-width="5"></circle>
-              <circle
-                id="drawerScopeCircle"
-                cx="28"
-                cy="28"
-                r="23"
-                fill="none"
-                stroke="#1e40af"
-                stroke-width="5"
-                stroke-linecap="round"
-                stroke-dasharray="144.5"
-                stroke-dashoffset="0"
-              ></circle>
-            </svg>
-            <span id="drawerScopePercent" class="absolute text-[11px] font-extrabold text-primary-container">100%</span>
+          <div class="px-3.5 py-2.5 rounded-xl bg-surface-container-low/80 border border-surface-container-high/40 flex items-center justify-between gap-2">
+            <span class="text-outline text-xs">Đăng nhập gần nhất</span>
+            <strong id="drawerLastLoginText" class="font-mono text-xs font-bold text-on-surface">—</strong>
           </div>
         </div>
       </div>
@@ -695,7 +591,7 @@
         class="w-full py-2.5 px-4 rounded-xl bg-primary-container text-white hover:bg-primary text-xs font-bold flex items-center justify-center gap-2 shadow-md shadow-primary-container/20 transition-all"
       >
         <span class="material-symbols-outlined text-[17px]">edit_square</span>
-        <span>Sửa thông tin</span>
+        <span>Sửa thông tin / Đổi mật khẩu</span>
       </button>
       <button
         id="btnDrawerToggleLock"
@@ -709,58 +605,78 @@
   </aside>
 
   <!-- ==================== MODAL: THÊM / SỬA NGƯỜI DÙNG ==================== -->
-  <div id="userFormModal" class="user-modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4">
-    <div class="user-modal-panel bg-white rounded-2xl border border-surface-container-high shadow-2xl w-full max-w-lg overflow-hidden">
-      <div class="px-6 py-4 border-b border-surface-container-high/80 flex items-center justify-between">
+  <div id="userFormModal" class="user-modal-backdrop fixed inset-0 z-[1100] hidden items-center justify-center p-4">
+    <div class="user-modal-panel bg-white rounded-2xl border border-surface-container-high shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-surface-container-high/80 flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-xl bg-primary-fixed text-primary flex items-center justify-center">
             <span id="userModalIcon" class="material-symbols-outlined text-[20px]">person_add</span>
           </div>
           <div>
             <h3 id="userModalTitle" class="text-sm font-bold text-on-surface">Thêm người dùng mới</h3>
-            <p class="text-[11px] text-outline">Cấp tài khoản truy cập hệ thống điều hành chiếu sáng công cộng</p>
+            <p class="text-[11px] text-outline">Cấp tài khoản và mật khẩu truy cập hệ thống</p>
           </div>
         </div>
         <button id="btnCloseUserModal" type="button" class="w-8 h-8 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container flex items-center justify-center transition">✕</button>
       </div>
 
-      <form id="userAccountForm" class="p-6 space-y-4">
+      <form id="userAccountForm" class="p-6 space-y-3.5 overflow-y-auto flex-1">
         <input type="hidden" id="formUserId">
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label for="formUsername" class="block text-xs font-semibold text-on-surface-variant mb-1">Tên đăng nhập</label>
-            <input id="formUsername" type="text" required placeholder="VD: nam.nguyen" class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high font-mono text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
+            <label for="formUsername" class="block text-xs font-semibold text-on-surface-variant mb-1">Tên đăng nhập *</label>
+            <input id="formUsername" type="text" required maxlength="50" placeholder="VD: nam.nguyen" class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high font-mono text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
           </div>
           <div>
-            <label for="formFullName" class="block text-xs font-semibold text-on-surface-variant mb-1">Họ và tên</label>
-            <input id="formFullName" type="text" required placeholder="VD: Nguyễn Hoài Nam" class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
+            <label for="formFullName" class="block text-xs font-semibold text-on-surface-variant mb-1">Họ và tên *</label>
+            <input id="formFullName" type="text" required maxlength="100" placeholder="VD: Nguyễn Hoài Nam" class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
           </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="formPassword" class="block text-xs font-semibold text-on-surface-variant" id="formPasswordLabel">Mật khẩu cấp cho tài khoản *</label>
+            <button type="button" id="btnGenPassword" class="text-[11px] font-bold text-primary hover:underline">Tạo mật khẩu ngẫu nhiên</button>
+          </div>
+          <div class="relative flex items-center">
+            <input id="formPassword" type="password" minlength="6" maxlength="100" placeholder="Nhập mật khẩu (tối thiểu 6 ký tự)" class="w-full h-10 pl-3.5 pr-10 rounded-xl bg-surface-container-low border border-surface-container-high font-mono text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
+            <button type="button" id="btnTogglePassword" class="absolute right-2.5 text-outline hover:text-on-surface p-1" title="Hiện / Ẩn mật khẩu">
+              <span class="material-symbols-outlined text-[18px]" id="togglePasswordIcon">visibility</span>
+            </button>
+          </div>
+          <p id="formPasswordHint" class="text-[11px] text-outline mt-1">Ghi nhớ hoặc sao chép mật khẩu này để cấp cho người dùng đăng nhập.</p>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label for="formPhone" class="block text-xs font-semibold text-on-surface-variant mb-1">Số điện thoại</label>
-            <input id="formPhone" type="text" required placeholder="VD: 0905 123 456" class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high font-mono text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
+            <label for="formPhone" class="block text-xs font-semibold text-on-surface-variant mb-1">Số điện thoại *</label>
+            <input id="formPhone" type="text" required maxlength="15" placeholder="VD: 0905123456" class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high font-mono text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
           </div>
           <div>
-            <label for="formEmail" class="block text-xs font-semibold text-on-surface-variant mb-1">Email công vụ</label>
-            <input id="formEmail" type="email" required placeholder="VD: nam.nguyen@smartlight.vn" class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
+            <label for="formEmail" class="block text-xs font-semibold text-on-surface-variant mb-1">Email *</label>
+            <input id="formEmail" type="email" required maxlength="255" placeholder="VD: nam.nguyen@smartlight.vn" class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label for="formRole" class="block text-xs font-semibold text-on-surface-variant mb-1">Vai trò phân quyền</label>
-            <select id="formRole" class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
+            <label for="formRole" class="block text-xs font-semibold text-on-surface-variant mb-1">Vai trò</label>
+            <select id="formRole" class="w-full h-10 px-3 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
               <option value="Nhân viên vận hành" selected>Nhân viên vận hành</option>
               <option value="Nhân viên kỹ thuật">Nhân viên kỹ thuật</option>
               <option value="Quản trị viên">Quản trị viên</option>
             </select>
           </div>
           <div>
-            <label for="formStatus" class="block text-xs font-semibold text-on-surface-variant mb-1">Trạng thái tài khoản</label>
-            <select id="formStatus" class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
+            <label for="formKhuVuc" class="block text-xs font-semibold text-on-surface-variant mb-1">Khu vực</label>
+            <select id="formKhuVuc" class="w-full h-10 px-3 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
+              <option value="">Toàn hệ thống</option>
+            </select>
+          </div>
+          <div>
+            <label for="formStatus" class="block text-xs font-semibold text-on-surface-variant mb-1">Trạng thái</label>
+            <select id="formStatus" class="w-full h-10 px-3 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
               <option value="Hoạt động" selected>Hoạt động</option>
               <option value="Tạm khóa">Tạm khóa</option>
             </select>
@@ -768,13 +684,13 @@
         </div>
 
         <div>
-          <label for="formDuty" class="block text-xs font-semibold text-on-surface-variant mb-1">Mô tả nhiệm vụ &amp; Khu vực phụ trách</label>
-          <textarea id="formDuty" rows="2" placeholder="Nhập mô tả nhiệm vụ và phân khu giám sát..." class="w-full p-3 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none resize-none"></textarea>
+          <label for="formDob" class="block text-xs font-semibold text-on-surface-variant mb-1">Ngày sinh</label>
+          <input id="formDob" type="date" value="1998-01-01" class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
         </div>
 
         <div class="pt-3 border-t border-surface-container-high/70 flex items-center justify-end gap-2.5">
           <button id="btnCancelUserModal" type="button" class="px-4 py-2 rounded-xl border border-outline-variant bg-white text-on-surface-variant hover:bg-surface-container-low text-xs font-semibold transition">Hủy</button>
-          <button type="submit" class="px-5 py-2 rounded-xl bg-primary-container text-white hover:bg-primary text-xs font-bold shadow-sm transition">Lưu thông tin</button>
+          <button id="btnSubmitUserForm" type="submit" class="px-5 py-2 rounded-xl bg-primary-container text-white hover:bg-primary text-xs font-bold shadow-sm transition">Lưu thông tin</button>
         </div>
       </form>
     </div>

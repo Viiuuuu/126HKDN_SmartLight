@@ -387,8 +387,8 @@
                 </svg>
               </div>
               <div class="user-meta">
-                <span class="user-name">Nguyễn Văn Minh</span>
-                <span class="user-role">Quản trị hệ thống</span>
+                <span class="user-name">admin_demo</span>
+                <span class="user-role">Quản trị viên</span>
               </div>
               <span class="user-action-icon">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -402,8 +402,8 @@
             <!-- User Menu Dropdown -->
             <div class="user-dropdown" id="userDropdown">
               <div class="user-dropdown-info">
-                <strong>Nguyễn Văn Minh</strong>
-                <small>quantri@smartlight.evncpc.vn</small>
+                <strong>admin_demo</strong>
+                <small>admin.demo@smartlight.example</small>
               </div>
               <hr class="dropdown-divider">
               <a href="#profile" class="user-menu-item">
@@ -460,66 +460,10 @@
           </div>
         </section>
 
-        <!-- ROLE SELECTOR TABS -->
-        <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <!-- Tab 1: Operator (ACTIVE) -->
-          <div id="roleTabOperator" class="role-tab-card cursor-pointer relative overflow-hidden bg-primary-container/10 border-2 border-primary-container rounded-2xl p-5 shadow-sm transition-all flex items-start justify-between">
-            <div class="flex items-start gap-4">
-              <div data-role-icon class="w-12 h-12 rounded-xl bg-primary-container text-white flex items-center justify-center shadow-md shadow-primary-container/30 shrink-0">
-                <span class="material-symbols-outlined text-[26px]">engineering</span>
-              </div>
-              <div class="flex flex-col min-w-0">
-                <div class="flex items-center gap-2.5">
-                  <span class="text-base font-bold text-on-surface">Nhân viên vận hành</span>
-                  <span data-role-badge class="px-2.5 py-0.5 rounded-full bg-primary-container text-white text-[11px] font-bold tracking-wide">Đang cấu hình</span>
-                </div>
-                <p class="text-xs text-on-surface-variant mt-1">Giám sát telemetry, điều khiển lộ đèn, lập lịch và cảnh báo</p>
-                <div class="flex items-center gap-3 mt-3.5 text-xs font-semibold">
-                  <span data-role-perm-wrapper class="text-primary flex items-center gap-1.5">
-                    <span class="material-symbols-outlined text-[16px]">checklist</span>
-                    <span id="opPermCountText">18/24 Quyền kích hoạt</span>
-                  </span>
-                  <span class="text-outline-variant font-bold">•</span>
-                  <span class="text-on-surface-variant flex items-center gap-1.5">
-                    <span class="material-symbols-outlined text-[16px]">group</span>
-                    <span id="opUserCountText">16 Tài khoản</span>
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div data-role-check class="w-6 h-6 rounded-full bg-primary-container text-white flex items-center justify-center shrink-0">
-              <span class="material-symbols-outlined text-[16px] font-bold">check</span>
-            </div>
-          </div>
-
-          <!-- Tab 2: Technician -->
-          <div id="roleTabTechnician" class="role-tab-card cursor-pointer relative overflow-hidden bg-surface-container-lowest border border-surface-container-high hover:border-primary-container/40 hover:bg-surface-container-low/50 rounded-2xl p-5 shadow-xs transition-all flex items-start justify-between">
-            <div class="flex items-start gap-4">
-              <div data-role-icon class="w-12 h-12 rounded-xl bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined text-[26px]">handyman</span>
-              </div>
-              <div class="flex flex-col min-w-0">
-                <div class="flex items-center gap-2.5">
-                  <span class="text-base font-bold text-on-surface">Nhân viên kỹ thuật</span>
-                  <span data-role-badge class="px-2.5 py-0.5 rounded-full bg-surface-container text-outline text-[11px] font-semibold">Hiện trường</span>
-                </div>
-                <p class="text-xs text-on-surface-variant mt-1">Bảo dưỡng phần cứng, đồng bộ thời gian, cấu hình tủ điện</p>
-                <div class="flex items-center gap-3 mt-3.5 text-xs font-semibold">
-                  <span data-role-perm-wrapper class="text-outline flex items-center gap-1.5">
-                    <span class="material-symbols-outlined text-[16px]">checklist</span>
-                    <span id="techPermCountText">12/24 Quyền kích hoạt</span>
-                  </span>
-                  <span class="text-outline-variant font-bold">•</span>
-                  <span class="text-on-surface-variant flex items-center gap-1.5">
-                    <span class="material-symbols-outlined text-[16px]">group</span>
-                    <span id="techUserCountText">28 Tài khoản</span>
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div data-role-check class="w-6 h-6 rounded-full bg-surface-container-high text-transparent flex items-center justify-center shrink-0">
-              <span class="material-symbols-outlined text-[16px] font-bold">check</span>
-            </div>
+        <!-- ROLE SELECTOR TABS (Loaded from DB /VaiTroQuyenHan/ma-tran) -->
+        <section id="roleTabsContainer" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="col-span-full p-5 rounded-2xl bg-surface-container-lowest border border-surface-container-high text-xs text-outline text-center">
+            Đang tải danh sách vai trò từ cơ sở dữ liệu...
           </div>
         </section>
 
@@ -557,429 +501,9 @@
                     </tr>
                   </thead>
                   <tbody id="permissionTableBody" class="divide-y divide-surface-container text-sm">
-                    <!-- ================= NHÓM 1 ================= -->
-                    <!-- Group 1 Header: Chức năng hệ thống chiếu sáng -->
-                    <tr data-group-id="group-1" class="bg-primary-fixed/40 font-semibold text-primary">
-                      <td class="py-3 px-5">
-                        <div class="flex items-center gap-2">
-                          <span class="material-symbols-outlined text-[18px]">folder_open</span>
-                          <span class="font-bold">Chức năng hệ thống chiếu sáng</span>
-                        </div>
-                      </td>
-                      <td class="py-3 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-3 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Subgroup: Chức năng nhóm tủ -->
-                    <tr data-subgroup-id="sub-1-1" data-parent-group="group-1" class="bg-surface-container-low font-medium">
-                      <td class="py-2.5 px-5 pl-10">
-                        <div class="flex items-center gap-2 text-on-surface">
-                          <span class="material-symbols-outlined text-[18px] text-primary">folder</span>
-                          <span class="font-semibold text-xs uppercase tracking-wide">Chức năng nhóm tủ</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 1.1 -->
-                    <tr data-leaf-id="leaf-1-1" data-parent-group="group-1" data-parent-subgroup="sub-1-1" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-16">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-outline">description</span>
-                          <span class="leaf-label text-on-surface text-xs font-medium">Báo cáo cảnh báo UI bất thường</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 1.2 -->
-                    <tr data-leaf-id="leaf-1-2" data-parent-group="group-1" data-parent-subgroup="sub-1-1" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-16">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-outline">insights</span>
-                          <span class="leaf-label text-on-surface text-xs font-medium">Báo cáo công suất</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 1.3 -->
-                    <tr data-leaf-id="leaf-1-3" data-parent-group="group-1" data-parent-subgroup="sub-1-1" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-16">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-outline">sd_card</span>
-                          <span class="leaf-label text-on-surface text-xs font-medium">Báo cáo dữ liệu thẻ nhớ</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 1.4 -->
-                    <tr data-leaf-id="leaf-1-4" data-parent-group="group-1" data-parent-subgroup="sub-1-1" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-16">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-outline">query_stats</span>
-                          <span class="leaf-label text-on-surface text-xs font-medium">Báo cáo dữ liệu UI</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 1.5 -->
-                    <tr data-leaf-id="leaf-1-5" data-parent-group="group-1" data-parent-subgroup="sub-1-1" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-16">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-outline">manage_accounts</span>
-                          <span class="leaf-label text-on-surface text-xs font-medium">Báo cáo sự kiện người dùng</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 1.6 -->
-                    <tr data-leaf-id="leaf-1-6" data-parent-group="group-1" data-parent-subgroup="sub-1-1" data-highlight="true" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-16">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-primary">sync</span>
-                          <span class="leaf-label text-primary font-bold text-xs">Cập nhật dữ liệu</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 1.7 (Unchecked) -->
-                    <tr data-leaf-id="leaf-1-7" data-parent-group="group-1" data-parent-subgroup="sub-1-1" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-16">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-outline">settings</span>
-                          <span class="leaf-label text-outline text-xs">Cấu hình chung cho tủ</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 1.8 (Unchecked) -->
-                    <tr data-leaf-id="leaf-1-8" data-parent-group="group-1" data-parent-subgroup="sub-1-1" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-16">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-outline">alarm</span>
-                          <span class="leaf-label text-outline text-xs">Đặt biểu đóng/ngắt</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 1.9 (Unchecked) -->
-                    <tr data-leaf-id="leaf-1-9" data-parent-group="group-1" data-parent-subgroup="sub-1-1" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-16">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-outline">update</span>
-                          <span class="leaf-label text-outline text-xs">Đồng bộ thời gian</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 1.10 (Unchecked) -->
-                    <tr data-leaf-id="leaf-1-10" data-parent-group="group-1" data-parent-subgroup="sub-1-1" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-16">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-outline">power_settings_new</span>
-                          <span class="leaf-label text-outline text-xs">Đóng/ngắt Rơle</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-
-                    <!-- ================= NHÓM 2 ================= -->
-                    <!-- Group 2 Header: Chức năng quản lý nhóm tủ -->
-                    <tr data-group-id="group-2" class="bg-primary-fixed/40 font-semibold text-primary">
-                      <td class="py-3 px-5">
-                        <div class="flex items-center gap-2">
-                          <span class="material-symbols-outlined text-[18px]">folder_open</span>
-                          <span class="font-bold">Chức năng quản lý nhóm tủ</span>
-                        </div>
-                      </td>
-                      <td class="py-3 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-3 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 2.1 -->
-                    <tr data-leaf-id="leaf-2-1" data-parent-group="group-2" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-12">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-outline">edit_note</span>
-                          <span class="leaf-label text-on-surface text-xs font-medium">Cập nhật lại thông tin hiển thị</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 2.2 (Unchecked) -->
-                    <tr data-leaf-id="leaf-2-2" data-parent-group="group-2" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-12">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-outline">palette</span>
-                          <span class="leaf-label text-outline text-xs">Màu sắc tủ</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 2.3 -->
-                    <tr data-leaf-id="leaf-2-3" data-parent-group="group-2" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-12">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-outline">unfold_more</span>
-                          <span class="leaf-label text-on-surface text-xs font-medium">Mở rộng tất cả</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 2.4 -->
-                    <tr data-leaf-id="leaf-2-4" data-parent-group="group-2" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-12">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-outline">unfold_less</span>
-                          <span class="leaf-label text-on-surface text-xs font-medium">Thu gọn tất cả</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 2.5 -->
-                    <tr data-leaf-id="leaf-2-5" data-parent-group="group-2" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-12">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-outline">info</span>
-                          <span class="leaf-label text-on-surface text-xs font-medium">Xem Version</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-
-                    <!-- ================= NHÓM 3 ================= -->
-                    <!-- Group 3 Header: Chức năng tủ & Báo cáo mở rộng -->
-                    <tr data-group-id="group-3" class="bg-primary-fixed/40 font-semibold text-primary">
-                      <td class="py-3 px-5">
-                        <div class="flex items-center gap-2">
-                          <span class="material-symbols-outlined text-[18px]">folder_open</span>
-                          <span class="font-bold">Chức năng tủ &amp; Báo cáo mở rộng</span>
-                        </div>
-                      </td>
-                      <td class="py-3 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-3 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Subgroup 3.1: Báo cáo -->
-                    <tr data-subgroup-id="sub-3-1" data-parent-group="group-3" class="bg-surface-container-low font-medium">
-                      <td class="py-2.5 px-5 pl-10">
-                        <div class="flex items-center gap-2 text-on-surface">
-                          <span class="material-symbols-outlined text-[18px] text-primary">folder</span>
-                          <span class="font-semibold text-xs uppercase tracking-wide">Báo cáo</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 3.1.1 -->
-                    <tr data-leaf-id="leaf-3-1-1" data-parent-group="group-3" data-parent-subgroup="sub-3-1" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-16">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-outline">storage</span>
-                          <span class="leaf-label text-on-surface text-xs font-medium">Báo cáo dữ liệu thẻ nhớ</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 3.1.2 -->
-                    <tr data-leaf-id="leaf-3-1-2" data-parent-group="group-3" data-parent-subgroup="sub-3-1" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-16">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-outline">analytics</span>
-                          <span class="leaf-label text-on-surface text-xs font-medium">Báo cáo dữ liệu UI</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 3.1.3 -->
-                    <tr data-leaf-id="leaf-3-1-3" data-parent-group="group-3" data-parent-subgroup="sub-3-1" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-16">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-outline">wifi_tethering</span>
-                          <span class="leaf-label text-on-surface text-xs font-medium">Báo cáo kết nối</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 3.1.4 -->
-                    <tr data-leaf-id="leaf-3-1-4" data-parent-group="group-3" data-parent-subgroup="sub-3-1" data-highlight="true" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-16">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-primary">published_with_changes</span>
-                          <span class="leaf-label text-primary font-bold text-xs">Cập nhật dữ liệu</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Subgroup 3.2: Điều khiển & Lập lịch -->
-                    <tr data-subgroup-id="sub-3-2" data-parent-group="group-3" class="bg-surface-container-low font-medium">
-                      <td class="py-2.5 px-5 pl-10">
-                        <div class="flex items-center gap-2 text-on-surface">
-                          <span class="material-symbols-outlined text-[18px] text-primary">folder</span>
-                          <span class="font-semibold text-xs uppercase tracking-wide">Điều khiển &amp; Lập lịch</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 3.2.1 -->
-                    <tr data-leaf-id="leaf-3-2-1" data-parent-group="group-3" data-parent-subgroup="sub-3-2" data-primary-icon="true" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-16">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-primary">toggle_on</span>
-                          <span class="leaf-label text-on-surface text-xs font-medium">Điều khiển bật/tắt tuyến đèn</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 3.2.2 -->
-                    <tr data-leaf-id="leaf-3-2-2" data-parent-group="group-3" data-parent-subgroup="sub-3-2" data-primary-icon="true" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-16">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-primary">brightness_6</span>
-                          <span class="leaf-label text-on-surface text-xs font-medium">Dimming độ sáng (0-100%)</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" checked class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                    </tr>
-                    <!-- Leaf 3.2.3 (Unchecked) -->
-                    <tr data-leaf-id="leaf-3-2-3" data-parent-group="group-3" data-parent-subgroup="sub-3-2" class="hover:bg-surface-container-low transition-colors">
-                      <td class="py-2.5 px-5 pl-16">
-                        <div class="flex items-center gap-2 tree-branch">
-                          <span class="leaf-icon material-symbols-outlined text-[16px] text-outline">event_note</span>
-                          <span class="leaf-label text-outline text-xs">Cấu hình lịch vận hành đặc biệt</span>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="view" class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
-                      </td>
-                      <td class="py-2.5 px-4 text-center">
-                        <input data-col="update" class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant cursor-pointer" type="checkbox">
+                    <tr>
+                      <td colspan="3" class="py-8 px-5 text-center text-xs text-outline">
+                        Đang tải danh mục quyền hạn từ cơ sở dữ liệu...
                       </td>
                     </tr>
                   </tbody>
@@ -1027,7 +551,7 @@
 
               <!-- Role Description -->
               <p id="detailRoleDesc" class="text-xs text-on-surface-variant leading-relaxed p-3.5 rounded-xl bg-surface-container-low border border-surface-container-high/70">
-                Nhân viên vận hành chịu trách nhiệm giám sát telemetry thời gian thực, điều khiển các lộ đèn theo kịch bản, kích hoạt chế độ khẩn cấp và theo dõi chỉ số năng lượng tiêu thụ.
+                Đang tải mô tả vai trò từ cơ sở dữ liệu...
               </p>
 
               <!-- 3 Stat Metrics -->
@@ -1035,15 +559,15 @@
                 <span class="text-[11px] font-bold text-outline uppercase tracking-wider">Chỉ số quyền hạn</span>
                 <div class="grid grid-cols-3 gap-2.5">
                   <div class="p-3 rounded-xl bg-surface-container-low border border-surface-container-high/50 flex flex-col items-center justify-center text-center">
-                    <span id="statGranted" class="text-xl font-extrabold text-primary">18</span>
+                    <span id="statGranted" class="text-xl font-extrabold text-primary">--</span>
                     <span class="text-[11px] font-semibold text-outline mt-0.5">Đã cấp quyền</span>
                   </div>
                   <div class="p-3 rounded-xl bg-surface-container-low border border-surface-container-high/50 flex flex-col items-center justify-center text-center">
-                    <span id="statRevoked" class="text-xl font-extrabold text-on-surface-variant">6</span>
+                    <span id="statRevoked" class="text-xl font-extrabold text-on-surface-variant">--</span>
                     <span class="text-[11px] font-semibold text-outline mt-0.5">Chưa cấp</span>
                   </div>
                   <div class="p-3 rounded-xl bg-surface-container-low border border-surface-container-high/50 flex flex-col items-center justify-center text-center">
-                    <span id="statTotal" class="text-xl font-extrabold text-on-surface">24</span>
+                    <span id="statTotal" class="text-xl font-extrabold text-on-surface">--</span>
                     <span class="text-[11px] font-semibold text-outline mt-0.5">Tổng quyền</span>
                   </div>
                 </div>
@@ -1054,117 +578,16 @@
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-1.5">
                     <span class="text-[11px] font-bold text-outline uppercase tracking-wider">Nhân sự áp dụng</span>
-                    <span id="personnelCountBadge" class="px-1.5 py-0.5 rounded-full bg-primary-fixed text-primary font-bold text-[10px]">16</span>
+                    <span id="personnelCountBadge" class="px-1.5 py-0.5 rounded-full bg-primary-fixed text-primary font-bold text-[10px]">0</span>
                   </div>
                   <button id="btnAddPersonnel" class="text-xs text-primary hover:underline font-bold flex items-center gap-1" type="button">
-                    <span class="material-symbols-outlined text-[16px]">person_add</span> Gán thêm
+                    <span class="material-symbols-outlined text-[16px]">person_add</span> Gán tài khoản
                   </button>
                 </div>
 
                 <div id="personnelList" class="flex flex-col gap-2">
-                  <!-- User 1 -->
-                  <div class="flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors group">
-                    <div class="flex items-center gap-3 min-w-0">
-                      <div class="relative shrink-0">
-                        <div class="w-9 h-9 rounded-full bg-primary-container text-white flex items-center justify-center font-bold text-xs ring-2 ring-white shadow-xs">
-                          TM
-                        </div>
-                        <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white"></span>
-                      </div>
-                      <div class="min-w-0">
-                        <div class="flex items-center gap-1.5">
-                          <span class="text-xs font-bold text-on-surface truncate leading-tight">Trần Tuấn Minh</span>
-                          <span class="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-600 font-bold text-[10px] leading-tight">Đang trực</span>
-                        </div>
-                        <span class="text-[11px] text-outline truncate block mt-0.5">minh.tt@smartlight.vn</span>
-                      </div>
-                    </div>
-                    <div class="flex items-center gap-1 shrink-0 ml-2">
-                      <button class="btn-swap-role w-7 h-7 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container-high flex items-center justify-center transition-all opacity-80 hover:opacity-100" title="Đổi vai trò" type="button" data-user-id="user-op-1">
-                        <span class="material-symbols-outlined text-[16px]">swap_horiz</span>
-                      </button>
-                      <button class="btn-remove-user w-7 h-7 rounded-lg text-outline hover:text-rose-500 hover:bg-surface-container-high flex items-center justify-center transition-all opacity-80 hover:opacity-100" title="Gỡ khỏi vai trò" type="button" data-user-id="user-op-1">
-                        <span class="material-symbols-outlined text-[16px]">remove_circle_outline</span>
-                      </button>
-                    </div>
-                  </div>
-                  <!-- User 2 -->
-                  <div class="flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors group">
-                    <div class="flex items-center gap-3 min-w-0">
-                      <div class="relative shrink-0">
-                        <div class="w-9 h-9 rounded-full bg-primary-fixed text-primary font-bold text-xs ring-2 ring-white shadow-xs flex items-center justify-center">
-                          LH
-                        </div>
-                        <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white"></span>
-                      </div>
-                      <div class="min-w-0">
-                        <div class="flex items-center gap-1.5">
-                          <span class="text-xs font-bold text-on-surface truncate leading-tight">Lê Hoàng Hải</span>
-                          <span class="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-600 font-bold text-[10px] leading-tight">Đang trực</span>
-                        </div>
-                        <span class="text-[11px] text-outline truncate block mt-0.5">hai.lh@smartlight.vn</span>
-                      </div>
-                    </div>
-                    <div class="flex items-center gap-1 shrink-0 ml-2">
-                      <button class="btn-swap-role w-7 h-7 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container-high flex items-center justify-center transition-all opacity-80 hover:opacity-100" title="Đổi vai trò" type="button" data-user-id="user-op-2">
-                        <span class="material-symbols-outlined text-[16px]">swap_horiz</span>
-                      </button>
-                      <button class="btn-remove-user w-7 h-7 rounded-lg text-outline hover:text-rose-500 hover:bg-surface-container-high flex items-center justify-center transition-all opacity-80 hover:opacity-100" title="Gỡ khỏi vai trò" type="button" data-user-id="user-op-2">
-                        <span class="material-symbols-outlined text-[16px]">remove_circle_outline</span>
-                      </button>
-                    </div>
-                  </div>
-                  <!-- User 3 -->
-                  <div class="flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors group">
-                    <div class="flex items-center gap-3 min-w-0">
-                      <div class="relative shrink-0">
-                        <div class="w-9 h-9 rounded-full bg-surface-container text-on-surface-variant font-bold text-xs ring-2 ring-white shadow-xs flex items-center justify-center">
-                          VD
-                        </div>
-                        <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-outline-variant ring-2 ring-white"></span>
-                      </div>
-                      <div class="min-w-0">
-                        <div class="flex items-center gap-1.5">
-                          <span class="text-xs font-bold text-on-surface truncate leading-tight">Vũ Mạnh Dũng</span>
-                          <span class="px-1.5 py-0.2 rounded bg-surface-container text-outline font-semibold text-[10px] leading-tight">Sẵn sàng</span>
-                        </div>
-                        <span class="text-[11px] text-outline truncate block mt-0.5">dung.vm@smartlight.vn</span>
-                      </div>
-                    </div>
-                    <div class="flex items-center gap-1 shrink-0 ml-2">
-                      <button class="btn-swap-role w-7 h-7 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container-high flex items-center justify-center transition-all opacity-80 hover:opacity-100" title="Đổi vai trò" type="button" data-user-id="user-op-3">
-                        <span class="material-symbols-outlined text-[16px]">swap_horiz</span>
-                      </button>
-                      <button class="btn-remove-user w-7 h-7 rounded-lg text-outline hover:text-rose-500 hover:bg-surface-container-high flex items-center justify-center transition-all opacity-80 hover:opacity-100" title="Gỡ khỏi vai trò" type="button" data-user-id="user-op-3">
-                        <span class="material-symbols-outlined text-[16px]">remove_circle_outline</span>
-                      </button>
-                    </div>
-                  </div>
-                  <!-- User 4 -->
-                  <div class="flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors group">
-                    <div class="flex items-center gap-3 min-w-0">
-                      <div class="relative shrink-0">
-                        <div class="w-9 h-9 rounded-full bg-secondary-container text-on-secondary-container font-bold text-xs ring-2 ring-white shadow-xs flex items-center justify-center">
-                          TH
-                        </div>
-                        <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white"></span>
-                      </div>
-                      <div class="min-w-0">
-                        <div class="flex items-center gap-1.5">
-                          <span class="text-xs font-bold text-on-surface truncate leading-tight">Đỗ Thu Hương</span>
-                          <span class="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-600 font-bold text-[10px] leading-tight">Đang trực</span>
-                        </div>
-                        <span class="text-[11px] text-outline truncate block mt-0.5">huong.dt@smartlight.vn</span>
-                      </div>
-                    </div>
-                    <div class="flex items-center gap-1 shrink-0 ml-2">
-                      <button class="btn-swap-role w-7 h-7 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container-high flex items-center justify-center transition-all opacity-80 hover:opacity-100" title="Đổi vai trò" type="button" data-user-id="user-op-4">
-                        <span class="material-symbols-outlined text-[16px]">swap_horiz</span>
-                      </button>
-                      <button class="btn-remove-user w-7 h-7 rounded-lg text-outline hover:text-rose-500 hover:bg-surface-container-high flex items-center justify-center transition-all opacity-80 hover:opacity-100" title="Gỡ khỏi vai trò" type="button" data-user-id="user-op-4">
-                        <span class="material-symbols-outlined text-[16px]">remove_circle_outline</span>
-                      </button>
-                    </div>
+                  <div class="p-4 rounded-xl bg-surface-container-low text-center text-xs text-outline">
+                    Đang tải danh sách tài khoản từ cơ sở dữ liệu...
                   </div>
                 </div>
               </div>
@@ -1218,23 +641,15 @@
 
       <form id="formAddPersonnel" class="p-6 space-y-4">
         <div>
-          <label for="inputStaffName" class="block text-xs font-semibold text-on-surface-variant mb-1.5">Họ và tên nhân sự</label>
-          <input id="inputStaffName" type="text" required placeholder="VD: Nguyễn Hữu Thịnh..." class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none transition">
-        </div>
-
-        <div>
-          <label for="inputStaffEmail" class="block text-xs font-semibold text-on-surface-variant mb-1.5">Email công vụ</label>
-          <input id="inputStaffEmail" type="email" required placeholder="VD: thinh.nh@smartlight.vn" class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none transition">
-        </div>
-
-        <div>
-          <label for="inputStaffStatus" class="block text-xs font-semibold text-on-surface-variant mb-1.5">Trạng thái ca trực</label>
-          <select id="inputStaffStatus" class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none transition">
-            <option value="Đang trực" selected>Đang trực</option>
-            <option value="Sẵn sàng">Sẵn sàng</option>
-            <option value="Hiện trường">Hiện trường</option>
+          <label for="selectExistingUser" class="block text-xs font-semibold text-on-surface-variant mb-1.5">Chọn tài khoản trong hệ thống</label>
+          <select id="selectExistingUser" required class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none transition">
+            <option value="">Đang tải danh sách tài khoản...</option>
           </select>
         </div>
+
+        <p class="text-[11px] text-outline leading-relaxed">
+          Chức năng này chuyển vai trò cho tài khoản đã có trong CSDL (<code class="font-mono text-on-surface">NguoiDung</code>). Nếu cần tạo tài khoản mới, vui lòng thực hiện tại <a href="users.html" class="text-primary font-semibold hover:underline">Quản lý người dùng</a>.
+        </p>
 
         <div class="pt-3 border-t border-surface-container-high/70 flex items-center justify-end gap-2.5">
           <button id="btnCancelPersonnelModal" type="button" class="px-4 py-2 rounded-xl border border-outline-variant bg-white text-on-surface-variant hover:bg-surface-container-low text-xs font-semibold transition">Hủy</button>

@@ -1,821 +1,539 @@
-// ==========================================================================
-// SmartLight Municipal IoT - Cabinet Details Logic (cabinets-detail.js)
-// Đồng bộ 100% hình ảnh SCADA giám sát & điều khiển tủ chiếu sáng
-// ==========================================================================
+/**
+ * SmartLight Municipal IoT - Cabinet Detail Logic (cabinets-detail.html)
+ * Hiển thị thông số tủ, danh sách Tuyến chiếu sáng & Điểm đèn thuộc tủ từ API.
+ */
 
-// Mock Dataset Logs (Khớp 100% hình ảnh thiết kế)
-const initialLogs = [
-  {
-    stt: 1,
-    time: "23/02/2018 14:29:08",
-    sender: "Hệ thống",
-    senderType: "system",
-    cabinet: "T3 Nguyễn Tất Thành",
-    type: "Thông báo từ hệ thống",
-    typeColor: "blue",
-    content: "Khởi tạo hệ thống"
-  },
-  {
-    stt: 2,
-    time: "23/02/2018 14:29:09",
-    sender: "Hệ thống",
-    senderType: "system",
-    cabinet: "T3 Nguyễn Tất Thành",
-    type: "Trạng thái giao tiếp",
-    typeColor: "green",
-    content: "Đã mở cổng Modem GSM COM5 thành công"
-  },
-  {
-    stt: 3,
-    time: "23/02/2018 14:29:09",
-    sender: "Hệ thống",
-    senderType: "system",
-    cabinet: "T3 Nguyễn Tất Thành",
-    type: "Thông báo từ hệ thống",
-    typeColor: "blue",
-    content: "Nhận danh sách người điều khiển: 4 tài khoản"
-  },
-  {
-    stt: 4,
-    time: "23/02/2018 14:29:09",
-    sender: "Hệ thống",
-    senderType: "system",
-    cabinet: "T3 Nguyễn Tất Thành",
-    type: "Thông báo từ hệ thống",
-    typeColor: "blue",
-    content: "Nhận dữ liệu tủ chiếu sáng..."
-  },
-  {
-    stt: 5,
-    time: "23/02/2018 14:29:12",
-    sender: "Hệ thống",
-    senderType: "system",
-    cabinet: "T3 Nguyễn Tất Thành",
-    type: "Thông báo từ hệ thống",
-    typeColor: "blue",
-    content: "Nhận dữ liệu lịch đóng cắt theo mùa..."
-  },
-  {
-    stt: 6,
-    time: "23/02/2018 14:29:15",
-    sender: "TUYENNH",
-    senderType: "user-tech",
-    cabinet: "T3 Nguyễn Tất Thành",
-    type: "Trạng thái giao tiếp",
-    typeColor: "green",
-    content: "Tài khoản TUYENNH đăng nhập hệ thống, gửi lệnh kiểm tra"
-  },
-  {
-    stt: 7,
-    time: "23/02/2018 14:29:18",
-    sender: "Hệ thống",
-    senderType: "system",
-    cabinet: "T3 Nguyễn Tất Thành",
-    type: "Phản hồi thực hiện lệnh",
-    typeColor: "emerald",
-    content: "Cập nhật dữ liệu [2018/02/23 14:29:14, Phase: {U:242.1V, I:3.0A}, {U:238.1V, I:3.0A}, {U:241.8V, I:3.0A}]"
-  },
-  {
-    stt: 8,
-    time: "23/02/2018 14:29:22",
-    sender: "Hệ thống",
-    senderType: "system",
-    cabinet: "T3 Nguyễn Tất Thành",
-    type: "Phản hồi thực hiện lệnh",
-    typeColor: "emerald",
-    content: "Cập nhật dữ liệu [2018/02/23 14:29:22, Phase: {U:236.4V, I:3.0A}, {U:237.8V, I:3.0A}, {U:236.1V, I:3.0A}]"
-  },
-  {
-    stt: 9,
-    time: "23/02/2018 14:30:36",
-    sender: "Hệ thống",
-    senderType: "system",
-    cabinet: "T3 Nguyễn Tất Thành",
-    type: "Phản hồi thực hiện lệnh",
-    typeColor: "emerald",
-    content: "Cập nhật dữ liệu [2018/02/23 14:30:34, Phase: {U:229.9V, I:3.0A}, {U:229.4V, I:3.0A}, {U:229.3V, I:3.0A}]"
-  },
-  {
-    stt: 10,
-    time: "23/02/2018 14:31:29",
-    sender: "Nguyễn Văn Minh",
-    senderType: "admin",
-    cabinet: "T3 Nguyễn Tất Thành",
-    type: "Lệnh vận hành",
-    typeColor: "purple",
-    content: "Gửi lệnh DIM 70% từ Trung tâm điều khiển SCADA"
-  },
-  {
-    stt: 11,
-    time: "23/02/2018 14:31:32",
-    sender: "Tủ điều khiển",
-    senderType: "cabinet",
-    cabinet: "T3 Nguyễn Tất Thành",
-    type: "Thực thi thành công",
-    typeColor: "success",
-    content: "Đã đóng contactor nhánh 2, kích hoạt chế độ DIM 70%"
+const cabParams = new URLSearchParams(window.location.search);
+let currentCabinetId = (cabParams.get('id') || cabParams.get('code') || '').trim();
+let activeTab = 'all';
+
+const cabState = {
+  cabinet: null,
+  areas: [],
+  routes: [],
+  lamps: [],
+  routeById: new Map(),
+  activityRows: []
+};
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[ch]);
+}
+
+function apiField(record, camel, pascal) {
+  return record?.[camel] ?? record?.[pascal];
+}
+
+function setText(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = value;
+}
+
+function fmtNumber(val, digits = 1) {
+  const n = Number(val);
+  return Number.isFinite(n) ? n.toLocaleString('vi-VN', { minimumFractionDigits: digits, maximumFractionDigits: digits }) : '--';
+}
+
+function fmtDateTime(val) {
+  if (!val) return 'Chưa có dữ liệu';
+  const d = new Date(val);
+  return Number.isNaN(d.getTime()) ? 'Chưa có dữ liệu' : d.toLocaleString('vi-VN');
+}
+
+function showToast(message, type = 'success') {
+  const container = document.getElementById('toastContainer');
+  if (!container) return;
+  const toast = document.createElement('div');
+  toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold ${
+    type === 'success'
+      ? 'bg-slate-900 text-white border-slate-800'
+      : 'bg-rose-900 text-white border-rose-800'
+  }`;
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 3500);
+}
+
+function statusBadge(status) {
+  const st = Number(status);
+  if (st === 1) {
+    return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10.5px] font-semibold border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Hoạt động</span>';
   }
-];
-
-// Mock Dataset 6 Cảnh báo sự cố liên quan đến tủ
-const initialAlerts = [
-  {
-    stt: 1,
-    time: "23/02/2018 14:15:20",
-    sender: "Hệ thống SCADA",
-    senderType: "system",
-    cabinet: "T3 Nguyễn Tất Thành",
-    type: "Cảnh báo điện áp cao",
-    typeColor: "rose",
-    content: "Điện áp tức thời Pha 1 đạt 244.5V (> 240V ngưỡng cảnh báo mềm)"
-  },
-  {
-    stt: 2,
-    time: "23/02/2018 13:40:12",
-    sender: "Cảm biến cửa",
-    senderType: "cabinet",
-    cabinet: "T3 Nguyễn Tất Thành",
-    type: "Cảnh báo an ninh",
-    typeColor: "amber",
-    content: "Phát hiện mở cửa tủ lúc 13:40 (Đội tuần tra kỹ thuật kiểm định)"
-  },
-  {
-    stt: 3,
-    time: "23/02/2018 11:20:00",
-    sender: "Modem IoT",
-    senderType: "system",
-    cabinet: "T3 Nguyễn Tất Thành",
-    type: "Tín hiệu mạng",
-    typeColor: "blue",
-    content: "Chuyển vùng kênh sóng Viettel NB-IoT sang 4G LTE băng tần B3"
-  },
-  {
-    stt: 4,
-    time: "23/02/2018 09:12:44",
-    sender: "Rơ le bảo vệ",
-    senderType: "cabinet",
-    cabinet: "T3 Nguyễn Tất Thành",
-    type: "Dòng rò tiếp địa",
-    typeColor: "amber",
-    content: "Dòng rò tiếp địa tăng nhẹ 18mA trong cơn mưa sáng (Ngưỡng an toàn < 30mA)"
-  },
-  {
-    stt: 5,
-    time: "22/02/2018 23:00:00",
-    sender: "Bộ lập trình RTC",
-    senderType: "system",
-    cabinet: "T3 Nguyễn Tất Thành",
-    type: "Chuyển chế độ",
-    typeColor: "purple",
-    content: "Kích hoạt kịch bản tiết giảm công suất đêm khuya DIM 50%"
-  },
-  {
-    stt: 6,
-    time: "22/02/2018 18:00:00",
-    sender: "Lịch thiên văn",
-    senderType: "system",
-    cabinet: "T3 Nguyễn Tất Thành",
-    type: "Đóng điện tự động",
-    typeColor: "success",
-    content: "Đóng Contactor chính K1-K2 theo giờ hoàng hôn tự động"
+  if (st === 2) {
+    return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10.5px] font-semibold border border-slate-200"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Tắt</span>';
   }
-];
-
-let activeLogs = [...initialLogs];
-let activeAlerts = [...initialAlerts];
-let currentTab = 'logs'; // 'logs' or 'events'
-
-// ==================== API INTEGRATION ====================
-const cabinetParams = new URLSearchParams(window.location.search);
-const cabinetCode = cabinetParams.get('code') || cabinetParams.get('id') || 'TU-NTT-03';
-
-function apiField(record, camelName, pascalName) {
-  return record?.[camelName] ?? record?.[pascalName];
-}
-
-function formatNumber(value, digits = 2) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) return '--';
-  return number.toLocaleString('vi-VN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-}
-
-function formatDateTime(value) {
-  if (!value) return 'Chưa có dữ liệu';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Chưa có dữ liệu';
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  const seconds = String(date.getSeconds()).padStart(2, '0');
-  return `${day}/${month}/${date.getFullYear()} ${hours}:${minutes}:${seconds}`;
-}
-
-function setCabinetText(id, value) {
-  const element = document.getElementById(id);
-  if (element) element.textContent = value;
-}
-
-function setCabinetInput(id, value) {
-  const element = document.getElementById(id);
-  if (element) element.value = value;
-}
-
-let currentCabinetRecord = null;
-
-function applyCabinetRecord(cabinet) {
-  if (!cabinet) return;
-  currentCabinetRecord = cabinet;
-  const id = String(apiField(cabinet, 'maTu', 'MaTu') || cabinetCode).trim();
-  const name = String(apiField(cabinet, 'tenTu', 'TenTu') || id);
-  const address = String(apiField(cabinet, 'diaChi', 'DiaChi') || '');
-  const device = String(apiField(cabinet, 'maThietBi', 'MaThietBi') || 'Chưa xác định');
-  const viDo = apiField(cabinet, 'viDo', 'ViDo');
-  const kinhDo = apiField(cabinet, 'kinhDo', 'KinhDo');
-  const gpsText = viDo !== null && viDo !== undefined && kinhDo !== null && kinhDo !== undefined
-    ? `${Number(viDo).toFixed(4)}° N, ${Number(kinhDo).toFixed(4)}° E`
-    : 'Chưa có dữ liệu';
-
-  document.title = `Chi tiết tủ ${id} | SmartLight`;
-  setCabinetText('dispCabinetName', `Tủ điều khiển ${name}`);
-  setCabinetText('dispCabinetCode', id);
-  setCabinetText('breadCabinetName', `Chi tiết tủ ${id}`);
-  setCabinetText('dispCabinetDevice', device);
-  setCabinetText('dispCabinetArea', address || 'Chưa có dữ liệu');
-  setCabinetText('dispCabinetGps', gpsText);
-
-  setCabinetInput('editCabinetName', name);
-  setCabinetInput('editCabinetCode', id);
-  setCabinetInput('editCabinetArea', address);
-  setCabinetInput('editCabinetGps', viDo !== null && viDo !== undefined && kinhDo !== null && kinhDo !== undefined
-    ? `${Number(viDo).toFixed(4)}, ${Number(kinhDo).toFixed(4)}`
-    : '');
-}
-
-function applyCabinetTelemetry(reading) {
-  if (!reading) return;
-  const phase = (voltageId, currentId, powerId, voltage, current) => {
-    setCabinetText(voltageId, formatNumber(voltage, 1));
-    setCabinetText(currentId, `${formatNumber(current, 1)}A`);
-    const v = Number(voltage);
-    const a = Number(current);
-    if (Number.isFinite(v) && Number.isFinite(a)) {
-      setCabinetText(powerId, `${formatNumber(v * a / 1000, 2)}kW`);
-    }
-  };
-
-  phase(
-    'dispL1V', 'dispL1A', 'dispL1P',
-    apiField(reading, 'dienApPha1', 'DienApPha1'),
-    apiField(reading, 'dongDienPha1', 'DongDienPha1')
-  );
-  phase(
-    'dispL2V', 'dispL2A', 'dispL2P',
-    apiField(reading, 'dienApPha2', 'DienApPha2'),
-    apiField(reading, 'dongDienPha2', 'DongDienPha2')
-  );
-  phase(
-    'dispL3V', 'dispL3A', 'dispL3P',
-    apiField(reading, 'dienApPha3', 'DienApPha3'),
-    apiField(reading, 'dongDienPha3', 'DongDienPha3')
-  );
-
-  const totalPower = apiField(reading, 'congSuat', 'CongSuat');
-  if (totalPower !== null && totalPower !== undefined) {
-    setCabinetText('dispTotalP', `${formatNumber(totalPower, 2)} kW`);
+  if (st === 3) {
+    return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10.5px] font-semibold border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Sự cố</span>';
   }
-  const energy = apiField(reading, 'dienNang', 'DienNang');
-  if (energy !== null && energy !== undefined) {
-    setCabinetText('dispTotalE', `${formatNumber(energy, 1)} kWh`);
-  }
+  return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10.5px] font-semibold border border-amber-200"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Chưa xác định</span>';
 }
 
-// Ghi chú: mapping lệnh điều khiển / cảnh báo thuộc endpoint LenhDieuKhien & CanhBao
-// (phạm vi API của Thành viên khác) nên không được dùng ở module này.
-async function loadCabinetDetailsFromApi() {
-  if (!window.api) return;
-
-  try {
-    const [cabinet, areas, routes] = await Promise.all([
-      window.api.get(`/TuChieuSang/${encodeURIComponent(cabinetCode)}`),
-      window.api.get('/KhuVuc'),
-      window.api.get('/TuyenChieuSang')
-    ]);
-    if (cabinet) {
-      const areaId = String(apiField(cabinet, 'maKhuVuc', 'MaKhuVuc') || '').trim();
-      const area = (areas || []).find(item =>
-        String(apiField(item, 'maKhuVuc', 'MaKhuVuc') || '').trim() === areaId
-      );
-      applyCabinetRecord(cabinet);
-      if (area) {
-        setCabinetText('dispCabinetAreaName', String(apiField(area, 'tenPhuongXa', 'TenPhuongXa') || ''));
-      }
-    }
-  } catch (error) {
-    console.warn(`Không tải được thông tin tủ ${cabinetCode}.`, error);
-    showToast(`Không tải được thông tin tủ ${cabinetCode}; giữ dữ liệu mô phỏng.`, 'warning');
-  }
-
-  try {
-    const readings = await window.api.get('/DuLieuGiamSatTu', { maTu: cabinetCode, limit: 1 });
-    if (Array.isArray(readings) && readings[0]) applyCabinetTelemetry(readings[0]);
-  } catch (error) {
-    console.warn('Không tải được dữ liệu giám sát tủ.', error);
-  }
-
-  // Ghi chú: lịch sử lệnh điều khiển và cảnh báo thuộc phạm vi API của Thành viên khác
-  // (LenhDieuKhien / CanhBao) nên tại đây chỉ giữ dữ liệu mô phỏng sẵn có.
-  renderTable();
+function matchesQuery(fields, query) {
+  if (!query) return true;
+  return fields.some((f) => String(f || '').toLowerCase().includes(query));
 }
 
-// Render Table
-function renderTable() {
-  const tbody = document.getElementById('logsTableBody');
+function renderRoutesTable(query) {
+  const tbody = document.getElementById('cabinetRoutesTableBody');
   if (!tbody) return;
 
-  const dataset = currentTab === 'logs' ? activeLogs : activeAlerts;
-  const searchKey = (document.getElementById('filterSearchLog')?.value || '').trim().toLowerCase();
-
-  const filtered = dataset.filter(item => {
-    if (!searchKey) return true;
-    return (
-      item.content.toLowerCase().includes(searchKey) ||
-      item.sender.toLowerCase().includes(searchKey) ||
-      item.type.toLowerCase().includes(searchKey) ||
-      item.time.includes(searchKey)
-    );
+  const filtered = cabState.routes.filter((r) => {
+    const id = String(apiField(r, 'maTuyen', 'MaTuyen') || '').trim();
+    const name = apiField(r, 'tenTuyen', 'TenTuyen');
+    const loc = apiField(r, 'viTri', 'ViTri');
+    return matchesQuery([id, name, loc], query);
   });
 
-  if (filtered.length === 0) {
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="6" class="py-8 text-center text-slate-400">
-          <div class="flex flex-col items-center justify-center gap-2">
-            <span class="text-2xl">🔍</span>
-            <p>Không tìm thấy bản ghi nào phù hợp với điều kiện lọc</p>
-          </div>
-        </td>
-      </tr>
-    `;
-    updatePagination(0);
+  setText('hdrCabRoutesCount', String(filtered.length));
+
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">Tủ này chưa có tuyến chiếu sáng nào phù hợp.</td></tr>';
     return;
   }
 
-  tbody.innerHTML = filtered.map(item => {
-    // Badge Người gửi
-    let senderBadge = '';
-    if (item.senderType === 'system') {
-      senderBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-brand-700 border border-blue-100">${item.sender}</span>`;
-    } else if (item.senderType === 'admin') {
-      senderBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-navy text-white shadow-xs">${item.sender}</span>`;
-    } else if (item.senderType === 'cabinet') {
-      senderBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">${item.sender}</span>`;
-    } else {
-      senderBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800">${item.sender}</span>`;
-    }
-
-    // Badge Loại lệnh / Trạng thái
-    let typeBadge = '';
-    if (item.typeColor === 'blue') {
-      typeBadge = `<span class="inline-flex items-center gap-1.5 text-blue-600 font-semibold text-[11px]"><span class="w-2 h-2 rounded-full bg-blue-500"></span>${item.type}</span>`;
-    } else if (item.typeColor === 'green') {
-      typeBadge = `<span class="inline-flex items-center gap-1.5 text-emerald-600 font-semibold text-[11px]"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>${item.type}</span>`;
-    } else if (item.typeColor === 'emerald') {
-      typeBadge = `<span class="inline-flex items-center gap-1.5 text-teal-600 font-semibold text-[11px]"><span class="w-2 h-2 rounded-full bg-teal-500"></span>${item.type}</span>`;
-    } else if (item.typeColor === 'purple') {
-      typeBadge = `<span class="inline-flex items-center gap-1.5 text-purple-600 font-semibold text-[11px]"><span class="w-2 h-2 rounded-full bg-purple-500"></span>${item.type}</span>`;
-    } else if (item.typeColor === 'success') {
-      typeBadge = `<span class="inline-flex items-center gap-1.5 text-emerald-700 font-bold text-[11px]"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="text-emerald-600"><polyline points="20 6 9 17 4 12"></polyline></svg>${item.type}</span>`;
-    } else if (item.typeColor === 'rose') {
-      typeBadge = `<span class="inline-flex items-center gap-1.5 text-rose-600 font-bold text-[11px]"><span class="w-2 h-2 rounded-full bg-rose-500"></span>${item.type}</span>`;
-    } else if (item.typeColor === 'amber') {
-      typeBadge = `<span class="inline-flex items-center gap-1.5 text-amber-600 font-bold text-[11px]"><span class="w-2 h-2 rounded-full bg-amber-500"></span>${item.type}</span>`;
-    }
+  tbody.innerHTML = filtered.map((r) => {
+    const id = String(apiField(r, 'maTuyen', 'MaTuyen') || '').trim();
+    const name = String(apiField(r, 'tenTuyen', 'TenTuyen') || id);
+    const loc = String(apiField(r, 'viTri', 'ViTri') || '—');
+    const len = Number(apiField(r, 'chieuDai', 'ChieuDai'));
+    const dim = apiField(r, 'mucSangHienTai', 'MucSangHienTai');
+    const lampCount = cabState.lamps.filter((l) => String(apiField(l, 'maTuyen', 'MaTuyen') || '').trim() === id).length;
 
     return `
       <tr class="hover:bg-slate-50/80 transition-colors">
-        <td class="py-3 px-3 text-center font-mono text-slate-500">${item.stt}</td>
-        <td class="py-3 px-3 font-mono text-slate-600 text-[11px] whitespace-nowrap">${item.time}</td>
-        <td class="py-3 px-3">${senderBadge}</td>
-        <td class="py-3 px-3 font-bold text-brand-navy">${item.cabinet}</td>
-        <td class="py-3 px-3 whitespace-nowrap">${typeBadge}</td>
-        <td class="py-3 px-4 text-slate-700 leading-snug font-sans">${item.content}</td>
+        <td class="py-3 px-4 font-mono font-bold text-primary whitespace-nowrap">
+          <a href="route-detail.html?id=${encodeURIComponent(id)}" class="hover:underline">${escapeHtml(id)}</a>
+        </td>
+        <td class="py-3 px-4 font-bold text-slate-900">
+          <a href="route-detail.html?id=${encodeURIComponent(id)}" class="hover:text-primary">${escapeHtml(name)}</a>
+        </td>
+        <td class="py-3 px-4 text-slate-600">${escapeHtml(loc)}</td>
+        <td class="py-3 px-4 text-center font-mono">${Number.isFinite(len) && len > 0 ? `${len} m` : '—'}</td>
+        <td class="py-3 px-4 text-center font-mono font-semibold">${dim ?? 0}%</td>
+        <td class="py-3 px-4 text-center font-mono font-semibold">${lampCount}</td>
+        <td class="py-3 px-4 text-center">${statusBadge(apiField(r, 'trangThaiHoatDong', 'TrangThaiHoatDong'))}</td>
       </tr>
     `;
   }).join('');
-
-  updatePagination(filtered.length);
 }
 
-function updatePagination(count) {
-  const rangeEl = document.getElementById('dispPageRange');
-  const totalEl = document.getElementById('dispTotalRows');
-  if (rangeEl) rangeEl.textContent = count > 0 ? `1 - ${count}` : '0';
-  if (totalEl) totalEl.textContent = `${count}`;
-}
+function renderLampsTable(query) {
+  const tbody = document.getElementById('cabinetLampsTableBody');
+  if (!tbody) return;
 
-// Toast Notifications Helper
-function showToast(message, type = 'info') {
-  const container = document.getElementById('toastContainer');
-  if (!container) return;
-
-  const toast = document.createElement('div');
-  const colors = {
-    info: 'bg-brand-navy text-white border-blue-400',
-    success: 'bg-emerald-600 text-white border-emerald-400',
-    warning: 'bg-amber-600 text-white border-amber-400',
-    danger: 'bg-rose-600 text-white border-rose-400'
-  };
-
-  toast.className = `flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-xs font-semibold border ${colors[type] || colors.info} animate-in fade-in slide-in-from-top-4 duration-200 pointer-events-auto`;
-  toast.innerHTML = `
-    <span>${type === 'success' ? '✓' : type === 'danger' ? '⚠️' : 'ℹ️'}</span>
-    <span>${message}</span>
-  `;
-
-  container.appendChild(toast);
-  setTimeout(() => {
-    toast.classList.add('opacity-0', 'transition-opacity');
-    setTimeout(() => toast.remove(), 300);
-  }, 3500);
-}
-
-// Set Cabinet DIM Mode
-async function setCabinetDim(percent) {
-  const dimMenu = document.getElementById('dimMenu');
-  if (dimMenu) dimMenu.classList.add('hidden');
-
-  // Phạm vi API của Thành viên 1 chỉ gồm các endpoint hạ tầng giám sát (TuChieuSang,
-  // KhuVuc, TuyenChieuSang, DuLieuGiamSatTu). Lệnh điều khiển contactor thuộc
-  // LenhDieuKhien nên không được gọi ở module này.
-  showToast(`Đã gửi lệnh thiết lập chế độ DIM ${percent}% tới tủ ${cabinetCode}`, 'success');
-
-  // Thêm log vào bảng
-  const now = new Date();
-  const timeStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
-  
-  activeLogs.unshift({
-    stt: activeLogs.length + 1,
-    time: timeStr,
-    sender: "Nguyễn Văn Minh",
-    senderType: "admin",
-    cabinet: cabinetCode,
-    type: "Lệnh vận hành",
-    typeColor: "purple",
-    content: `Thiết lập chế độ tiết giảm độ sáng DIM ${percent}% thành công`
+  const filtered = cabState.lamps.filter((l) => {
+    const id = String(apiField(l, 'maDen', 'MaDen') || '').trim();
+    const name = apiField(l, 'tenDen', 'TenDen');
+    const routeId = String(apiField(l, 'maTuyen', 'MaTuyen') || '').trim();
+    const routeName = apiField(cabState.routeById.get(routeId), 'tenTuyen', 'TenTuyen') || routeId;
+    return matchesQuery([id, name, routeId, routeName], query);
   });
 
-  // Cập nhật số liệu tải giả lập theo mức DIM
-  const totalPEl = document.getElementById('dispTotalP');
-  if (totalPEl) {
-    const kw = (2.14 * (percent / 100)).toFixed(2);
-    totalPEl.textContent = `${kw} kW`;
+  setText('hdrCabLampsCount', String(filtered.length));
+
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">Tủ này chưa có điểm đèn nào phù hợp.</td></tr>';
+    return;
   }
 
-  renderTable();
+  tbody.innerHTML = filtered.map((l) => {
+    const id = String(apiField(l, 'maDen', 'MaDen') || '').trim();
+    const name = String(apiField(l, 'tenDen', 'TenDen') || id);
+    const routeId = String(apiField(l, 'maTuyen', 'MaTuyen') || '').trim();
+    const routeName = String(apiField(cabState.routeById.get(routeId), 'tenTuyen', 'TenTuyen') || routeId || '—');
+    const power = Number(apiField(l, 'congSuat', 'CongSuat'));
+    const dim = apiField(l, 'doSang', 'DoSang');
+    const temp = Number(apiField(l, 'nhietDoLed', 'NhietDoLed'));
+
+    return `
+      <tr class="hover:bg-slate-50/80 transition-colors">
+        <td class="py-3 px-4 font-mono font-bold text-primary whitespace-nowrap">
+          <a href="light-detail.html?id=${encodeURIComponent(id)}" class="hover:underline">${escapeHtml(id)}</a>
+        </td>
+        <td class="py-3 px-4 font-bold text-slate-900">
+          <a href="light-detail.html?id=${encodeURIComponent(id)}" class="hover:text-primary">${escapeHtml(name)}</a>
+        </td>
+        <td class="py-3 px-4 text-slate-600 whitespace-nowrap">
+          <a href="route-detail.html?id=${encodeURIComponent(routeId)}" class="hover:underline">${escapeHtml(routeName)}</a>
+        </td>
+        <td class="py-3 px-4 text-center font-mono">${Number.isFinite(power) ? `${power} W` : '—'}</td>
+        <td class="py-3 px-4 text-center font-mono font-semibold">${dim ?? 0}%</td>
+        <td class="py-3 px-4 text-center font-mono">${Number.isFinite(temp) && temp > 0 ? `${temp.toFixed(1)} °C` : '—'}</td>
+        <td class="py-3 px-4 text-center">${statusBadge(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong'))}</td>
+      </tr>
+    `;
+  }).join('');
 }
 
-// Contactor Modal Handlers
-function openContactorModal() {
-  const modal = document.getElementById('modalContactor');
-  if (modal) {
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-  }
-}
+function renderLogsTable(query) {
+  const tbody = document.getElementById('cabinetLogsTableBody');
+  if (!tbody) return;
 
-function closeContactorModal() {
-  const modal = document.getElementById('modalContactor');
-  if (modal) {
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
-  }
-}
+  const filtered = cabState.activityRows.filter((row) =>
+    matchesQuery([row.kind, row.target, row.statusText, row.content], query)
+  );
 
-async function executeContactorAction(action) {
-  closeContactorModal();
-  const isClose = action === 'CLOSE';
-  const msg = isClose
-    ? 'Đã gửi lệnh ĐÓNG khởi động từ KĐT 3 pha (Tất cả các nhánh)'
-    : 'CẢNH BÁO: Đã gửi lệnh CẮT KHẨN CẤP contactor tủ T3 Nguyễn Tất Thành!';
+  setText('hdrCabLogsCount', String(filtered.length));
 
-  // Xem ghi chú ở setCabinetDim: LenhDieuKhien thuộc phạm vi API của Thành viên khác.
-  showToast(msg, isClose ? 'success' : 'danger');
-
-  const now = new Date();
-  const timeStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
-  
-  activeLogs.unshift({
-    stt: activeLogs.length + 1,
-    time: timeStr,
-    sender: "Nguyễn Văn Minh",
-    senderType: "admin",
-    cabinet: cabinetCode,
-    type: isClose ? "Lệnh vận hành" : "Cắt khẩn cấp",
-    typeColor: isClose ? "purple" : "rose",
-    content: isClose ? "Lệnh ĐÓNG toàn bộ khởi động từ contactor thành công" : "Phát lệnh CẮT contactor khẩn cấp từ SCADA trung tâm"
-  });
-
-  renderTable();
-}
-
-// Edit Modal Handlers
-function openEditModal() {
-  const modal = document.getElementById('modalEdit');
-  if (modal) {
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-  }
-}
-
-function closeEditModal() {
-  const modal = document.getElementById('modalEdit');
-  if (modal) {
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
-  }
-}
-
-// Export Excel (CSV format tương thích UTF-8)
-function exportLogsToCSV() {
-  const dataset = currentTab === 'logs' ? activeLogs : activeAlerts;
-  let csvContent = "\uFEFFSTT,Thời gian gửi,Người gửi,Tên tủ,Loại lệnh / Trạng thái,Nội dung chi tiết\n";
-
-  dataset.forEach(r => {
-    const row = [
-      r.stt,
-      `"${r.time}"`,
-      `"${r.sender}"`,
-      `"${r.cabinet}"`,
-      `"${r.type}"`,
-      `"${r.content.replace(/"/g, '""')}"`
-    ];
-    csvContent += row.join(",") + "\n";
-  });
-
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.setAttribute("href", url);
-  link.setAttribute("download", `Nhat_ky_Tu_T3_Nguyen_Tat_Thanh_${new Date().toISOString().slice(0,10)}.csv`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-
-  showToast('Đã xuất thành công file Excel / CSV nhật ký tủ!', 'success');
-}
-
-// Realtime Clock Updater
-function startRealtimeClocks() {
-  const daysOfWeek = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
-  const updateClock = () => {
-    const now = new Date();
-    const dayName = daysOfWeek[now.getDay()];
-    const date = String(now.getDate()).padStart(2, '0');
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const year = now.getFullYear();
-    const h = String(now.getHours()).padStart(2, '0');
-    const m = String(now.getMinutes()).padStart(2, '0');
-    const s = String(now.getSeconds()).padStart(2, '0');
-
-    const topbarClockEl = document.getElementById('topbarLiveClock');
-    if (topbarClockEl) {
-      topbarClockEl.textContent = `${dayName}, ${date}/${month}/${year}`;
-    }
-
-    const bottomClockEl = document.getElementById('bottomClock');
-    if (bottomClockEl) {
-      bottomClockEl.textContent = `${h}:${m}:${s}`;
-    }
-  };
-  updateClock();
-  setInterval(updateClock, 1000);
-}
-
-// Live Micro-Fluctuation for SCADA telemetry (Tạo cảm giác hệ thống sống động)
-let scadaFluctuationEnabled = true;
-function startScadaTelemetryFluctuation() {
-  setInterval(() => {
-    if (!scadaFluctuationEnabled) return;
-    const l1v = document.getElementById('dispL1V');
-    const l2v = document.getElementById('dispL2V');
-    const l3v = document.getElementById('dispL3V');
-
-    if (l1v) {
-      const v1 = (240.3 + (Math.random() * 0.4 - 0.2)).toFixed(1);
-      l1v.textContent = v1;
-    }
-    if (l2v) {
-      const v2 = (236.6 + (Math.random() * 0.4 - 0.2)).toFixed(1);
-      l2v.textContent = v2;
-    }
-    if (l3v) {
-      const v3 = (238.3 + (Math.random() * 0.4 - 0.2)).toFixed(1);
-      l3v.textContent = v3;
-    }
-  }, 2500);
-}
-
-// Initialization & Event Binding
-document.addEventListener('DOMContentLoaded', () => {
-  // Check Query Params for Dynamic Cabinet Loading
-  const params = new URLSearchParams(window.location.search);
-  const cabCode = params.get('code') || params.get('id');
-  if (cabCode && cabCode !== 'TU-NTT-03') {
-    const titleEl = document.getElementById('dispCabinetName');
-    const codeEl = document.getElementById('dispCabinetCode');
-    const breadEl = document.getElementById('breadCabinetName');
-    if (titleEl) titleEl.textContent = `Tủ điều khiển ${cabCode}`;
-    if (codeEl) codeEl.textContent = cabCode;
-    if (breadEl) breadEl.textContent = `Chi tiết tủ ${cabCode}`;
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">Chưa có cảnh báo hoặc lệnh điều khiển nào cho tủ này.</td></tr>';
+    return;
   }
 
-  // Render initial table
-  renderTable();
+  tbody.innerHTML = filtered.map((row) => `
+    <tr class="hover:bg-slate-50/80 transition-colors">
+      <td class="py-3 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">${escapeHtml(row.time)}</td>
+      <td class="py-3 px-4 font-semibold">${escapeHtml(row.kind)}</td>
+      <td class="py-3 px-4 font-mono font-bold text-primary">${escapeHtml(row.target)}</td>
+      <td class="py-3 px-4">${row.badgeHtml}</td>
+      <td class="py-3 px-4 text-slate-700">${escapeHtml(row.content)}</td>
+    </tr>
+  `).join('');
+}
 
-  // Clocks
-  startRealtimeClocks();
-  startScadaTelemetryFluctuation();
+function renderAllSections() {
+  const query = (document.getElementById('searchChildInput')?.value || '').trim().toLowerCase();
+  renderRoutesTable(query);
+  renderLampsTable(query);
+  renderLogsTable(query);
 
-  // Load dữ liệu thật từ Backend
-  loadCabinetDetailsFromApi().then(() => {
-    scadaFluctuationEnabled = false;
-  });
+  document.getElementById('sectionCabRoutes')?.classList.toggle('hidden', activeTab !== 'all' && activeTab !== 'routes');
+  document.getElementById('sectionCabLamps')?.classList.toggle('hidden', activeTab !== 'all' && activeTab !== 'lamps');
+  document.getElementById('sectionCabLogs')?.classList.toggle('hidden', activeTab !== 'all' && activeTab !== 'alerts');
+}
 
-  // Tab switching
-  const tabBtnLogs = document.getElementById('tabBtnLogs');
-  const tabBtnEvents = document.getElementById('tabBtnEvents');
+function applyTelemetry(reading) {
+  if (!reading) {
+    ['dispL1V', 'dispL1A', 'dispL2V', 'dispL2A', 'dispL3V', 'dispL3A'].forEach((id) => setText(id, '--'));
+    setText('dispTotalP', '—');
+    setText('dispTotalE', '—');
+    setText('dispTelemetryTime', 'Chưa có dữ liệu đo');
+    return;
+  }
 
-  tabBtnLogs?.addEventListener('click', () => {
-    currentTab = 'logs';
-    tabBtnLogs.className = 'px-4 py-2.5 text-xs font-extrabold rounded-t-xl bg-brand-navy text-white transition flex items-center gap-2 shadow-sm';
-    tabBtnEvents.className = 'px-4 py-2.5 text-xs font-bold text-slate-600 hover:text-slate-900 transition flex items-center gap-2 rounded-t-xl hover:bg-slate-50';
-    renderTable();
-  });
+  setText('dispL1V', fmtNumber(apiField(reading, 'dienApPha1', 'DienApPha1'), 1));
+  setText('dispL1A', fmtNumber(apiField(reading, 'dongDienPha1', 'DongDienPha1'), 1));
+  setText('dispL2V', fmtNumber(apiField(reading, 'dienApPha2', 'DienApPha2'), 1));
+  setText('dispL2A', fmtNumber(apiField(reading, 'dongDienPha2', 'DongDienPha2'), 1));
+  setText('dispL3V', fmtNumber(apiField(reading, 'dienApPha3', 'DienApPha3'), 1));
+  setText('dispL3A', fmtNumber(apiField(reading, 'dongDienPha3', 'DongDienPha3'), 1));
 
-  tabBtnEvents?.addEventListener('click', () => {
-    currentTab = 'events';
-    tabBtnEvents.className = 'px-4 py-2.5 text-xs font-extrabold rounded-t-xl bg-brand-navy text-white transition flex items-center gap-2 shadow-sm';
-    tabBtnLogs.className = 'px-4 py-2.5 text-xs font-bold text-slate-600 hover:text-slate-900 transition flex items-center gap-2 rounded-t-xl hover:bg-slate-50';
-    renderTable();
-  });
+  const p = Number(apiField(reading, 'congSuat', 'CongSuat'));
+  const e = Number(apiField(reading, 'dienNang', 'DienNang'));
+  setText('dispTotalP', Number.isFinite(p) ? `${fmtNumber(p, 2)} kW` : '—');
+  setText('dispTotalE', Number.isFinite(e) ? `${fmtNumber(e, 2)} kWh` : '—');
+  setText('dispTelemetryTime', `Đo lúc: ${fmtDateTime(apiField(reading, 'thoiGianDo', 'ThoiGianDo'))}`);
+}
 
-  // Search filter
-  document.getElementById('filterSearchLog')?.addEventListener('input', () => {
-    renderTable();
-  });
+async function loadCabinetDetailsFromApi() {
+  if (!window.api) {
+    showToast('Chưa nạp API client.', 'error');
+    return;
+  }
 
-  // Button View Filter
-  document.getElementById('btnViewFilter')?.addEventListener('click', () => {
-    showToast('Đang áp dụng bộ lọc ngày giờ...', 'info');
-    renderTable();
-  });
+  try {
+    const [allCabinets, allAreas, allRoutes, allLights, allAlerts, allCmds] = await Promise.all([
+      window.api.get('/TuChieuSang'),
+      window.api.get('/KhuVuc'),
+      window.api.get('/TuyenChieuSang'),
+      window.api.get('/DiemDen'),
+      window.api.get('/CanhBao').catch(() => []),
+      window.api.get('/LenhDieuKhien', { limit: 60 }).catch(() => [])
+    ]);
 
-  // Button Clear List
-  document.getElementById('btnClearList')?.addEventListener('click', () => {
-    if (confirm('Bạn có chắc chắn muốn làm sạch bộ lọc và làm mới danh sách?')) {
-      const searchInput = document.getElementById('filterSearchLog');
-      if (searchInput) searchInput.value = '';
-      activeLogs = [...initialLogs];
-      renderTable();
-      showToast('Đã làm mới danh sách nhật ký', 'info');
-    }
-  });
-
-  // Export Excel
-  document.getElementById('btnExportExcel')?.addEventListener('click', exportLogsToCSV);
-
-  // Sync Button
-  document.getElementById('btnSyncImmediate')?.addEventListener('click', async () => {
-    const icon = document.getElementById('syncSpinIcon');
-    if (icon) icon.classList.add('animate-spin');
-    try {
-      await loadCabinetDetailsFromApi();
-      showToast(`Đã đồng bộ dữ liệu tủ ${cabinetCode} từ Backend.`, 'success');
-    } catch (error) {
-      console.warn('Không đồng bộ được dữ liệu tủ.', error);
-      showToast('Không đồng bộ được dữ liệu. Kiểm tra Backend rồi thử lại.', 'warning');
-    } finally {
-      if (icon) icon.classList.remove('animate-spin');
-    }
-  });
-
-  // DIM Dropdown
-  const btnDimDropdown = document.getElementById('btnDimDropdown');
-  const dimMenu = document.getElementById('dimMenu');
-  btnDimDropdown?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    dimMenu?.classList.toggle('hidden');
-  });
-
-  document.addEventListener('click', (e) => {
-    if (!dimMenu?.contains(e.target) && e.target !== btnDimDropdown) {
-      dimMenu?.classList.add('hidden');
-    }
-  });
-
-  // Contactor Modal
-  document.getElementById('btnToggleContactor')?.addEventListener('click', openContactorModal);
-
-  // Edit Modal
-  document.getElementById('btnEditCabinet')?.addEventListener('click', openEditModal);
-  document.getElementById('formEditCabinet')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const newName = document.getElementById('editCabinetName')?.value.trim();
-    const newCode = document.getElementById('editCabinetCode')?.value.trim();
-    const newArea = document.getElementById('editCabinetArea')?.value.trim();
-    const newGps = document.getElementById('editCabinetGps')?.value.trim();
-
-    if (newName) {
-      document.getElementById('dispCabinetName').textContent = `Tủ điều khiển ${newName}`;
-      document.getElementById('breadCabinetName').textContent = `Chi tiết tủ ${newCode || cabinetCode}`;
-    }
-    if (newCode) document.getElementById('dispCabinetCode').textContent = newCode;
-    if (newArea) document.getElementById('dispCabinetArea').textContent = newArea;
-    if (newGps) {
-      document.getElementById('dispCabinetGps').textContent = newGps
-        .split(',').map(value => `${Number(value.trim()).toFixed(4)}°`).join(', ');
-    }
-
-    closeEditModal();
-
-    if (!window.api) {
-      showToast('Cập nhật thông số tủ trong bản demo; chưa lưu lên Backend.', 'warning');
+    const cabinets = (Array.isArray(allCabinets) ? allCabinets : []).filter((c) => !apiField(c, 'daXoa', 'DaXoa'));
+    if (!cabinets.length) {
+      setText('dispCabinetName', 'Chưa có tủ chiếu sáng nào');
       return;
     }
 
-    let viDo = null;
-    let kinhDo = null;
-    if (newGps && newGps.includes(',')) {
-      const [lat, lng] = newGps.split(',').map(value => parseFloat(value.trim()));
-      if (Number.isFinite(lat) && Number.isFinite(lng)) {
-        viDo = lat;
-        kinhDo = lng;
+    if (!currentCabinetId || !cabinets.some((c) => String(apiField(c, 'maTu', 'MaTu') || '').trim() === currentCabinetId)) {
+      currentCabinetId = String(apiField(cabinets[0], 'maTu', 'MaTu') || '').trim();
+    }
+
+    const cabinet = cabinets.find((c) => String(apiField(c, 'maTu', 'MaTu') || '').trim() === currentCabinetId);
+    const areas = (Array.isArray(allAreas) ? allAreas : []).filter((a) => !apiField(a, 'daXoa', 'DaXoa'));
+    cabState.cabinet = cabinet;
+    cabState.areas = areas;
+
+    const quickSelect = document.getElementById('quickCabinetSelect');
+    if (quickSelect) {
+      quickSelect.replaceChildren();
+      cabinets.forEach((c) => {
+        const id = String(apiField(c, 'maTu', 'MaTu') || '').trim();
+        const name = String(apiField(c, 'tenTu', 'TenTu') || id);
+        quickSelect.add(new Option(`${id} – ${name}`, id));
+      });
+      quickSelect.value = currentCabinetId;
+    }
+
+    const cabName = String(apiField(cabinet, 'tenTu', 'TenTu') || currentCabinetId);
+    const areaId = String(apiField(cabinet, 'maKhuVuc', 'MaKhuVuc') || '').trim();
+    const area = areas.find((a) => String(apiField(a, 'maKhuVuc', 'MaKhuVuc') || '').trim() === areaId);
+    const areaName = area ? String(apiField(area, 'tenPhuongXa', 'TenPhuongXa') || areaId) : (areaId || '—');
+
+    const cabRoutes = (Array.isArray(allRoutes) ? allRoutes : [])
+      .filter((r) => !apiField(r, 'daXoa', 'DaXoa') && String(apiField(r, 'maTu', 'MaTu') || '').trim() === currentCabinetId);
+    const routeIds = new Set(cabRoutes.map((r) => String(apiField(r, 'maTuyen', 'MaTuyen') || '').trim()));
+
+    const cabLamps = (Array.isArray(allLights) ? allLights : [])
+      .filter((l) => !apiField(l, 'daXoa', 'DaXoa') && routeIds.has(String(apiField(l, 'maTuyen', 'MaTuyen') || '').trim()));
+    const lampIds = new Set(cabLamps.map((l) => String(apiField(l, 'maDen', 'MaDen') || '').trim()));
+
+    cabState.routes = cabRoutes;
+    cabState.lamps = cabLamps;
+    cabState.routeById = new Map(cabRoutes.map((r) => [String(apiField(r, 'maTuyen', 'MaTuyen') || '').trim(), r]));
+
+    const cabAlerts = (Array.isArray(allAlerts) ? allAlerts : []).filter((a) => {
+      const aTu = String(apiField(a, 'maTu', 'MaTu') || '').trim();
+      const aTuyen = String(apiField(a, 'maTuyen', 'MaTuyen') || '').trim();
+      const aDen = String(apiField(a, 'maDen', 'MaDen') || '').trim();
+      return aTu === currentCabinetId || (aTuyen && routeIds.has(aTuyen)) || (aDen && lampIds.has(aDen));
+    });
+    const openAlerts = cabAlerts.filter((a) => Number(apiField(a, 'trangThaiXuLy', 'TrangThaiXuLy')) !== 2);
+
+    const cabCmds = (Array.isArray(allCmds) ? allCmds : []).filter((cmd) => {
+      const cTu = String(apiField(cmd, 'maTu', 'MaTu') || '').trim();
+      const cTuyen = String(apiField(cmd, 'maTuyen', 'MaTuyen') || '').trim();
+      const cDen = String(apiField(cmd, 'maDen', 'MaDen') || '').trim();
+      return cTu === currentCabinetId || (cTuyen && routeIds.has(cTuyen)) || (cDen && lampIds.has(cDen));
+    });
+
+    const connected = Boolean(apiField(cabinet, 'trangThaiKetNoi', 'TrangThaiKetNoi'));
+    const hasRouteFault = cabRoutes.some((r) => Number(apiField(r, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 3);
+    const hasLampFault = cabLamps.some((l) => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 3);
+    const hasFault = openAlerts.length > 0 || hasRouteFault || hasLampFault;
+
+    document.title = `Tủ ${currentCabinetId} - ${cabName} | SmartLight`;
+    setText('breadCabinetName', `${currentCabinetId} – ${cabName}`);
+    setText('dispCabinetName', `${currentCabinetId} – ${cabName}`);
+    setText('dispCabinetDevice', String(apiField(cabinet, 'maThietBi', 'MaThietBi') || 'Chưa gán thiết bị'));
+    setText('dispCabinetAddress', String(apiField(cabinet, 'diaChi', 'DiaChi') || '—'));
+    setText('dispCabinetPower', String(apiField(cabinet, 'trangThaiNguon', 'TrangThaiNguon') || 'UNKNOWN').toUpperCase());
+    setText('dispCabinetLastSeen', fmtDateTime(apiField(cabinet, 'lanKetNoiCuoi', 'LanKetNoiCuoi')));
+
+    const areaLink = document.getElementById('dispCabinetAreaLink');
+    if (areaLink) {
+      areaLink.textContent = `${areaId} – ${areaName}`;
+      areaLink.href = `area-detail.html?id=${encodeURIComponent(areaId)}`;
+    }
+
+    const badge = document.getElementById('dispCabinetStatusBadge');
+    if (badge) {
+      if (hasFault) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+        badge.textContent = connected ? 'Sự cố (Đang kết nối)' : 'Sự cố (Offline)';
+      } else if (connected) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        badge.textContent = 'Online';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200';
+        badge.textContent = 'Offline';
       }
     }
 
+    const activeRoutes = cabRoutes.filter((r) => Number(apiField(r, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 1).length;
+    const lampsOn = cabLamps.filter((l) => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 1).length;
+    const lampsFault = cabLamps.filter((l) => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 3).length;
+
+    setText('cabStatRoutes', String(cabRoutes.length));
+    setText('cabStatRoutesActive', String(activeRoutes));
+    setText('cabStatRoutesOther', `${cabRoutes.length - activeRoutes} Dừng/Khác`);
+    setText('cabStatLamps', String(cabLamps.length));
+    setText('cabStatLampsOn', String(lampsOn));
+    setText('cabStatLampsFault', String(lampsFault));
+    setText('cabStatAlerts', String(openAlerts.length));
+    setText('cabStatAlertsSub', openAlerts.length ? `Có ${openAlerts.length} cảnh báo mở` : 'Không có cảnh báo mở');
+
+    const cmdStatusLabel = (st) => (
+      st === 0 ? 'Chờ gửi' : st === 1 ? 'Đã gửi' : st === 2 ? 'Hoàn thành' : st === 3 ? 'Thất bại' : st === 4 ? 'Quá hạn' : String(st)
+    );
+
+    const alertActivity = cabAlerts.slice(0, 20).map((a) => {
+      const target = String(apiField(a, 'maDen', 'MaDen') || apiField(a, 'maTuyen', 'MaTuyen') || apiField(a, 'maTu', 'MaTu') || currentCabinetId).trim();
+      const proc = Number(apiField(a, 'trangThaiXuLy', 'TrangThaiXuLy'));
+      const statusTxt = proc === 2 ? 'Đã xử lý' : proc === 1 ? 'Đang xử lý' : 'Mới';
+      const cls = proc === 2 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200';
+      return {
+        rawTime: new Date(apiField(a, 'thoiGianPhatSinh', 'ThoiGianPhatSinh') || 0).getTime(),
+        time: fmtDateTime(apiField(a, 'thoiGianPhatSinh', 'ThoiGianPhatSinh')),
+        kind: 'Cảnh báo',
+        target,
+        statusText: statusTxt,
+        badgeHtml: `<span class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold border ${cls}">${statusTxt}</span>`,
+        content: String(apiField(a, 'noiDung', 'NoiDung') || '—')
+      };
+    });
+
+    const cmdActivity = cabCmds.slice(0, 20).map((cmd) => {
+      const target = String(apiField(cmd, 'maDen', 'MaDen') || apiField(cmd, 'maTuyen', 'MaTuyen') || apiField(cmd, 'maTu', 'MaTu') || currentCabinetId).trim();
+      const st = Number(apiField(cmd, 'trangThaiLenh', 'TrangThaiLenh'));
+      const act = String(apiField(cmd, 'hanhDong', 'HanhDong') || '');
+      const dim = apiField(cmd, 'mucSang', 'MucSang');
+      const statusTxt = cmdStatusLabel(st);
+      const cls = st === 2 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+        : (st === 3 || st === 4) ? 'bg-rose-50 text-rose-700 border-rose-200'
+          : 'bg-blue-50 text-blue-700 border-blue-200';
+      return {
+        rawTime: new Date(apiField(cmd, 'thoiGianTao', 'ThoiGianTao') || 0).getTime(),
+        time: fmtDateTime(apiField(cmd, 'thoiGianTao', 'ThoiGianTao')),
+        kind: `Lệnh ${act}${dim !== null && dim !== undefined ? ` ${dim}%` : ''}`,
+        target,
+        statusText: statusTxt,
+        badgeHtml: `<span class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold border ${cls}">${statusTxt}</span>`,
+        content: String(apiField(cmd, 'noiDungPhanHoi', 'NoiDungPhanHoi') || 'Đã đưa vào hàng đợi điều khiển')
+      };
+    });
+
+    cabState.activityRows = [...alertActivity, ...cmdActivity].sort((a, b) => b.rawTime - a.rawTime);
+
+    setText('tabCountRoutes', String(cabRoutes.length));
+    setText('tabCountLamps', String(cabLamps.length));
+    setText('tabCountLogs', String(cabState.activityRows.length));
+
+    renderAllSections();
+
+    const readings = await window.api.get('/DuLieuGiamSatTu', { maTu: currentCabinetId, limit: 1 }).catch(() => []);
+    applyTelemetry(Array.isArray(readings) ? readings[0] : null);
+  } catch (error) {
+    console.error('Lỗi tải chi tiết tủ:', error);
+    showToast(`Không tải được dữ liệu tủ: ${error.message}`, 'error');
+  }
+}
+
+function openEditCabinetModal() {
+  const cab = cabState.cabinet;
+  if (!cab) return;
+  const modal = document.getElementById('modalEdit');
+  const areaSelect = document.getElementById('editCabinetAreaId');
+  if (areaSelect) {
+    areaSelect.replaceChildren();
+    cabState.areas.forEach((a) => {
+      const id = String(apiField(a, 'maKhuVuc', 'MaKhuVuc') || '').trim();
+      const name = String(apiField(a, 'tenPhuongXa', 'TenPhuongXa') || id);
+      areaSelect.add(new Option(`${id} – ${name}`, id));
+    });
+    areaSelect.value = String(apiField(cab, 'maKhuVuc', 'MaKhuVuc') || '').trim();
+  }
+
+  document.getElementById('editCabinetCode').value = currentCabinetId;
+  document.getElementById('editCabinetName').value = String(apiField(cab, 'tenTu', 'TenTu') || '');
+  document.getElementById('editCabinetAddress').value = String(apiField(cab, 'diaChi', 'DiaChi') || '');
+  document.getElementById('editCabinetDeviceId').value = String(apiField(cab, 'maThietBi', 'MaThietBi') || '');
+  document.getElementById('editCabinetDesc').value = String(apiField(cab, 'moTa', 'MoTa') || '');
+  const lat = apiField(cab, 'viDo', 'ViDo');
+  const lng = apiField(cab, 'kinhDo', 'KinhDo');
+  document.getElementById('editCabinetGps').value = (lat !== null && lat !== undefined && lng !== null && lng !== undefined)
+    ? `${lat}, ${lng}` : '';
+
+  modal?.classList.remove('hidden');
+  modal?.classList.add('flex');
+}
+
+function closeEditCabinetModal() {
+  const modal = document.getElementById('modalEdit');
+  modal?.classList.add('hidden');
+  modal?.classList.remove('flex');
+}
+
+const daysClock = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+function updateClock() {
+  const now = new Date();
+  const el = document.getElementById('liveClockDisplay');
+  if (el) {
+    el.textContent = `${daysClock[now.getDay()]}, ${now.toLocaleDateString('vi-VN')} ${now.toLocaleTimeString('vi-VN')}`;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const rbac = typeof window.getCurrentRbacSession === 'function' ? window.getCurrentRbacSession() : null;
+  const editBtn = document.getElementById('btnEditCabinet');
+  if (editBtn && rbac && !rbac.role?.canWriteDevices) {
+    editBtn.style.display = 'none';
+  }
+
+  document.getElementById('quickCabinetSelect')?.addEventListener('change', (e) => {
+    if (e.target.value) {
+      window.location.href = `cabinets-detail.html?id=${encodeURIComponent(e.target.value)}`;
+    }
+  });
+
+  document.getElementById('btnRefreshCabinet')?.addEventListener('click', loadCabinetDetailsFromApi);
+  editBtn?.addEventListener('click', openEditCabinetModal);
+  ['btnCloseEditCabModal', 'btnCancelEditCabModal'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('click', closeEditCabinetModal);
+  });
+
+  document.getElementById('formEditCabinet')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const saveBtn = document.getElementById('btnSaveEditCabinet');
+    const name = document.getElementById('editCabinetName').value.trim();
+    const address = document.getElementById('editCabinetAddress').value.trim();
+    const areaId = document.getElementById('editCabinetAreaId').value.trim();
+    const deviceId = document.getElementById('editCabinetDeviceId').value.trim();
+    const desc = document.getElementById('editCabinetDesc').value.trim();
+    const gpsRaw = document.getElementById('editCabinetGps').value.trim();
+
+    let viDo = null;
+    let kinhDo = null;
+    if (gpsRaw) {
+      const parts = gpsRaw.split(',').map((s) => Number(s.trim()));
+      if (parts.length !== 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) {
+        showToast('Tọa độ GPS phải có dạng "Vĩ độ, Kinh độ".', 'error');
+        return;
+      }
+      [viDo, kinhDo] = parts;
+    }
+
+    if (saveBtn) saveBtn.disabled = true;
     try {
-      const areaCode = currentCabinetRecord?.maKhuVuc || currentCabinetRecord?.MaKhuVuc;
-      await window.api.put(`/TuChieuSang/${encodeURIComponent(cabinetCode)}`, {
-        maTu: cabinetCode,
-        tenTu: newName || undefined,
-        diaChi: newArea || undefined,
-        maKhuVuc: areaCode || undefined,
+      await window.api.put(`/TuChieuSang/${encodeURIComponent(currentCabinetId)}`, {
+        tenTu: name,
+        diaChi: address,
+        maKhuVuc: areaId,
+        maThietBi: deviceId || null,
         viDo,
-        kinhDo
+        kinhDo,
+        moTa: desc || null
       });
-      showToast(`Đã cập nhật thông số tủ ${cabinetCode} trên Backend.`);
+      closeEditCabinetModal();
+      showToast(`Đã cập nhật tủ ${currentCabinetId}.`);
+      await loadCabinetDetailsFromApi();
     } catch (error) {
-      console.warn('Không cập nhật được thông số tủ.', error);
-      showToast(error.message || 'Không cập nhật được thông số tủ trên Backend.', 'warning');
+      showToast(error.message || 'Không cập nhật được tủ.', 'error');
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
     }
   });
 
-  
-  // Notification & Profile dropdowns toggle (Đồng bộ index.html)
-  const btnNotifications = document.getElementById('btnNotifications');
-  const notificationDropdown = document.getElementById('notificationDropdown');
-  const btnUserProfile = document.getElementById('btnUserProfile');
-  const userDropdown = document.getElementById('userDropdown');
-
-  btnNotifications?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    userDropdown?.classList.remove('active');
-    notificationDropdown?.classList.toggle('active');
+  document.getElementById('cabEntityTabs')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-tab]');
+    if (!btn) return;
+    activeTab = btn.dataset.tab;
+    document.querySelectorAll('.cab-tab-btn').forEach((item) => {
+      const selected = item === btn;
+      item.className = selected
+        ? 'cab-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-primary text-white'
+        : 'cab-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200';
+    });
+    renderAllSections();
   });
 
-  btnUserProfile?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    notificationDropdown?.classList.remove('active');
-    userDropdown?.classList.toggle('active');
-  });
+  document.getElementById('searchChildInput')?.addEventListener('input', renderAllSections);
 
-  document.addEventListener('click', (e) => {
-    if (!notificationDropdown?.contains(e.target) && e.target !== btnNotifications) {
-      notificationDropdown?.classList.remove('active');
-    }
-    if (!userDropdown?.contains(e.target) && !btnUserProfile?.contains(e.target)) {
-      userDropdown?.classList.remove('active');
-    }
-  });
-
-  // Mobile menu toggle
-  const btnMobile = document.getElementById('btnToggleMobileSidebar');
   const sidebar = document.getElementById('sidebar');
-  const backdrop = document.getElementById('sidebarBackdrop');
-  const btnCloseSidebar = document.getElementById('btnCloseSidebar');
+  const closeSidebar = () => sidebar?.classList.remove('open');
+  document.getElementById('btnToggleMobileSidebar')?.addEventListener('click', () => sidebar?.classList.add('open'));
+  document.getElementById('btnCloseSidebar')?.addEventListener('click', closeSidebar);
+  document.getElementById('sidebarBackdrop')?.addEventListener('click', closeSidebar);
 
-  const openMobileNav = () => {
-    sidebar?.classList.add('show-mobile');
-    backdrop?.classList.add('active');
-  };
-  const closeMobileNav = () => {
-    sidebar?.classList.remove('show-mobile');
-    backdrop?.classList.remove('active');
-  };
-
-  btnMobile?.addEventListener('click', openMobileNav);
-  btnCloseSidebar?.addEventListener('click', closeMobileNav);
-  backdrop?.addEventListener('click', closeMobileNav);
+  updateClock();
+  setInterval(updateClock, 1000);
+  loadCabinetDetailsFromApi();
 });
-

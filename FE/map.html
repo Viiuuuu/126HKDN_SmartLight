@@ -272,32 +272,16 @@
               <span class="notification-badge-dot"></span>
             </button>
 
-            <!-- Notification Popover -->
+            <!-- Notification Popover (loaded from /CanhBao) -->
             <div class="notification-dropdown" id="notificationDropdown">
               <div class="dropdown-header">
-                <strong>Thông báo mới (3)</strong>
+                <strong id="notiDropdownHeader">Thông báo mới (0)</strong>
                 <button class="btn-text-subtle" id="btnMarkAllRead">Đọc tất cả</button>
               </div>
-              <ul class="dropdown-list">
-                <li class="notification-item unread">
-                  <span class="noti-indicator danger"></span>
-                  <div>
-                    <p class="noti-title">Sự cố điện áp Tuyến TL - 05</p>
-                    <small class="noti-time">12 phút trước</small>
-                  </div>
-                </li>
-                <li class="notification-item unread">
-                  <span class="noti-indicator warning"></span>
-                  <div>
-                    <p class="noti-title">Tủ CS - 07 cảnh báo mở cửa</p>
-                    <small class="noti-time">45 phút trước</small>
-                  </div>
-                </li>
+              <ul class="dropdown-list" id="notificationList">
                 <li class="notification-item">
-                  <span class="noti-indicator info"></span>
                   <div>
-                    <p class="noti-title">Đồng bộ dữ liệu IoT Gateway thành công</p>
-                    <small class="noti-time">2 giờ trước</small>
+                    <p class="noti-title">Đang tải thông báo cảnh báo...</p>
                   </div>
                 </li>
               </ul>
@@ -314,8 +298,8 @@
                 </svg>
               </div>
               <div class="user-meta">
-                <span class="user-name">Nguyễn Văn Minh</span>
-                <span class="user-role">Quản trị hệ thống</span>
+                <span class="user-name">admin_demo</span>
+                <span class="user-role">Quản trị viên</span>
               </div>
               <span class="user-action-icon">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -329,8 +313,8 @@
             <!-- User Menu Dropdown -->
             <div class="user-dropdown" id="userDropdown">
               <div class="user-dropdown-info">
-                <strong>Nguyễn Văn Minh</strong>
-                <small>quantri@smartlight.evncpc.vn</small>
+                <strong>admin_demo</strong>
+                <small>admin.demo@smartlight.example</small>
               </div>
               <hr class="dropdown-divider">
               <a href="#profile" class="user-menu-item">
@@ -372,22 +356,22 @@
             </div>
           </div>
 
-          <!-- Quick Telemetry Chips -->
+          <!-- Quick Telemetry Chips (from DB) -->
           <div class="telemetry-chips-group">
             <div class="telemetry-chip">
               <span class="chip-dot dot-active"></span>
-              <span class="chip-label">Đang phát sáng:</span>
-              <strong class="chip-value" id="valLightsActive">1.092</strong>
+              <span class="chip-label">Hoạt động:</span>
+              <strong class="chip-value" id="valLightsActive">0</strong>
             </div>
             <div class="telemetry-chip">
               <span class="chip-dot dot-warning"></span>
-              <span class="chip-label">Cảnh báo:</span>
-              <strong class="chip-value" style="color: #ea580c;" id="valLightsWarning">89</strong>
+              <span class="chip-label">Sự cố / Cảnh báo:</span>
+              <strong class="chip-value" style="color: #ea580c;" id="valLightsWarning">0</strong>
             </div>
             <div class="telemetry-chip">
               <span class="chip-dot dot-danger"></span>
-              <span class="chip-label">Mất kết nối:</span>
-              <strong class="chip-value" style="color: #dc2626;" id="valLightsLost">70</strong>
+              <span class="chip-label">Tắt / Mất kết nối:</span>
+              <strong class="chip-value" style="color: #dc2626;" id="valLightsLost">0</strong>
             </div>
           </div>
         </section>
@@ -443,12 +427,7 @@
                     </svg>
                   </span>
                   <select id="selectDistrict">
-                    <option value="all">Tất cả khu vực (Đà Nẵng)</option>
-                    <option value="hai-chau" selected>Phường Hải Châu</option>
-                    <option value="son-tra">Phường Sơn Trà</option>
-                    <option value="thanh-khe">Phường Thanh Khê</option>
-                    <option value="ngu-hanh-son">Phường Ngũ Hành Sơn</option>
-                    <option value="cam-le">Phường Cẩm Lệ</option>
+                    <option value="all" selected>Tất cả khu vực</option>
                   </select>
                   <span class="select-caret">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -469,14 +448,14 @@
                     <input type="checkbox" id="chkCabinet" checked>
                     <span>Tủ chiếu sáng</span>
                   </div>
-                  <span class="check-badge-count" id="countCabinet">42</span>
+                  <span class="check-badge-count" id="countCabinet">0</span>
                 </label>
                 <label class="check-item-box">
                   <div class="check-left-wrap">
                     <input type="checkbox" id="chkLamp" checked>
                     <span>Điểm đèn LED</span>
                   </div>
-                  <span class="check-badge-count" id="countLamp">1.248</span>
+                  <span class="check-badge-count" id="countLamp">0</span>
                 </label>
               </div>
 
@@ -492,23 +471,23 @@
                     <span class="chip-dot dot-active" style="width: 7px; height: 7px;"></span>
                     <span>Hoạt động bình thường</span>
                   </div>
-                  <span class="check-badge-count" id="countStatusNormal">1.092</span>
+                  <span class="check-badge-count" id="countStatusNormal">0</span>
                 </label>
                 <label class="check-item-box">
                   <div class="check-left-wrap">
                     <input type="checkbox" id="chkStatusWarning" checked>
                     <span class="chip-dot dot-warning" style="width: 7px; height: 7px;"></span>
-                    <span>Cảnh báo / Sụt áp</span>
+                    <span>Sự cố / Cảnh báo</span>
                   </div>
-                  <span class="check-badge-count" id="countStatusWarning" style="color: #ea580c; font-weight: 700;">89</span>
+                  <span class="check-badge-count" id="countStatusWarning" style="color: #ea580c; font-weight: 700;">0</span>
                 </label>
                 <label class="check-item-box">
                   <div class="check-left-wrap">
                     <input type="checkbox" id="chkStatusLost" checked>
                     <span class="chip-dot dot-danger" style="width: 7px; height: 7px;"></span>
-                    <span>Mất kết nối / Hỏng</span>
+                    <span>Tắt / Mất kết nối</span>
                   </div>
-                  <span class="check-badge-count" id="countStatusLost" style="color: #dc2626; font-weight: 700;">70</span>
+                  <span class="check-badge-count" id="countStatusLost" style="color: #dc2626; font-weight: 700;">0</span>
                 </label>
               </div>
 
@@ -530,8 +509,8 @@
             </div>
           </div>
 
-          <!-- ==================== RIGHT FLOATING DEVICE DETAIL CARD ==================== -->
-          <div class="floating-panel device-detail-panel" id="deviceDetailCard">
+          <!-- ==================== RIGHT FLOATING DEVICE DETAIL CARD (Hidden until marker click) ==================== -->
+          <div class="floating-panel device-detail-panel hidden" id="deviceDetailCard">
             <div class="panel-header">
               <div class="panel-header-title">
                 <div class="header-icon-box" style="background-color: #ffedd5; color: #ea580c;">
@@ -555,25 +534,25 @@
                   </svg>
                 </div>
                 <div>
-                  <h4 class="device-id-title" id="detailId">ĐĐ-185V-027</h4>
-                  <span class="device-type-sub" id="detailType">Điểm đèn LED thông minh</span>
+                  <h4 class="device-id-title" id="detailId">--</h4>
+                  <span class="device-type-sub" id="detailType">Chọn thiết bị trên bản đồ</span>
                 </div>
               </div>
               <span class="badge-device-status status-active" id="detailStatusBadge">
                 <span class="chip-dot dot-active" style="width: 6px; height: 6px;"></span>
-                <span id="detailStatusText">Hoạt động</span>
+                <span id="detailStatusText">--</span>
               </span>
             </div>
 
             <!-- Quick Specs Grid -->
             <div class="quick-specs-grid">
               <div class="spec-box">
-                <span class="spec-label">Công suất định mức</span>
-                <strong class="spec-val" id="detailPower">120 W</strong>
+                <span class="spec-label">Công suất / Thông số đo</span>
+                <strong class="spec-val" id="detailPower">--</strong>
               </div>
               <div class="spec-box">
-                <span class="spec-label">Cường độ / Dim</span>
-                <strong class="spec-val accent-orange" id="detailDimming">100%</strong>
+                <span class="spec-label">Trạng thái / Dim</span>
+                <strong class="spec-val accent-orange" id="detailDimming">--</strong>
               </div>
             </div>
 
@@ -589,7 +568,7 @@
                   </svg>
                   Mã thiết bị
                 </span>
-                <span class="prop-val" id="metaCode">ĐĐ-185V-027</span>
+                <span class="prop-val" id="metaCode">--</span>
               </div>
               <div class="prop-row">
                 <span class="prop-label">
@@ -598,7 +577,7 @@
                   </svg>
                   Khu vực
                 </span>
-                <span class="prop-val" id="metaDistrict">Phường Hải Châu</span>
+                <span class="prop-val" id="metaDistrict">--</span>
               </div>
               <div class="prop-row">
                 <span class="prop-label">
@@ -607,9 +586,9 @@
                     <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"></path>
                     <circle cx="18" cy="5" r="3"></circle>
                   </svg>
-                  Tuyến chiếu sáng
+                  Tuyến / Tên tủ
                 </span>
-                <span class="prop-val" id="metaRoute">Tuyến HL-01</span>
+                <span class="prop-val" id="metaRoute">--</span>
               </div>
               <div class="prop-row column-layout">
                 <span class="prop-label">
@@ -619,7 +598,7 @@
                   </svg>
                   Vị trí địa lý
                 </span>
-                <span class="prop-val" id="metaLocation">Đường Bạch Đằng, P. Hải Châu, TP. Đà Nẵng</span>
+                <span class="prop-val" id="metaLocation">--</span>
               </div>
               <div class="prop-row">
                 <span class="prop-label">
@@ -627,9 +606,9 @@
                     <circle cx="12" cy="12" r="10"></circle>
                     <polyline points="12 6 12 12 16 14"></polyline>
                   </svg>
-                  Cập nhật viễn trắc
+                  Cập nhật cuối
                 </span>
-                <span class="prop-val" id="metaUpdatedAt">22/10/2026 14:25:10</span>
+                <span class="prop-val" id="metaUpdatedAt">--</span>
               </div>
               <div class="prop-row">
                 <span class="prop-label">
@@ -638,7 +617,7 @@
                   </svg>
                   Điện áp pha U
                 </span>
-                <span class="prop-val" id="metaVoltage">224.6 VAC</span>
+                <span class="prop-val" id="metaVoltage">--</span>
               </div>
             </div>
 
@@ -696,8 +675,8 @@
               </svg>
             </button>
 
-            <!-- Map Layer Switcher -->
-            <button class="btn-ctrl-standalone" id="btnToggleLayers" title="Chuyển lớp bản đồ">
+            <!-- Map Layer Switcher (Đường phố / Vệ tinh) -->
+            <button class="btn-ctrl-standalone" id="btnToggleLayers" title="Chuyển lớp bản đồ Đường / Vệ tinh">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
                 <polyline points="2 17 12 22 22 17"></polyline>
@@ -705,11 +684,12 @@
               </svg>
             </button>
 
-            <!-- Satellite Preview Switcher -->
-            <div class="satellite-thumb-box" id="btnSwitchSatellite" title="Bản đồ Vệ tinh">
-              <div class="satellite-thumb-bg" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuDnC9sewjzWyxbaRoOCJIZiPWCjcmqTjiqiwsNCnSqQeHf3SCyHVrgRpD1fQKu4jyOwwXFzbnyPWPIKaID_zgz1-Er0VKYQck5MZc66D41XfhDa27-7O7KUciReBlHMS7qZ9y5bIo9xS9_3hkPDq9Wq4pflBRn3Mif33QNRduSXQRZjxTHPvyBtS0anoBwUaFBxPcbmSQlMOyKebmmhY4ejeY_XsbKvhZTscvv_XIZvNPQeN2m5DbHi');"></div>
-              <span class="satellite-label">Vệ tinh</span>
-            </div>
+            <!-- Refresh Map Data -->
+            <button class="btn-ctrl-standalone" id="btnRefreshMap" title="Làm mới dữ liệu bản đồ">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+              </svg>
+            </button>
           </div>
 
           <!-- ==================== BOTTOM MAP LEGEND ==================== -->
@@ -733,105 +713,14 @@
             </div>
             <div class="legend-item">
               <span class="chip-dot dot-warning" style="width: 8px; height: 8px;"></span>
-              <span>Cảnh báo</span>
+              <span>Sự cố / Cảnh báo</span>
             </div>
             <div class="legend-item">
               <span class="chip-dot dot-danger" style="width: 8px; height: 8px;"></span>
-              <span>Mất kết nối</span>
-            </div>
-            <!-- Distance Scale -->
-            <div class="legend-scale-wrapper">
-              <span>0</span>
-              <div class="scale-ruler"></div>
-              <span>2 km</span>
+              <span>Tắt / Mất kết nối</span>
             </div>
           </div>
         </div>
-
-        <!-- ==================== BOTTOM 3 TELEMETRY CARDS ==================== -->
-        <section class="bottom-telemetry-grid">
-          <!-- Card 1: Energy Monitoring -->
-          <div class="bottom-telemetry-card">
-            <div>
-              <div class="telemetry-card-header">
-                <span class="telemetry-card-title">Tiêu thụ điện năng hôm nay</span>
-                <div class="telemetry-card-icon">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                  </svg>
-                </div>
-              </div>
-              <div class="energy-num-row">
-                <span class="energy-main-val">1.482</span>
-                <span class="energy-unit">kWh</span>
-                <span class="energy-change-chip">-12.4% so với trung bình</span>
-              </div>
-            </div>
-            <div class="energy-progress-bar">
-              <div class="energy-progress-fill" style="width: 68%;"></div>
-            </div>
-          </div>
-
-          <!-- Card 2: Active Schedules -->
-          <div class="bottom-telemetry-card">
-            <div>
-              <div class="telemetry-card-header">
-                <span class="telemetry-card-title">Lịch vận hành ban đêm</span>
-                <div class="telemetry-card-icon peach-tint">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <polyline points="12 6 12 12 16 14"></polyline>
-                  </svg>
-                </div>
-              </div>
-              <div class="schedule-info-row">
-                <div class="schedule-block">
-                  <small>Kịch bản hiện thời:</small>
-                  <strong>Chiếu sáng toàn tải (18h–23h)</strong>
-                </div>
-                <div class="schedule-block" style="text-align: right;">
-                  <small>Chuyển mức 50%:</small>
-                  <strong style="color: #ea580c;">Sau 23:00</strong>
-                </div>
-              </div>
-            </div>
-            <div class="schedule-next-time">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"></circle>
-                <polyline points="12 6 12 12 16 14"></polyline>
-              </svg>
-              <span>Chu kỳ tự động kế tiếp diễn ra sau 3 giờ 18 phút</span>
-            </div>
-          </div>
-
-          <!-- Card 3: Patrol & Maintenance Status -->
-          <div class="bottom-telemetry-card">
-            <div>
-              <div class="telemetry-card-header">
-                <span class="telemetry-card-title">Đội kỹ thuật trực ca</span>
-                <div class="telemetry-card-icon">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
-                  </svg>
-                </div>
-              </div>
-              <div class="patrol-team-row">
-                <div class="patrol-team-badge">Đ1</div>
-                <div class="patrol-team-meta">
-                  <strong>Đội Hải Châu - Sơn Trà</strong>
-                  <small>Đang xử lý tại TCS-09 (Võ Nguyên Giáp)</small>
-                </div>
-              </div>
-            </div>
-            <div class="patrol-action-row">
-              <span class="patrol-priority">Ưu tiên xử lý: Cấp bách</span>
-              <a class="btn-dispatch-link" id="btnDispatchPatrol">
-                <span>Điều phối đội xe</span>
-                <span>→</span>
-              </a>
-            </div>
-          </div>
-        </section>
       </main>
     </div>
   </div>

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 using BE.Data;
 using BE.Models;
+using BE.Security;
 
 namespace BE.Controllers;
 
@@ -47,6 +48,10 @@ public class ChiTietLichVanHanhController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ChiTietLichVanHanh>> Create([FromBody] SaveChiTietLichVanHanhRequest request)
     {
+        var (_, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_SCHEDULES, requireUpdate: true, "Thêm chi tiết lịch vận hành");
+        if (forbidden != null) return forbidden;
+
         var error = await ValidateRequest(request);
         if (error is not null) return BadRequest(new { message = error });
 
@@ -67,6 +72,10 @@ public class ChiTietLichVanHanhController : ControllerBase
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, [FromBody] SaveChiTietLichVanHanhRequest request)
     {
+        var (_, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_SCHEDULES, requireUpdate: true, "Cập nhật chi tiết lịch vận hành");
+        if (forbidden != null) return forbidden;
+
         var detail = await _context.ChiTietLichVanHanh.FirstOrDefaultAsync(item => item.MaChiTiet == id);
         if (detail is null)
         {
@@ -89,6 +98,10 @@ public class ChiTietLichVanHanhController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
+        var (_, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_SCHEDULES, requireUpdate: true, "Xóa chi tiết lịch vận hành");
+        if (forbidden != null) return forbidden;
+
         var detail = await _context.ChiTietLichVanHanh.FirstOrDefaultAsync(item => item.MaChiTiet == id);
         if (detail is null)
         {

@@ -41,6 +41,7 @@ public interface IHesRepository
         CancellationToken ct);
     Task<bool> ApplyCommandAckAsync(long maLenh, bool success, string? responseMessage, DateTime responseAtLocal, CancellationToken ct);
     Task<int> TimeoutExpiredCommandsAsync(int timeoutSeconds, DateTime nowLocal, CancellationToken ct);
+    Task<int> DispatchDueScheduleEventsAsync(DateTime nowLocal, CancellationToken ct);
     Task<long?> EnqueueCommandAsync(string? maTu, string? maTuyen, string? maDen, string hanhDong, byte? mucSang, byte nguonLenh, string? maNguoiDung, CancellationToken ct);
 }
 
@@ -468,6 +469,118 @@ public sealed class HesSqlRepository : IHesRepository
         cmd.Parameters.AddWithValue("@cutoff", cutoff);
         cmd.Parameters.AddWithValue("@msg", $"Quá hạn phản hồi ACK từ thiết bị (>{timeoutSeconds}s).");
         return await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    public async Task<int> DispatchDueScheduleEventsAsync(DateTime nowLocal, CancellationToken ct)
+    {
+        var today = nowLocal.Date;
+        var minuteStart = new DateTime(nowLocal.Year, nowLocal.Month, nowLocal.Day, nowLocal.Hour, nowLocal.Minute, 0);
+        var minuteEnd = minuteStart.AddMinutes(1);
+        byte sqlDayOfWeek = nowLocal.DayOfWeek == DayOfWeek.Sunday ? (byte)7 : (byte)nowLocal.DayOfWeek;
+
+        await using var conn = await OpenConnectionAsync(ct);
+        await using var tx = (SqlTransaction)await conn.BeginTransactionAsync(ct);
+
+        var dueList = new List<(int MaLich, string? MaTu, string? MaTuyen, string? MaDen, string HanhDong, byte? MucSang)>();
+
+        await using (var selectCmd = conn.CreateCommand())
+        {
+            selectCmd.Transaction = tx;
+            selectCmd.CommandText = """
+                SELECT DISTINCT
+                    l.maLich,
+                    RTRIM(l.maTu),
+                    RTRIM(l.maTuyen),
+                    RTRIM(l.maDen),
+                    UPPER(RTRIM(ct.hanhDong)),
+                    ct.mucSang
+                FROM dbo.ChiTietLichVanHanh ct
+                INNER JOIN dbo.LichVanHanh l ON ct.maLich = l.maLich
+                WHERE l.dangApDung = 1
+                  AND l.ngayBatDau <= @today
+                  AND (l.ngayKetThuc IS NULL OR l.ngayKetThuc >= @today)
+                  AND (ct.thuTrongTuan IS NULL OR ct.thuTrongTuan = @dayOfWeek)
+                  AND DATEPART(HOUR, ct.gioThucHien) = @hour
+                  AND DATEPART(MINUTE, ct.gioThucHien) = @minute
+                  AND (
+                        (l.maTu IS NOT NULL AND EXISTS (
+                            SELECT 1 FROM dbo.TuChieuSang tu WHERE tu.maTu = l.maTu AND tu.daXoa = 0))
+                     OR (l.maTuyen IS NOT NULL AND EXISTS (
+                            SELECT 1 FROM dbo.TuyenChieuSang ty
+                            INNER JOIN dbo.TuChieuSang tu ON ty.maTu = tu.maTu
+                            WHERE ty.maTuyen = l.maTuyen AND ty.daXoa = 0 AND tu.daXoa = 0))
+                     OR (l.maDen IS NOT NULL AND EXISTS (
+                            SELECT 1 FROM dbo.DiemDen dm
+                            INNER JOIN dbo.TuyenChieuSang ty ON dm.maTuyen = ty.maTuyen
+                            INNER JOIN dbo.TuChieuSang tu ON ty.maTu = tu.maTu
+                            WHERE dm.maDen = l.maDen AND dm.daXoa = 0 AND ty.daXoa = 0 AND tu.daXoa = 0))
+                  )
+                  AND NOT EXISTS (
+                        SELECT 1
+                        FROM dbo.LenhDieuKhien existing WITH (UPDLOCK, HOLDLOCK)
+                        WHERE existing.nguonLenh = 2
+                          AND existing.maLich = l.maLich
+                          AND existing.hanhDong = UPPER(RTRIM(ct.hanhDong))
+                          AND (
+                                (existing.mucSang IS NULL AND ct.mucSang IS NULL)
+                             OR (existing.mucSang = ct.mucSang)
+                          )
+                          AND existing.thoiGianTao >= @minuteStart
+                          AND existing.thoiGianTao < @minuteEnd
+                  );
+                """;
+            selectCmd.Parameters.AddWithValue("@today", today);
+            selectCmd.Parameters.AddWithValue("@dayOfWeek", sqlDayOfWeek);
+            selectCmd.Parameters.AddWithValue("@hour", nowLocal.Hour);
+            selectCmd.Parameters.AddWithValue("@minute", nowLocal.Minute);
+            selectCmd.Parameters.AddWithValue("@minuteStart", minuteStart);
+            selectCmd.Parameters.AddWithValue("@minuteEnd", minuteEnd);
+
+            await using var reader = await selectCmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                var maLich = reader.GetInt32(0);
+                var maTu = await reader.IsDBNullAsync(1, ct) ? null : reader.GetString(1);
+                var maTuyen = await reader.IsDBNullAsync(2, ct) ? null : reader.GetString(2);
+                var maDen = await reader.IsDBNullAsync(3, ct) ? null : reader.GetString(3);
+                var hanhDong = reader.GetString(4);
+                byte? mucSang = await reader.IsDBNullAsync(5, ct) ? null : reader.GetByte(5);
+                dueList.Add((maLich, maTu, maTuyen, maDen, hanhDong, mucSang));
+            }
+        }
+
+        if (dueList.Count == 0)
+        {
+            await tx.CommitAsync(ct);
+            return 0;
+        }
+
+        foreach (var item in dueList)
+        {
+            byte? effectiveMucSang = item.HanhDong == "DIM"
+                ? Math.Clamp(item.MucSang ?? (byte)100, (byte)0, (byte)100)
+                : null;
+
+            await using var insertCmd = conn.CreateCommand();
+            insertCmd.Transaction = tx;
+            insertCmd.CommandText = """
+                INSERT INTO dbo.LenhDieuKhien
+                    (maTu, maTuyen, maDen, hanhDong, mucSang, nguonLenh, trangThaiLenh, thoiGianTao, maNguoiDung, maLich)
+                VALUES
+                    (@maTu, @maTuyen, @maDen, @hanhDong, @mucSang, 2, 0, @now, NULL, @maLich);
+                """;
+            insertCmd.Parameters.AddWithValue("@maTu", string.IsNullOrWhiteSpace(item.MaTu) ? DBNull.Value : item.MaTu);
+            insertCmd.Parameters.AddWithValue("@maTuyen", string.IsNullOrWhiteSpace(item.MaTuyen) ? DBNull.Value : item.MaTuyen);
+            insertCmd.Parameters.AddWithValue("@maDen", string.IsNullOrWhiteSpace(item.MaDen) ? DBNull.Value : item.MaDen);
+            insertCmd.Parameters.AddWithValue("@hanhDong", item.HanhDong);
+            insertCmd.Parameters.AddWithValue("@mucSang", effectiveMucSang.HasValue ? effectiveMucSang.Value : DBNull.Value);
+            insertCmd.Parameters.AddWithValue("@now", nowLocal);
+            insertCmd.Parameters.AddWithValue("@maLich", item.MaLich);
+            await insertCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await tx.CommitAsync(ct);
+        return dueList.Count;
     }
 
     public async Task<long?> EnqueueCommandAsync(

@@ -52,10 +52,12 @@ public class VaiTroQuyenHanController : ControllerBase
     }
 
     // GET: api/VaiTroQuyenHan/ma-tran
-    // Trả về ma trận phân quyền đầy đủ giữa 3 vai trò và danh mục quyền hạn
+    // Trả về ma trận phân quyền đầy đủ giữa các vai trò và danh mục quyền hạn
     [HttpGet("ma-tran")]
     public async Task<ActionResult<object>> GetMatrix()
     {
+        await RbacHelper.EnsureControlPermissionSeededAsync(_context);
+
         var roles = await _context.VaiTro.AsNoTracking().Where(r => !r.DaXoa).OrderBy(r => r.MaVaiTro).ToListAsync();
         var permissions = await _context.QuyenHan.AsNoTracking().Where(q => !q.DaXoa).OrderBy(q => q.MaQuyenHan).ToListAsync();
         var mappings = await _context.VaiTroQuyenHan.AsNoTracking().ToListAsync();
@@ -109,8 +111,8 @@ public class VaiTroQuyenHanController : ControllerBase
     [HttpPut("vai-tro/{maVaiTro:int}")]
     public async Task<ActionResult> UpdateRolePermissions(int maVaiTro, [FromBody] CapNhatQuyenVaiTroRequest request)
     {
-        var (caller, forbidden) = await RbacHelper.EnforceRolesAsync(
-            _context, Request, new[] { RbacHelper.ROLE_ADMIN }, "Cập nhật phân quyền theo vai trò");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_USERS, requireUpdate: true, "Cập nhật phân quyền theo vai trò");
         if (forbidden != null) return forbidden;
 
         var role = await _context.VaiTro.FirstOrDefaultAsync(r => r.MaVaiTro == maVaiTro && !r.DaXoa);

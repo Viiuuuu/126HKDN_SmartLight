@@ -200,14 +200,15 @@ function getCurrentRbacSession() {
     console.warn('[RBAC] Không thể đọc session:', err);
   }
 
-  // Fallback mặc định khi mở trực tiếp file dev chưa qua trang login
+  // Fallback mặc định khi mở trực tiếp file dev chưa qua trang login (khớp dbSmartLight.sql)
   return {
     isAuthenticated: false,
     session: {
       maNguoiDung: 'ND0001',
       username: 'admin_demo',
-      fullName: 'Nguyễn Văn Minh',
-      email: 'minh.nguyen@smartlight.vn',
+      tenDangNhap: 'admin_demo',
+      fullName: 'QTV Demo',
+      email: 'admin.demo@smartlight.example',
       role: 'Quản trị viên',
       maVaiTro: 1
     },
@@ -218,14 +219,107 @@ function getCurrentRbacSession() {
   };
 }
 
+const PERMISSION_NAMES = {
+  AREAS: 'Quản lý khu vực',
+  CABINETS: 'Quản lý tủ chiếu sáng',
+  ROUTES: 'Quản lý tuyến chiếu sáng',
+  LIGHTS: 'Quản lý điểm đèn',
+  USERS: 'Quản lý người dùng',
+  ALERTS: 'Giám sát và cảnh báo',
+  SCHEDULES: 'Lịch vận hành',
+  REPORTS: 'Báo cáo thống kê',
+  CONTROL: 'Điều khiển thiết bị'
+};
+
+function normalizePermissionKey(name) {
+  return String(name || '').trim().toLowerCase();
+}
+
+function getDynamicPermissionMap(session) {
+  if (!session || !Array.isArray(session.danhSachQuyen)) return null;
+  const map = new Map();
+  session.danhSachQuyen.forEach(item => {
+    const key = normalizePermissionKey(item?.tenQuyenHan || item?.TenQuyenHan);
+    if (!key) return;
+    map.set(key, {
+      view: item?.duocXem !== false,
+      update: !!(item?.duocCapNhat ?? item?.DuocCapNhat)
+    });
+  });
+  return map;
+}
+
+function checkDbPermission(permMap, permName, requireUpdate = false) {
+  const entry = permMap.get(normalizePermissionKey(permName));
+  if (!entry) return false;
+  return requireUpdate ? !!entry.update : !!entry.view;
+}
+
 /**
- * Kiểm tra quyền thực hiện một hành động cụ thể trên Frontend
- * @param {string} permissionCode - Ví dụ: 'users.manage', 'devices.write', 'schedules.manage', 'alerts.config', 'control.execute'
+ * Kiểm tra quyền thực hiện một hành động cụ thể trên Frontend (ưu tiên ma trận VaiTro_QuyenHan từ CSDL)
+ * @param {string} permissionCode - Ví dụ: 'users.manage', 'lights.manage', 'schedules.manage', 'control.execute'
  * @returns {boolean}
  */
 function hasPermission(permissionCode) {
-  const { policy } = getCurrentRbacSession();
+  const { policy, session } = getCurrentRbacSession();
   if (policy.key === 'admin') return true;
+
+  const permMap = getDynamicPermissionMap(session);
+  if (permMap !== null) {
+    switch (permissionCode) {
+      case 'areas.view':
+        return checkDbPermission(permMap, PERMISSION_NAMES.AREAS, false);
+      case 'areas.manage':
+        return checkDbPermission(permMap, PERMISSION_NAMES.AREAS, true);
+      case 'cabinets.view':
+        return checkDbPermission(permMap, PERMISSION_NAMES.CABINETS, false);
+      case 'cabinets.manage':
+        return checkDbPermission(permMap, PERMISSION_NAMES.CABINETS, true);
+      case 'routes.view':
+        return checkDbPermission(permMap, PERMISSION_NAMES.ROUTES, false);
+      case 'routes.manage':
+        return checkDbPermission(permMap, PERMISSION_NAMES.ROUTES, true);
+      case 'lights.view':
+        return checkDbPermission(permMap, PERMISSION_NAMES.LIGHTS, false);
+      case 'lights.manage':
+        return checkDbPermission(permMap, PERMISSION_NAMES.LIGHTS, true);
+      case 'devices.write':
+        return (
+          checkDbPermission(permMap, PERMISSION_NAMES.CABINETS, true) ||
+          checkDbPermission(permMap, PERMISSION_NAMES.ROUTES, true) ||
+          checkDbPermission(permMap, PERMISSION_NAMES.LIGHTS, true)
+        );
+      case 'control.view':
+        return checkDbPermission(permMap, PERMISSION_NAMES.CONTROL, false);
+      case 'control.execute':
+        return checkDbPermission(permMap, PERMISSION_NAMES.CONTROL, true);
+      case 'schedules.view':
+        return checkDbPermission(permMap, PERMISSION_NAMES.SCHEDULES, false);
+      case 'schedules.manage':
+        return checkDbPermission(permMap, PERMISSION_NAMES.SCHEDULES, true);
+      case 'alerts.view':
+        return checkDbPermission(permMap, PERMISSION_NAMES.ALERTS, false);
+      case 'alerts.config':
+      case 'alerts.update':
+        return checkDbPermission(permMap, PERMISSION_NAMES.ALERTS, true);
+      case 'reports.view':
+        return checkDbPermission(permMap, PERMISSION_NAMES.REPORTS, false);
+      case 'reports.manage':
+        return checkDbPermission(permMap, PERMISSION_NAMES.REPORTS, true);
+      case 'users.view':
+      case 'roles.view':
+        return checkDbPermission(permMap, PERMISSION_NAMES.USERS, false);
+      case 'users.manage':
+      case 'roles.manage':
+        return checkDbPermission(permMap, PERMISSION_NAMES.USERS, true);
+      case 'logs.system':
+        return checkDbPermission(permMap, PERMISSION_NAMES.USERS, false);
+      case 'logs.personal':
+        return policy.key === 'operator' || checkDbPermission(permMap, PERMISSION_NAMES.USERS, false);
+      default:
+        return true;
+    }
+  }
 
   switch (permissionCode) {
     case 'users.view':
@@ -236,11 +330,17 @@ function hasPermission(permissionCode) {
     case 'areas.manage':
     case 'logs.system':
       return false;
+    case 'cabinets.view':
+    case 'routes.view':
+    case 'lights.view':
+    case 'alerts.view':
+      return true;
     case 'devices.write':
     case 'cabinets.manage':
     case 'routes.manage':
     case 'lights.manage':
       return policy.canWriteDevices;
+    case 'control.view':
     case 'control.execute':
       return policy.canControlLights;
     case 'schedules.view':
@@ -266,7 +366,7 @@ function hasPermission(permissionCode) {
 function checkActionPermission(permissionCode, actionLabel = 'thực hiện thao tác này') {
   if (hasPermission(permissionCode)) return true;
   const { roleLabel } = getCurrentRbacSession();
-  alert(`Phân quyền hệ thống (RBAC):\nVai trò [${roleLabel}] chỉ có quyền xem, không được phép ${actionLabel}.`);
+  alert(`Phân quyền hệ thống (RBAC):\nVai trò [${roleLabel}] không có quyền ${actionLabel}.`);
   return false;
 }
 
@@ -280,6 +380,61 @@ function getCurrentPageFilename() {
   return last.endsWith('.html') ? last : `${last}.html`;
 }
 
+function canAccessPage(filename) {
+  const page = String(filename || 'index.html').split('?')[0].trim().toLowerCase();
+  if (!page || page === 'index.html' || page === 'login.html') return true;
+
+  const { policy, session } = getCurrentRbacSession();
+  if (policy.key === 'admin') return true;
+
+  if (getDynamicPermissionMap(session) === null) {
+    return policy.allowedPages.includes('*') || policy.allowedPages.some(p => p.toLowerCase() === page);
+  }
+
+  switch (page) {
+    case 'areas.html':
+    case 'area-detail.html':
+      return hasPermission('areas.view');
+    case 'cabinets.html':
+    case 'cabinets-detail.html':
+    case 'cabinet-detail.html':
+      return hasPermission('cabinets.view');
+    case 'routes.html':
+    case 'route-detail.html':
+      return hasPermission('routes.view');
+    case 'lights.html':
+    case 'light-detail.html':
+      return hasPermission('lights.view');
+    case 'device-detail.html':
+      return hasPermission('cabinets.view') || hasPermission('routes.view') || hasPermission('lights.view');
+    case 'control.html':
+      return hasPermission('control.view');
+    case 'schedules.html':
+    case 'schedule-detail.html':
+    case 'schedule.html':
+      return hasPermission('schedules.view');
+    case 'alerts.html':
+    case 'alert-detail.html':
+      return hasPermission('alerts.view');
+    case 'map.html':
+      return (
+        hasPermission('alerts.view') ||
+        hasPermission('cabinets.view') ||
+        hasPermission('routes.view') ||
+        hasPermission('lights.view')
+      );
+    case 'reports.html':
+      return hasPermission('reports.view');
+    case 'users.html':
+    case 'roles.html':
+      return hasPermission('users.view');
+    case 'activity-log.html':
+      return hasPermission('logs.system') || hasPermission('logs.personal');
+    default:
+      return true;
+  }
+}
+
 /**
  * Ngăn chặn người dùng gõ trực tiếp URL của trang không thuộc quyền hạn
  */
@@ -287,11 +442,8 @@ function enforcePageUrlAccessGuard() {
   const currentPage = getCurrentPageFilename();
   if (currentPage === 'login.html') return true;
 
-  const { policy, roleLabel } = getCurrentRbacSession();
-  if (policy.allowedPages.includes('*')) return true;
-
-  const isAllowed = policy.allowedPages.some(p => p.toLowerCase() === currentPage);
-  if (!isAllowed) {
+  if (!canAccessPage(currentPage)) {
+    const { roleLabel } = getCurrentRbacSession();
     console.warn(`[RBAC Guard] Chặn vai trò ${roleLabel} truy cập trang ${currentPage}`);
     sessionStorage.setItem(
       'smartlight_rbac_notice',
@@ -303,49 +455,53 @@ function enforcePageUrlAccessGuard() {
   return true;
 }
 
+function refreshRbacInstantStyle() {
+  if (!document.head) return;
+  let styleEl = document.getElementById('smartlight-rbac-instant-style');
+  if (!styleEl) {
+    styleEl = document.createElement('style');
+    styleEl.id = 'smartlight-rbac-instant-style';
+    document.head.appendChild(styleEl);
+  }
+
+  const navRules = [
+    { page: 'map.html', navs: ['map'], hrefs: ['map.html'] },
+    { page: 'control.html', navs: ['control'], hrefs: ['control.html'] },
+    { page: 'schedules.html', navs: ['schedule', 'schedules'], hrefs: ['schedules.html', 'schedule-detail.html', 'schedule.html'] },
+    { page: 'alerts.html', navs: ['alerts'], hrefs: ['alerts.html', 'alert-detail.html'] },
+    { page: 'areas.html', navs: ['areas'], hrefs: ['areas.html', 'area-detail.html'] },
+    { page: 'cabinets.html', navs: ['cabinets'], hrefs: ['cabinets.html', 'cabinets-detail.html', 'cabinet-detail.html'] },
+    { page: 'routes.html', navs: ['routes'], hrefs: ['routes.html', 'route-detail.html'] },
+    { page: 'light-detail.html', navs: ['lights'], hrefs: ['light-detail.html', 'lights.html', '#lights'] },
+    { page: 'reports.html', navs: ['reports'], hrefs: ['reports.html'] },
+    { page: 'users.html', navs: ['users'], hrefs: ['users.html'] },
+    { page: 'roles.html', navs: ['roles'], hrefs: ['roles.html'] },
+    { page: 'activity-log.html', navs: ['logs'], hrefs: ['activity-log.html', '#logs'] }
+  ];
+
+  const hiddenSelectors = [];
+  navRules.forEach(rule => {
+    if (!canAccessPage(rule.page)) {
+      rule.navs.forEach(n => hiddenSelectors.push(`.sidebar-nav li:has(a[data-nav="${n}"])`));
+      rule.hrefs.forEach(h => hiddenSelectors.push(`.sidebar-nav li:has(a[href*="${h}"])`));
+    }
+  });
+
+  const hideCss = hiddenSelectors.length
+    ? `${hiddenSelectors.join(',\n      ')} { display: none !important; }`
+    : '';
+
+  styleEl.textContent = `
+    html { scrollbar-gutter: stable; }
+    ${hideCss}
+  `;
+}
+
 // Chạy kiểm tra URL và gắn thuộc tính data-rbac-role ngay lập tức trước khi trang render
 (function applyImmediateRbacRootState() {
   const { policy } = getCurrentRbacSession();
   document.documentElement.setAttribute('data-rbac-role', policy.key);
-  if (policy.key === 'technician') {
-    document.documentElement.classList.add('rbac-readonly-technician');
-  }
-
-  if (!document.getElementById('smartlight-rbac-instant-style') && document.head) {
-    const styleEl = document.createElement('style');
-    styleEl.id = 'smartlight-rbac-instant-style';
-    styleEl.textContent = `
-      html { scrollbar-gutter: stable; }
-      html[data-rbac-role="operator"] .sidebar-nav li:has(a[data-nav="users"]),
-      html[data-rbac-role="operator"] .sidebar-nav li:has(a[data-nav="roles"]),
-      html[data-rbac-role="operator"] .sidebar-nav li:has(a[data-nav="areas"]),
-      html[data-rbac-role="operator"] .sidebar-nav li:has(a[href*="users.html"]),
-      html[data-rbac-role="operator"] .sidebar-nav li:has(a[href*="roles.html"]),
-      html[data-rbac-role="operator"] .sidebar-nav li:has(a[href*="areas.html"]) {
-        display: none !important;
-      }
-      html[data-rbac-role="technician"] .sidebar-nav li:has(a[data-nav="control"]),
-      html[data-rbac-role="technician"] .sidebar-nav li:has(a[data-nav="schedule"]),
-      html[data-rbac-role="technician"] .sidebar-nav li:has(a[data-nav="schedules"]),
-      html[data-rbac-role="technician"] .sidebar-nav li:has(a[data-nav="areas"]),
-      html[data-rbac-role="technician"] .sidebar-nav li:has(a[data-nav="users"]),
-      html[data-rbac-role="technician"] .sidebar-nav li:has(a[data-nav="roles"]),
-      html[data-rbac-role="technician"] .sidebar-nav li:has(a[data-nav="reports"]),
-      html[data-rbac-role="technician"] .sidebar-nav li:has(a[data-nav="logs"]),
-      html[data-rbac-role="technician"] .sidebar-nav li:has(a[href*="control.html"]),
-      html[data-rbac-role="technician"] .sidebar-nav li:has(a[href*="schedules.html"]),
-      html[data-rbac-role="technician"] .sidebar-nav li:has(a[href*="areas.html"]),
-      html[data-rbac-role="technician"] .sidebar-nav li:has(a[href*="users.html"]),
-      html[data-rbac-role="technician"] .sidebar-nav li:has(a[href*="roles.html"]),
-      html[data-rbac-role="technician"] .sidebar-nav li:has(a[href*="reports.html"]),
-      html[data-rbac-role="technician"] .sidebar-nav li:has(a[href*="activity-log.html"]),
-      html[data-rbac-role="technician"] .sidebar-nav li:has(a[href="#logs"]),
-      html[data-rbac-role="technician"] .sidebar-nav .nav-group:nth-of-type(3) {
-        display: none !important;
-      }
-    `;
-    document.head.appendChild(styleEl);
-  }
+  refreshRbacInstantStyle();
 })();
 
 enforcePageUrlAccessGuard();
@@ -553,59 +709,68 @@ function normalizeSharedNavbar() {
 }
 
 /**
- * Lọc động các mục trên thanh điều hướng Sidebar theo vai trò đăng nhập
+ * Lọc động các mục trên thanh điều hướng Sidebar theo quyền thực tế (VaiTro_QuyenHan)
  */
 function applySidebarMenuRbac() {
   const { policy } = getCurrentRbacSession();
   document.documentElement.setAttribute('data-rbac-role', policy.key);
+  refreshRbacInstantStyle();
 
-  // 1. Cập nhật link Điểm đèn & Nhật ký hoạt động trên tất cả các trang
+  const navPageMap = {
+    dashboard: 'index.html',
+    map: 'map.html',
+    control: 'control.html',
+    schedule: 'schedules.html',
+    schedules: 'schedules.html',
+    alerts: 'alerts.html',
+    areas: 'areas.html',
+    cabinets: 'cabinets.html',
+    routes: 'routes.html',
+    lights: 'light-detail.html',
+    reports: 'reports.html',
+    users: 'users.html',
+    roles: 'roles.html',
+    logs: 'activity-log.html'
+  };
+
+  // 1. Khôi phục hiển thị trước khi lọc lại (phòng trường hợp sync DB vừa mở thêm quyền)
+  document.querySelectorAll('.sidebar-nav .nav-group').forEach(group => {
+    group.style.display = '';
+  });
+
+  // 2. Cập nhật đường dẫn/nhãn và ẩn/hiện từng menu theo quyền hiện tại
   document.querySelectorAll('.sidebar-nav a.nav-link').forEach(link => {
-    const href = (link.getAttribute('href') || '').trim();
-    const navAttr = (link.getAttribute('data-nav') || '').trim();
+    const rawHref = (link.getAttribute('href') || '').trim();
+    const cleanHref = rawHref.split('?')[0].trim().toLowerCase();
+    const navAttr = (link.getAttribute('data-nav') || '').trim().toLowerCase();
     const labelEl = link.querySelector('.nav-label');
 
-    if (navAttr === 'lights' || href === '#lights') {
+    if (navAttr === 'lights' || rawHref === '#lights') {
       link.setAttribute('href', 'light-detail.html');
     }
 
-    if (navAttr === 'logs' || href === '#logs' || href === 'activity-log.html') {
-      if (policy.key === 'admin') {
-        link.setAttribute('href', 'activity-log.html');
-        if (labelEl) labelEl.textContent = 'Nhật ký hệ thống';
-      } else if (policy.key === 'operator') {
-        link.setAttribute('href', 'activity-log.html');
-        if (labelEl) labelEl.textContent = 'Nhật ký hoạt động';
+    if (navAttr === 'logs' || rawHref === '#logs' || cleanHref === 'activity-log.html') {
+      link.setAttribute('href', 'activity-log.html');
+      if (labelEl) {
+        labelEl.textContent = hasPermission('logs.system') ? 'Nhật ký hệ thống' : 'Nhật ký hoạt động';
       }
     }
-  });
 
-  if (policy.key === 'admin') return;
+    const mappedPage = navPageMap[navAttr] || cleanHref;
+    const isAllowed = policy.key === 'admin' ? true : canAccessPage(mappedPage);
 
-  // 2. Ẩn các menu không thuộc quyền hạn của vai trò hiện tại
-  document.querySelectorAll('.sidebar-nav a.nav-link').forEach(link => {
-    const href = (link.getAttribute('href') || '').split('?')[0].trim().toLowerCase();
-    const dataNav = (link.getAttribute('data-nav') || '').trim().toLowerCase();
-
-    const shouldHide =
-      policy.hiddenNavHrefs.some(h => h.toLowerCase() === href) ||
-      (policy.key === 'operator' && (dataNav === 'users' || dataNav === 'roles' || dataNav === 'areas')) ||
-      (policy.key === 'technician' && ['control', 'schedule', 'schedules', 'areas', 'users', 'roles', 'reports', 'logs'].includes(dataNav));
-
-    if (shouldHide) {
-      const li = link.closest('li');
-      if (li) {
-        li.style.display = 'none';
-      } else {
-        link.style.display = 'none';
-      }
+    const li = link.closest('li');
+    if (li) {
+      li.style.display = isAllowed ? '' : 'none';
+    } else {
+      link.style.display = isAllowed ? '' : 'none';
     }
   });
 
   // 3. Ẩn tiêu đề nhóm menu (nav-group) nếu toàn bộ mục con bên trong đều bị ẩn
   document.querySelectorAll('.sidebar-nav .nav-group').forEach(group => {
     const visibleItems = Array.from(group.querySelectorAll('li')).filter(
-      li => li.style.display !== 'none' && getComputedStyle(li).display !== 'none'
+      li => li.style.display !== 'none'
     );
     if (visibleItems.length === 0) {
       group.style.display = 'none';
@@ -613,8 +778,71 @@ function applySidebarMenuRbac() {
   });
 }
 
+function setRbacElementsLocked(selectors, locked, roleLabel) {
+  selectors.forEach(selector => {
+    document.querySelectorAll(selector).forEach(el => {
+      if (locked) {
+        if (!el.dataset.rbacOriginalTitle && el.title) {
+          el.dataset.rbacOriginalTitle = el.title;
+        }
+        el.dataset.rbacLocked = '1';
+        if (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') {
+          el.disabled = true;
+          el.title = `Chế độ Chỉ xem (${roleLabel})`;
+        } else {
+          el.style.display = 'none';
+        }
+      } else if (el.dataset.rbacLocked === '1') {
+        delete el.dataset.rbacLocked;
+        if (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') {
+          el.disabled = false;
+          el.title = el.dataset.rbacOriginalTitle || '';
+        } else {
+          el.style.display = '';
+        }
+      }
+    });
+  });
+}
+
+function isCurrentPageWriteAllowed() {
+  const page = getCurrentPageFilename();
+  switch (page) {
+    case 'areas.html':
+    case 'area-detail.html':
+      return hasPermission('areas.manage');
+    case 'cabinets.html':
+    case 'cabinets-detail.html':
+    case 'cabinet-detail.html':
+      return hasPermission('cabinets.manage');
+    case 'routes.html':
+    case 'route-detail.html':
+      return hasPermission('routes.manage');
+    case 'lights.html':
+    case 'light-detail.html':
+    case 'device-detail.html':
+      return hasPermission('lights.manage');
+    case 'control.html':
+      return hasPermission('control.execute');
+    case 'schedules.html':
+    case 'schedule-detail.html':
+    case 'schedule.html':
+      return hasPermission('schedules.manage');
+    case 'alerts.html':
+    case 'alert-detail.html':
+      return hasPermission('alerts.update');
+    case 'reports.html':
+      return hasPermission('reports.manage');
+    case 'users.html':
+    case 'roles.html':
+      return hasPermission('users.manage');
+    default:
+      return true;
+  }
+}
+
 /**
- * Ẩn/vô hiệu hóa các nút Thêm, Sửa, Xóa, Cấu hình, Điều khiển nếu vai trò không được phép
+ * Ẩn/vô hiệu hóa các nút Thêm, Sửa, Xóa, Cấu hình, Điều khiển theo từng nhóm quyền trên trang hiện tại
  */
 function applyActionButtonsRbac() {
   const { policy, roleLabel } = getCurrentRbacSession();
@@ -630,55 +858,143 @@ function applyActionButtonsRbac() {
 
   if (policy.key === 'admin') return;
 
-  // Якщо là Nhân viên kỹ thuật (Chỉ được phép xem thông tin)
-  if (policy.key === 'technician') {
-    document.documentElement.classList.add('rbac-readonly-technician');
+  const page = getCurrentPageFilename();
+  document.documentElement.classList.toggle('rbac-readonly-technician', !isCurrentPageWriteAllowed());
 
-    // Danh sách bộ chọn các nút Thêm, Sửa, Xóa, Cấu hình, Điều khiển trên các trang
-    const writeSelectors = [
-      // Tủ chiếu sáng & Chi tiết tủ
+  // 1. Khu vực chiếu sáng
+  setRbacElementsLocked(
+    [
+      '#btnOpenAddAreaModal',
+      '#btnEditArea',
+      '#areaFormModal button[type="submit"]',
+      '[data-action="add-area"]',
+      '[data-action="edit-area"]',
+      '[data-action="delete-area"]'
+    ],
+    !hasPermission('areas.manage'),
+    roleLabel
+  );
+
+  // 2. Tủ chiếu sáng
+  setRbacElementsLocked(
+    [
       '#btnOpenAddCabinetModal',
       '#btnAddCabinet',
       '#btnEditCabinet',
       '#btnDeleteCabinet',
       '#btnSaveCabinet',
+      '#btnSaveEditCabinet',
       '#modalAddCabinet button[type="submit"]',
+      '#cabinetFormModal button[type="submit"]',
       '[data-action="add-cabinet"]',
       '[data-action="edit-cabinet"]',
       '[data-action="delete-cabinet"]',
       '[onclick*="editCabinet"]',
       '[onclick*="deleteCabinet"]',
-      '[onclick*="openAddCabinet"]',
-      // Tuyến chiếu sáng & Chi tiết tuyến
+      '[onclick*="openAddCabinet"]'
+    ],
+    !hasPermission('cabinets.manage'),
+    roleLabel
+  );
+
+  // 3. Tuyến chiếu sáng
+  setRbacElementsLocked(
+    [
       '#btnOpenAddRouteModal',
       '#btnAddRoute',
       '#btnOpenEditModal',
+      '#btnEditRoute',
       '#btnOpenCalibrateModal',
       '#btnDeleteRoute',
       '#btnSaveRoute',
+      '#btnSaveEditRoute',
       '#editRouteModal button[type="submit"]',
       '#calibrateModal button[type="submit"]',
-      'button[data-action="edit"]',
-      'button[data-action="delete"]',
+      '#routeFormModal button[type="submit"]',
       '[onclick*="editRoute"]',
-      '[onclick*="deleteRoute"]',
-      // Điểm đèn & Chi tiết điểm đèn
+      '[onclick*="deleteRoute"]'
+    ],
+    !hasPermission('routes.manage'),
+    roleLabel
+  );
+
+  // 4. Điểm đèn
+  setRbacElementsLocked(
+    [
       '#btnOpenAddLightModal',
+      '#btnOpenAddLampModal',
       '#btnAddLight',
       '#btnEditLight',
       '#btnDeleteLight',
+      '#lampFormModal button[type="submit"]'
+    ],
+    !hasPermission('lights.manage'),
+    roleLabel
+  );
+
+  // Nút data-action dùng chung theo ngữ cảnh trang thiết bị
+  if (
+    page === 'cabinets.html' || page === 'cabinets-detail.html' || page === 'cabinet-detail.html' ||
+    page === 'routes.html' || page === 'route-detail.html' ||
+    page === 'lights.html' || page === 'light-detail.html' || page === 'device-detail.html'
+  ) {
+    setRbacElementsLocked(
+      ['button[data-action="edit"]', 'button[data-action="delete"]'],
+      !isCurrentPageWriteAllowed(),
+      roleLabel
+    );
+  }
+
+  // 5. Điều khiển thiết bị
+  setRbacElementsLocked(
+    [
+      '#btnPowerOn',
+      '#btnPowerOff',
+      '#btnSendDim',
+      '#btnModalConfirm',
+      '#btnQuickControl',
       '#dimming-range',
       'button[onclick*="setQuickDim"]',
       'button[onclick*="sendLightCommand"]',
       '#btnApplyDimming',
-      '#btnToggleLightPower',
-      // Cảnh báo & Cấu hình cảnh báo
+      '#btnToggleLightPower'
+    ],
+    !hasPermission('control.execute'),
+    roleLabel
+  );
+
+  // 6. Lịch vận hành
+  setRbacElementsLocked(
+    [
+      '#btnCreateSchedule',
+      '#btnImportSchedule',
+      '#btnConfirmImport',
+      '#btnEditScheduleInline',
+      '#btnPauseScheduleInline',
+      '#btnDuplicateScheduleInline',
+      '#btnBatchActivate',
+      '#btnBatchPause',
+      '#btnBatchDelete',
+      '#btnEditSchedule',
+      '#btnPauseSchedule',
+      '#btnDuplicateSchedule',
+      '#btnAddDimmingStage',
+      '#btnAddScheduleStage'
+    ],
+    !hasPermission('schedules.manage'),
+    roleLabel
+  );
+
+  // 7. Giám sát & Cảnh báo
+  setRbacElementsLocked(
+    [
       '#btnOpenConfigModal',
       '#btnConfigAlerts',
       '#btnSaveAlertConfig',
       '#btnUpdateAlertStatus',
       '#btnSaveStatus',
       '#btnSaveResolution',
+      '#btnSaveDispatch',
       '#btnAcceptDispatch',
       '#btnCloseIncident',
       '#btnConfirmCloseModal',
@@ -688,40 +1004,56 @@ function applyActionButtonsRbac() {
       '#resolutionNote',
       'button[onclick*="openStatusModal"]',
       'button[onclick*="openConfigModal"]',
-      'button[onclick*="updateAlertStatus"]',
-      // Khu vực & Người dùng & Phân quyền
-      '#btnOpenAddAreaModal',
+      'button[onclick*="updateAlertStatus"]'
+    ],
+    !hasPermission('alerts.update'),
+    roleLabel
+  );
+
+  // 8. Báo cáo thống kê (tạo mới)
+  setRbacElementsLocked(['#btnCreateReport'], !hasPermission('reports.manage'), roleLabel);
+
+  // 9. Quản lý người dùng & Phân quyền
+  setRbacElementsLocked(
+    [
       '#btnOpenAddUserModal',
       '#btnBulkLockUsers',
-      '#btnSaveChanges'
-    ];
+      '#btnSaveChanges',
+      '#btnSelectAll',
+      '#btnViewOnly',
+      '#btnRestoreDefault',
+      '#btnResetChanges',
+      '#btnAddPersonnel',
+      '.js-user-role-select',
+      '.perm-checkbox',
+      '[data-action="edit-user"]',
+      '[data-action="toggle-lock"]'
+    ],
+    !hasPermission('users.manage'),
+    roleLabel
+  );
 
-    writeSelectors.forEach(selector => {
-      document.querySelectorAll(selector).forEach(el => {
-        if (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') {
-          el.disabled = true;
-          el.title = `Chế độ Chỉ xem (${roleLabel})`;
-        } else {
-          el.style.display = 'none';
-        }
-      });
-    });
+  // 10. Ẩn bổ sung các nút text động (vd trong bảng render bằng JS) khi trang hiện tại ở chế độ Chỉ xem
+  const pageAllowWrite = isCurrentPageWriteAllowed();
+  const forbiddenKeywords = [
+    'thêm tủ', 'thêm tuyến', 'thêm điểm đèn', 'thêm khu vực', 'thêm mới', 'tạo mới',
+    'chỉnh sửa', 'sửa thông tin', 'cập nhật trạng thái', 'xóa tủ', 'xóa tuyến', 'xóa đèn',
+    'cấu hình cảnh báo', 'cài đặt ngưỡng', 'lưu thay đổi', 'gửi lệnh', 'đóng cắt', 'bật toàn bộ', 'tắt toàn bộ'
+  ];
 
-    // Ẩn các nút có nội dung văn bản mang tính Thêm / Sửa / Xóa / Cấu hình / Điều khiển
-    const forbiddenKeywords = [
-      'thêm tủ', 'thêm tuyến', 'thêm điểm đèn', 'thêm khu vực', 'thêm mới', 'tạo mới',
-      'chỉnh sửa', 'sửa thông tin', 'cập nhật trạng thái', 'xóa tủ', 'xóa tuyến', 'xóa đèn',
-      'cấu hình cảnh báo', 'cài đặt ngưỡng', 'lưu thay đổi', 'gửi lệnh', 'đóng cắt', 'bật toàn bộ', 'tắt toàn bộ'
-    ];
-
-    document.querySelectorAll('button, a.btn').forEach(btn => {
-      if (btn.id === 'linkLogout' || btn.classList.contains('logout-link')) return;
+  document.querySelectorAll('button, a.btn').forEach(btn => {
+    if (btn.id === 'linkLogout' || btn.classList.contains('logout-link')) return;
+    if (!pageAllowWrite) {
       const text = (btn.textContent || '').trim().toLowerCase();
       if (forbiddenKeywords.some(kw => text.includes(kw))) {
+        btn.dataset.rbacTextLocked = '1';
         btn.style.display = 'none';
       }
-    });
-  }
+    } else if (btn.dataset.rbacTextLocked === '1') {
+      delete btn.dataset.rbacTextLocked;
+      btn.style.display = '';
+    }
+  });
 }
 
 /**
@@ -793,36 +1125,38 @@ function verifyClientApiWritePermission(endpoint, method) {
   const upperMethod = (method || 'GET').toUpperCase();
   if (upperMethod === 'GET') return;
 
-  const cleanEndpoint = (endpoint || '').toLowerCase();
+  const cleanEndpoint = (endpoint || '').toLowerCase().split('?')[0];
   if (cleanEndpoint.includes('/phiendangnhap/dang-nhap') || cleanEndpoint.includes('/phiendangnhap/dang-xuat')) {
     return;
   }
 
   const { policy, roleLabel } = getCurrentRbacSession();
+  if (policy.key === 'admin') return;
 
-  // Nhân viên kỹ thuật không được phép gọi bất kỳ API thêm/sửa/xóa/điều khiển nào
-  if (policy.key === 'technician') {
-    const msg = `Vai trò [${roleLabel}] chỉ có quyền xem thông tin, không được phép thực hiện thao tác thay đổi dữ liệu (${upperMethod} ${endpoint}).`;
+  const endpointPermMap = [
+    { prefix: '/nguoidung', code: 'users.manage', label: 'Quản lý người dùng' },
+    { prefix: '/vaitroquyenhan', code: 'users.manage', label: 'Quản lý người dùng' },
+    { prefix: '/vaitro', code: 'users.manage', label: 'Quản lý người dùng' },
+    { prefix: '/quyenhan', code: 'users.manage', label: 'Quản lý người dùng' },
+    { prefix: '/khuvuc', code: 'areas.manage', label: 'Quản lý khu vực' },
+    { prefix: '/tuchieusang', code: 'cabinets.manage', label: 'Quản lý tủ chiếu sáng' },
+    { prefix: '/tuyenchieusang', code: 'routes.manage', label: 'Quản lý tuyến chiếu sáng' },
+    { prefix: '/diemden', code: 'lights.manage', label: 'Quản lý điểm đèn' },
+    { prefix: '/lenhdieukhien', code: 'control.execute', label: 'Điều khiển thiết bị' },
+    { prefix: '/chitietlichvanhanh', code: 'schedules.manage', label: 'Lịch vận hành' },
+    { prefix: '/lichvanhanh', code: 'schedules.manage', label: 'Lịch vận hành' },
+    { prefix: '/cauhinhcanhbao', code: 'alerts.config', label: 'Giám sát và cảnh báo' },
+    { prefix: '/canhbao', code: 'alerts.update', label: 'Giám sát và cảnh báo' },
+    { prefix: '/baocao', code: 'reports.manage', label: 'Báo cáo thống kê' }
+  ];
+
+  const matched = endpointPermMap.find(item => cleanEndpoint.includes(item.prefix));
+  if (matched && !hasPermission(matched.code)) {
+    const msg = `Vai trò [${roleLabel}] không có quyền cập nhật/thực hiện [${matched.label}] (${upperMethod} ${endpoint}).`;
     showRbacBannerNotice(msg);
     const err = new Error(msg);
     err.status = 403;
     throw err;
-  }
-
-  // Nhân viên vận hành không được phép gọi API quản lý người dùng, phân quyền hoặc khu vực
-  if (policy.key === 'operator') {
-    if (
-      cleanEndpoint.includes('/nguoidung') ||
-      cleanEndpoint.includes('/vaitro') ||
-      cleanEndpoint.includes('/quyenhan') ||
-      cleanEndpoint.includes('/khuvuc')
-    ) {
-      const msg = `Vai trò [${roleLabel}] không có quyền quản trị tài khoản, phân quyền hoặc thay đổi khu vực hệ thống.`;
-      showRbacBannerNotice(msg);
-      const err = new Error(msg);
-      err.status = 403;
-      throw err;
-    }
   }
 }
 
@@ -939,16 +1273,14 @@ const api = {
  */
 function syncHeaderUserInfo() {
   try {
-    const sessionRaw = sessionStorage.getItem('smartlight_user_session');
-    if (!sessionRaw) return;
-
-    const user = JSON.parse(sessionRaw);
+    const rbac = getCurrentRbacSession();
+    const user = rbac && rbac.session;
     if (!user || typeof user !== 'object') return;
 
     const rawRole = user.maVaiTro || user.role || user.vaiTro || '';
     const displayRole = formatRoleName(rawRole);
-    const displayName = user.fullName || user.hoTen || (user.username ? (user.username.charAt(0).toUpperCase() + user.username.slice(1)) : 'Người dùng');
-    const displayEmail = user.email || (user.username ? `${user.username}@smartlight.evncpc.vn` : 'quantri@smartlight.evncpc.vn');
+    const displayName = user.tenDangNhap || user.username || user.fullName || user.hoTen || 'Người dùng';
+    const displayEmail = user.email || '';
 
     document.querySelectorAll('.user-name, #topbarUserName, #alertUserName, #userName').forEach(el => {
       if (el.children.length === 0) {
@@ -979,6 +1311,48 @@ function syncHeaderUserInfo() {
     });
   } catch (err) {
     console.warn('[api-config] Lỗi đồng bộ thông tin Header người dùng:', err);
+  }
+}
+
+let __profileSyncedFromDb = false;
+async function syncHeaderProfileFromDb() {
+  if (__profileSyncedFromDb || getCurrentPageFilename() === 'login.html') return;
+  __profileSyncedFromDb = true;
+
+  try {
+    const rbac = getCurrentRbacSession();
+    const maNguoiDung = rbac?.session?.maNguoiDung;
+    if (!maNguoiDung) return;
+
+    const dbUser = await api.get(`/NguoiDung/${encodeURIComponent(maNguoiDung)}`);
+    if (!dbUser || typeof dbUser !== 'object') return;
+
+    const updatedFields = {
+      maNguoiDung: dbUser.maNguoiDung || maNguoiDung,
+      username: dbUser.tenDangNhap || rbac.session.username,
+      tenDangNhap: dbUser.tenDangNhap || rbac.session.tenDangNhap || rbac.session.username,
+      fullName: dbUser.hoTen || rbac.session.fullName,
+      email: dbUser.email || rbac.session.email,
+      maVaiTro: dbUser.maVaiTro ?? rbac.session.maVaiTro,
+      role: dbUser.tenVaiTro ? formatRoleName(dbUser.tenVaiTro) : rbac.session.role,
+      danhSachQuyen: Array.isArray(dbUser.danhSachQuyen) ? dbUser.danhSachQuyen : rbac.session.danhSachQuyen
+    };
+
+    const sessionRaw = sessionStorage.getItem('smartlight_user_session');
+    if (sessionRaw) {
+      const parsed = JSON.parse(sessionRaw);
+      sessionStorage.setItem('smartlight_user_session', JSON.stringify({ ...parsed, ...updatedFields }));
+    } else {
+      Object.assign(rbac.session, updatedFields);
+    }
+
+    syncHeaderUserInfo();
+    if (enforcePageUrlAccessGuard()) {
+      applySidebarMenuRbac();
+      applyActionButtonsRbac();
+    }
+  } catch (err) {
+    console.warn('[api-config] Không thể đồng bộ profile từ CSDL:', err);
   }
 }
 
@@ -1030,6 +1404,7 @@ function initUserHeaderAndAuth() {
   applySidebarMenuRbac();
   applyActionButtonsRbac();
   attachLogoutListeners();
+  syncHeaderProfileFromDb();
 }
 
 // Chạy đồng bộ ngay lập tức ngay khi script nạp (vì sidebar/topbar đã có trong DOM phía trên script)
