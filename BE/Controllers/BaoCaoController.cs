@@ -202,14 +202,14 @@ public class BaoCaoController : ControllerBase
 
         var offlineThreshold = DateTime.Now.AddHours(-1);
         int tong = lights.Count;
-        int suCo = lights.Count(x => x.TrangThaiHoatDong == 3);
-        int matTinHieu = lights.Count(x => x.TrangThaiHoatDong != 3 && x.TrangThaiHoatDong != 0 && x.LanDoCuoi.HasValue && x.LanDoCuoi < offlineThreshold);
-        int baoTri = lights.Count(x => x.TrangThaiHoatDong == 0);
-        int binhThuong = Math.Max(0, tong - suCo - matTinHieu - baoTri);
+        int suCo = lights.Count(x => x.TrangThaiHoatDong == 2);
+        int matTinHieu = lights.Count(x => x.TrangThaiHoatDong != 2 && x.LanDoCuoi.HasValue && x.LanDoCuoi < offlineThreshold);
+        int baoTri = 0;
+        int binhThuong = Math.Max(0, tong - suCo - matTinHieu);
         double tyLeHoatDong = tong > 0 ? Math.Round(binhThuong * 100.0 / tong, 1) : 0;
 
-        // Kế hoạch: tổng công suất định mức (kW) của các đèn đang vận hành x số giờ chiếu sáng mặc định
-        double ratedKw = lights.Where(x => x.TrangThaiHoatDong != 0).Sum(x => (double)(x.CongSuat ?? 0)) / 1000.0;
+        // Kế hoạch: tổng công suất định mức (kW) của các đèn hiện có x số giờ chiếu sáng mặc định
+        double ratedKw = lights.Sum(x => (double)(x.CongSuat ?? 0)) / 1000.0;
         double keHoachNgay = Math.Round(ratedKw * GIO_SANG_MAC_DINH, 1);
 
         // Chuỗi biểu đồ theo ngày (tối đa 366 điểm; nếu dài hơn nhóm theo tháng)
@@ -440,7 +440,7 @@ public class BaoCaoController : ControllerBase
                     a.MaDen?.Trim() ?? a.MaTuyen?.Trim() ?? tu ?? "",
                     a.NoiDung,
                     a.MucDo switch { 3 => "Nghiêm trọng", 2 => "Cảnh báo", _ => "Thông tin" },
-                    a.TrangThaiXuLy switch { 2 => "Đã xử lý", 1 => "Đang xử lý", _ => "Mới" }
+                    a.TrangThaiXuLy switch { 1 => "Đã xử lý", _ => "Chưa xử lý" }
                 ));
             }
         }

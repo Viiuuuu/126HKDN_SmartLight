@@ -98,39 +98,40 @@
     fill: none;
 }
 
-/* --- Section B: 1-Row Compact Statistics Bar (Cố định 4 ô trên 1 hàng cho Desktop) --- */
+/* --- Section B: 1-Row Compact Statistics Bar (Co giãn linh hoạt theo nội dung, không tràn chữ) --- */
 .hes-stats-row {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 10px;
     margin-bottom: 16px;
     width: 100%;
-}
-
-@container hes-main (max-width: 768px) {
-    .hes-stats-row {
-        grid-template-columns: 1fr;
-    }
-}
-
-@media (max-width: 768px) {
-    .hes-stats-row {
-        grid-template-columns: 1fr;
-    }
 }
 
 .hes-stat-chip-item {
     background-color: var(--hes-card-bg);
     border: 1px solid var(--hes-card-border);
     border-radius: var(--hes-card-radius);
-    padding: 9px 11px;
+    padding: 9px 12px;
     display: flex;
     align-items: center;
     gap: 5px;
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-    min-width: 0;
+    flex: 1 1 auto;
+    min-width: fit-content;
     white-space: nowrap;
     transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+@container hes-main (max-width: 768px) {
+    .hes-stat-chip-item {
+        flex: 1 1 100%;
+    }
+}
+
+@media (max-width: 768px) {
+    .hes-stat-chip-item {
+        flex: 1 1 100%;
+    }
 }
 
 .hes-stat-chip-item:hover {
@@ -269,6 +270,10 @@
 .hes-badge-offline {
     background-color: var(--hes-offline-bg);
     color: #B91C1C;
+}
+
+.hes-badge-offline .hes-status-dot {
+    background-color: #EF4444;
 }
 
 .hes-badge-fault {
@@ -813,6 +818,11 @@
     color: #0369A1;
 }
 
+.hes-power-lost {
+    background-color: #FEF3C7;
+    color: #B45309;
+}
+
 .hes-power-fault {
     background-color: #FEE2E2;
     color: #B91C1C;
@@ -922,6 +932,11 @@
     border: 1px solid #FDE68A;
 }
 
+.hes-alert-resolved {
+    background-color: #F0FDF4;
+    border: 1px solid #BBF7D0;
+}
+
 .hes-alert-content-group {
     display: flex;
     align-items: center;
@@ -955,6 +970,14 @@
     fill: none;
 }
 
+.hes-alert-resolved .hes-alert-icon svg {
+    width: 18px;
+    height: 18px;
+    stroke: #16A34A;
+    stroke-width: 2.2;
+    fill: none;
+}
+
 .hes-alert-time {
     font-weight: 700;
     font-size: 12.5px;
@@ -966,6 +989,16 @@
 
 .hes-alert-warning .hes-alert-time {
     color: #D97706;
+}
+
+.hes-alert-resolved .hes-alert-time {
+    color: #15803D;
+}
+
+.hes-alert-resolved-meta {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #15803D;
 }
 
 .hes-alert-text {
@@ -993,6 +1026,16 @@
 
 .hes-badge-warning {
     background-color: #D97706;
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 4px;
+    letter-spacing: 0.4px;
+}
+
+.hes-badge-resolved {
+    background-color: #16A34A;
     color: #FFFFFF;
     font-size: 11px;
     font-weight: 700;

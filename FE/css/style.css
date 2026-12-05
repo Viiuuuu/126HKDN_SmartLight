@@ -1866,6 +1866,11 @@ html[data-rbac-role="technician"] #btnSaveChanges {
   color: #475569;
 }
 
+.cab-power-warning {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+
 .cab-power-fault {
   background-color: #fee2e2;
   color: #b91c1c;

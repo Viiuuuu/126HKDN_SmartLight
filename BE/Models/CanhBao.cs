@@ -43,7 +43,4 @@ public class CanhBao
     [MaxLength(255)]
     [Column("ghiChuXuLy")]
     public string? GhiChuXuLy { get; set; }
-
-    [Column("maNguoiXuLy", TypeName = "char(6)")]
-    public string? MaNguoiXuLy { get; set; }
 }

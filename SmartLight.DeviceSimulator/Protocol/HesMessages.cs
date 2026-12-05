@@ -26,7 +26,7 @@ public static class HesJson
 }
 
 public sealed record HelloMessage(
-    string MaThietBi,
+    string MaIMEI,
     string MaTu,
     DateTime Timestamp)
 {
@@ -34,7 +34,7 @@ public sealed record HelloMessage(
 }
 
 public sealed record HeartbeatMessage(
-    string MaThietBi,
+    string MaIMEI,
     DateTime Timestamp)
 {
     public string Type => HesMessageTypes.Heartbeat;
@@ -48,11 +48,13 @@ public sealed class CommandMessage
     public string TargetCode { get; set; } = string.Empty;
     public string HanhDong { get; set; } = string.Empty;   // BAT | TAT | DIM
     public byte? MucSang { get; set; }
+    public string? RouteCode { get; set; }
+    public decimal? RatedPower { get; set; }
 }
 
 public sealed record AckMessage(
     long MaLenh,
-    string MaThietBi,
+    string MaIMEI,
     bool Success,
     string Message,
     DateTime Timestamp)
@@ -61,7 +63,7 @@ public sealed record AckMessage(
 }
 
 public sealed record TelemetryMessage(
-    string MaThietBi,
+    string MaIMEI,
     string MaTu,
     DateTime ThoiGianDo,
     CabinetTelemetryData Tu,
@@ -75,7 +77,8 @@ public sealed record TelemetryMessage(
 /// Dữ liệu đo lường cấp tủ, ánh xạ trực tiếp tới bảng DuLieuGiamSatTu.
 /// </summary>
 public sealed record CabinetTelemetryData(
-    string TrangThaiNguon,
+    bool NguonChinh,
+    byte NguonPhu,
     decimal DienApPha1,
     decimal DienApPha2,
     decimal DienApPha3,
@@ -98,6 +101,7 @@ public sealed record RouteTelemetrySnapshot(
 /// </summary>
 public sealed record LampTelemetryData(
     string MaDen,
+    string? MaIMEI,
     decimal DienAp,
     decimal DongDien,
     decimal CongSuatThucTe,

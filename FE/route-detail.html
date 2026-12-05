@@ -148,11 +148,11 @@
               <span class="material-symbols-outlined text-[16px]">refresh</span>
               <span>Làm mới</span>
             </button>
-            <a href="control.html" class="h-9 px-3.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-primary transition flex items-center gap-1.5 text-xs font-semibold shadow-sm">
+            <a id="btnControlRoute" href="control.html" class="h-9 px-3.5 rounded-xl bg-primary text-white hover:bg-primary-container transition flex items-center gap-1.5 text-xs font-bold shadow-sm">
               <span class="material-symbols-outlined text-[16px]">tune</span>
-              <span>Điều khiển SCADA</span>
+              <span>Điều khiển tuyến</span>
             </a>
-            <button id="btnEditRoute" class="h-9 px-3.5 rounded-xl bg-primary text-white hover:bg-primary-container transition flex items-center gap-1.5 text-xs font-bold shadow-sm" type="button">
+            <button id="btnEditRoute" class="h-9 px-3.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-primary transition flex items-center gap-1.5 text-xs font-semibold shadow-sm" type="button">
               <span class="material-symbols-outlined text-[16px]">edit</span>
               <span>Sửa tuyến</span>
             </button>
@@ -188,10 +188,9 @@
             </div>
             <select id="filterLampStatus" class="h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700">
               <option value="all">Tất cả trạng thái</option>
-              <option value="1">Đang bật</option>
-              <option value="2">Đang tắt</option>
-              <option value="3">Sự cố</option>
-              <option value="0">Chưa xác định</option>
+              <option value="1">Hoạt động</option>
+              <option value="0">Không hoạt động</option>
+              <option value="2">Sự cố</option>
             </select>
           </div>
           <span class="text-xs text-slate-500 font-medium" id="routeLampCountLabel">0 điểm đèn</span>
@@ -204,7 +203,7 @@
               <span class="material-symbols-outlined text-amber-600 text-[20px]">lightbulb</span>
               <h2 class="text-sm font-bold text-slate-900">Danh sách điểm đèn thuộc tuyến</h2>
             </div>
-            <a href="light-detail.html" class="text-xs font-semibold text-primary hover:underline">Tất cả điểm đèn →</a>
+            <span class="text-xs font-medium text-slate-400">Nhấn vào một đèn để xem chi tiết</span>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
@@ -231,9 +230,102 @@
     </div>
   </div>
 
+  <!-- Modal: Chi tiết Điểm đèn thuộc tuyến -->
+  <div id="modalRouteLampDetail" class="fixed inset-0 z-[1100] bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl my-auto max-h-[90vh] overflow-y-auto">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-3 sticky top-0 bg-white/95 backdrop-blur-sm z-10">
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-lg bg-blue-50 text-primary border border-blue-200 font-mono text-xs font-bold" id="rlDetailCode">—</span>
+            <span class="px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-mono text-xs font-semibold" id="rlDetailImei">IMEI: —</span>
+            <span id="rlDetailStatusBadge"></span>
+          </div>
+          <h3 class="text-base font-extrabold text-slate-900" id="rlDetailTitle">—</h3>
+        </div>
+        <button type="button" id="btnCloseRouteLampModal" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition shrink-0" aria-label="Đóng">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs">
+        <div>
+          <h4 class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">Thông số vận hành hiện tại</h4>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div class="p-3 rounded-xl bg-blue-50/50 border border-blue-100">
+              <div class="text-slate-500 font-medium">Độ sáng</div>
+              <div class="text-lg font-extrabold font-mono text-primary mt-0.5" id="rlDetailDim">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Điện áp</div>
+              <div class="text-lg font-extrabold font-mono text-slate-900 mt-0.5" id="rlDetailVoltage">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Dòng điện</div>
+              <div class="text-lg font-extrabold font-mono text-slate-900 mt-0.5" id="rlDetailCurrent">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Công suất thực / ĐM</div>
+              <div class="text-base font-extrabold font-mono text-slate-900 mt-1" id="rlDetailPower">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Nhiệt độ LED</div>
+              <div class="text-base font-extrabold font-mono text-slate-900 mt-1" id="rlDetailTemp">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Đo gần nhất</div>
+              <div class="text-xs font-bold font-mono text-slate-700 mt-1.5" id="rlDetailLastMeasure">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h4 class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">Thông tin hạ tầng &amp; Lắp đặt</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+            <div>
+              <span class="text-slate-400 block mb-0.5">Tuyến chiếu sáng</span>
+              <strong class="text-slate-800" id="rlDetailRoute">—</strong>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Tủ chiếu sáng</span>
+              <a id="rlDetailCabinetLink" href="cabinets.html" class="font-bold text-primary hover:underline">—</a>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Khu vực quản lý</span>
+              <a id="rlDetailAreaLink" href="areas.html" class="font-bold text-primary hover:underline">—</a>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Loại bóng đèn</span>
+              <strong class="text-slate-800" id="rlDetailType">—</strong>
+            </div>
+            <div class="sm:col-span-2">
+              <span class="text-slate-400 block mb-0.5">Vị trí lắp đặt</span>
+              <strong class="text-slate-800" id="rlDetailLocation">—</strong>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Tọa độ bản đồ (Vĩ độ, Kinh độ)</span>
+              <strong class="font-mono text-slate-800" id="rlDetailCoords">—</strong>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Mô tả / Ghi chú</span>
+              <span class="text-slate-700 font-medium" id="rlDetailDesc">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5 sticky bottom-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <a id="btnModalControlLamp" href="control.html" class="h-9 px-4 rounded-xl bg-primary text-white text-xs font-bold inline-flex items-center gap-1.5 hover:bg-primary-container shadow-sm transition">
+            <span class="material-symbols-outlined text-[16px]">tune</span>
+            <span>Điều khiển đèn</span>
+          </a>
+        </div>
+        <button type="button" id="btnCloseRouteLampModalFooter" class="h-9 px-4 rounded-xl bg-slate-200/80 text-slate-700 hover:bg-slate-200 text-xs font-semibold transition">Đóng</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Sửa tuyến -->
-  <div id="modalEditRoute" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+  <div id="modalEditRoute" class="fixed inset-0 z-[1100] bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full my-auto max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
         <h3 class="text-sm font-bold text-slate-900">Chỉnh sửa thông tin tuyến</h3>
         <button type="button" id="btnCloseEditRouteModal" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">✕</button>
@@ -276,7 +368,7 @@
   </div>
 
   <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
-  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[1200] flex flex-col gap-2 pointer-events-none"></div>
 
   <script src="js/api-config.js"></script>
   <script src="js/route-detail.js"></script>

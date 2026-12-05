@@ -129,22 +129,49 @@ public class LenhDieuKhienController : ControllerBase
         var maTuyen = string.IsNullOrWhiteSpace(request.MaTuyen) ? null : request.MaTuyen.Trim();
         var maDen = string.IsNullOrWhiteSpace(request.MaDen) ? null : request.MaDen.Trim();
 
-        if (maTu is not null &&
-            !await _context.TuChieuSang.AnyAsync(item => item.MaTu == maTu && !item.DaXoa))
+        if (maTu is not null)
         {
-            return BadRequest(new { message = $"Không tìm thấy tủ chiếu sáng '{maTu}'." });
+            return BadRequest(new { message = "Tủ chiếu sáng vận hành liên tục 24/7; không cho phép bật/tắt nguồn tủ trên phần mềm. Vui lòng điều khiển ở cấp Tuyến hoặc Điểm đèn." });
         }
 
-        if (maTuyen is not null &&
-            !await _context.TuyenChieuSang.AnyAsync(item => item.MaTuyen == maTuyen && !item.DaXoa))
+        TuChieuSang? ownerCabinet = null;
+        if (maTuyen is not null)
         {
-            return BadRequest(new { message = $"Không tìm thấy tuyến chiếu sáng '{maTuyen}'." });
+            var route = await _context.TuyenChieuSang.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.MaTuyen == maTuyen && !item.DaXoa);
+            if (route is null)
+            {
+                return BadRequest(new { message = $"Không tìm thấy tuyến chiếu sáng '{maTuyen}'." });
+            }
+            ownerCabinet = await _context.TuChieuSang.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.MaTu == route.MaTu && !item.DaXoa);
         }
 
-        if (maDen is not null &&
-            !await _context.DiemDen.AnyAsync(item => item.MaDen == maDen && !item.DaXoa))
+        if (maDen is not null)
         {
-            return BadRequest(new { message = $"Không tìm thấy điểm đèn '{maDen}'." });
+            var lamp = await _context.DiemDen.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.MaDen == maDen && !item.DaXoa);
+            if (lamp is null)
+            {
+                return BadRequest(new { message = $"Không tìm thấy điểm đèn '{maDen}'." });
+            }
+            var route = await _context.TuyenChieuSang.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.MaTuyen == lamp.MaTuyen && !item.DaXoa);
+            if (route is not null)
+            {
+                ownerCabinet = await _context.TuChieuSang.AsNoTracking()
+                    .FirstOrDefaultAsync(item => item.MaTu == route.MaTu && !item.DaXoa);
+            }
+        }
+
+        if (ownerCabinet is null)
+        {
+            return BadRequest(new { message = "Không xác định được tủ chiếu sáng chủ quản của thiết bị." });
+        }
+
+        if (!ownerCabinet.TrangThaiHoatDong || !ownerCabinet.NguonChinh || ownerCabinet.NguonPhu != 0)
+        {
+            return BadRequest(new { message = DescribeCabinetBlockReason(ownerCabinet) });
         }
 
         var command = new LenhDieuKhien
@@ -170,6 +197,22 @@ public class LenhDieuKhienController : ControllerBase
             $"Gửi lệnh điều khiển [{action}{(request.MucSang.HasValue ? $" {request.MucSang}%" : "")}] tới thiết bị {targetCode}.");
 
         return CreatedAtAction(nameof(GetById), new { id = command.MaLenh }, command);
+    }
+
+    private static string DescribeCabinetBlockReason(TuChieuSang cab)
+    {
+        var ma = cab.MaTu.Trim();
+        if (cab.TrangThaiHoatDong && !cab.NguonChinh && cab.NguonPhu == 1)
+            return $"Tủ {ma} đang mất điện lưới và hoạt động bằng ắc quy (1,0,1); tuyến và đèn không thể vận hành.";
+        if (cab.TrangThaiHoatDong && !cab.NguonChinh && cab.NguonPhu == 2)
+            return $"Tủ {ma} đang chạy ắc quy sắp cạn (1,0,2); tuyến và đèn không thể vận hành.";
+        if (!cab.TrangThaiHoatDong && cab.NguonChinh)
+            return $"Tủ {ma} đang Offline dù điện lưới được ghi nhận đang cấp (0,1,0); tuyến và đèn không thể vận hành.";
+        if (!cab.TrangThaiHoatDong && !cab.NguonChinh && cab.NguonPhu == 1)
+            return $"Tủ {ma} đang Offline trong quá trình chạy ắc quy (0,0,1); tuyến và đèn không thể vận hành.";
+        if (!cab.TrangThaiHoatDong && !cab.NguonChinh && cab.NguonPhu == 2)
+            return $"Tủ {ma} đang Offline sau cảnh báo ắc quy sắp cạn (0,0,2); tuyến và đèn không thể vận hành.";
+        return $"Tủ {ma} hiện không ở trạng thái Online điện lưới (1,1,0); tuyến và đèn không thể vận hành.";
     }
 }
 

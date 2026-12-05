@@ -117,12 +117,16 @@ app.MapPost("/hes/commands", async (
         return Results.BadRequest(new { message = "HanhDong phải là BAT, TAT hoặc DIM." });
     }
 
-    var targetCount = (!string.IsNullOrWhiteSpace(req.MaTu) ? 1 : 0)
-                    + (!string.IsNullOrWhiteSpace(req.MaTuyen) ? 1 : 0)
+    if (!string.IsNullOrWhiteSpace(req.MaTu))
+    {
+        return Results.BadRequest(new { message = "Tủ chiếu sáng vận hành liên tục 24/7; không cho phép bật/tắt nguồn tủ trên phần mềm." });
+    }
+
+    var targetCount = (!string.IsNullOrWhiteSpace(req.MaTuyen) ? 1 : 0)
                     + (!string.IsNullOrWhiteSpace(req.MaDen) ? 1 : 0);
     if (targetCount != 1)
     {
-        return Results.BadRequest(new { message = "Phải chỉ định đúng 1 đối tượng điều khiển (MaTu, MaTuyen hoặc MaDen)." });
+        return Results.BadRequest(new { message = "Phải chỉ định đúng 1 đối tượng điều khiển (MaTuyen hoặc MaDen)." });
     }
 
     if (hanhDong == "DIM" && (!req.MucSang.HasValue || req.MucSang.Value > 100))

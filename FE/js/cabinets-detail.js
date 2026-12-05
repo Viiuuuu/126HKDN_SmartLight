@@ -9,12 +9,24 @@ let activeTab = 'all';
 
 const cabState = {
   cabinet: null,
+  area: null,
   areas: [],
   routes: [],
   lamps: [],
   routeById: new Map(),
   activityRows: []
 };
+
+function canControlLamps() {
+  if (typeof window.hasPermission === 'function') {
+    return window.hasPermission('control.execute');
+  }
+  if (typeof window.getCurrentRbacSession === 'function') {
+    const rbac = window.getCurrentRbacSession();
+    return Boolean(rbac?.policy?.canControlLights);
+  }
+  return true;
+}
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -66,12 +78,9 @@ function statusBadge(status) {
     return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10.5px] font-semibold border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Hoạt động</span>';
   }
   if (st === 2) {
-    return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10.5px] font-semibold border border-slate-200"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Tắt</span>';
-  }
-  if (st === 3) {
     return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10.5px] font-semibold border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Sự cố</span>';
   }
-  return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10.5px] font-semibold border border-amber-200"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Chưa xác định</span>';
+  return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10.5px] font-semibold border border-slate-200"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Không hoạt động</span>';
 }
 
 function matchesQuery(fields, query) {
@@ -97,27 +106,29 @@ function renderRoutesTable(query) {
     return;
   }
 
+  const cabInfo = cabState.cabinet && typeof window.getCabinetStateInfo === 'function'
+    ? window.getCabinetStateInfo(cabState.cabinet)
+    : { canRunLoads: false };
+
   tbody.innerHTML = filtered.map((r) => {
     const id = String(apiField(r, 'maTuyen', 'MaTuyen') || '').trim();
     const name = String(apiField(r, 'tenTuyen', 'TenTuyen') || id);
     const loc = String(apiField(r, 'viTri', 'ViTri') || '—');
     const len = Number(apiField(r, 'chieuDai', 'ChieuDai'));
-    const dim = apiField(r, 'mucSangHienTai', 'MucSangHienTai');
+    const dim = cabInfo.canRunLoads ? apiField(r, 'mucSangHienTai', 'MucSangHienTai') : 0;
+    const rawSt = Number(apiField(r, 'trangThaiHoatDong', 'TrangThaiHoatDong') ?? 0);
+    const effectiveSt = rawSt === 2 ? 2 : (cabInfo.canRunLoads ? rawSt : 0);
     const lampCount = cabState.lamps.filter((l) => String(apiField(l, 'maTuyen', 'MaTuyen') || '').trim() === id).length;
 
     return `
-      <tr class="hover:bg-slate-50/80 transition-colors">
-        <td class="py-3 px-4 font-mono font-bold text-primary whitespace-nowrap">
-          <a href="route-detail.html?id=${encodeURIComponent(id)}" class="hover:underline">${escapeHtml(id)}</a>
-        </td>
-        <td class="py-3 px-4 font-bold text-slate-900">
-          <a href="route-detail.html?id=${encodeURIComponent(id)}" class="hover:text-primary">${escapeHtml(name)}</a>
-        </td>
+      <tr class="cab-route-row hover:bg-slate-50/80 transition-colors cursor-pointer" data-route-id="${escapeHtml(id)}">
+        <td class="py-3 px-4 font-mono font-bold text-primary whitespace-nowrap">${escapeHtml(id)}</td>
+        <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(name)}</td>
         <td class="py-3 px-4 text-slate-600">${escapeHtml(loc)}</td>
         <td class="py-3 px-4 text-center font-mono">${Number.isFinite(len) && len > 0 ? `${len} m` : '—'}</td>
         <td class="py-3 px-4 text-center font-mono font-semibold">${dim ?? 0}%</td>
         <td class="py-3 px-4 text-center font-mono font-semibold">${lampCount}</td>
-        <td class="py-3 px-4 text-center">${statusBadge(apiField(r, 'trangThaiHoatDong', 'TrangThaiHoatDong'))}</td>
+        <td class="py-3 px-4 text-center">${statusBadge(effectiveSt)}</td>
       </tr>
     `;
   }).join('');
@@ -129,21 +140,23 @@ function renderLampsTable(query) {
 
   const filtered = cabState.lamps.filter((l) => {
     const id = String(apiField(l, 'maDen', 'MaDen') || '').trim();
+    const imei = String(apiField(l, 'maIMEI', 'MaIMEI') || '').trim();
     const name = apiField(l, 'tenDen', 'TenDen');
     const routeId = String(apiField(l, 'maTuyen', 'MaTuyen') || '').trim();
     const routeName = apiField(cabState.routeById.get(routeId), 'tenTuyen', 'TenTuyen') || routeId;
-    return matchesQuery([id, name, routeId, routeName], query);
+    return matchesQuery([id, imei, name, routeId, routeName], query);
   });
 
   setText('hdrCabLampsCount', String(filtered.length));
 
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">Tủ này chưa có điểm đèn nào phù hợp.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400">Tủ này chưa có điểm đèn nào phù hợp.</td></tr>';
     return;
   }
 
   tbody.innerHTML = filtered.map((l) => {
     const id = String(apiField(l, 'maDen', 'MaDen') || '').trim();
+    const imei = String(apiField(l, 'maIMEI', 'MaIMEI') || '').trim();
     const name = String(apiField(l, 'tenDen', 'TenDen') || id);
     const routeId = String(apiField(l, 'maTuyen', 'MaTuyen') || '').trim();
     const routeName = String(apiField(cabState.routeById.get(routeId), 'tenTuyen', 'TenTuyen') || routeId || '—');
@@ -152,16 +165,11 @@ function renderLampsTable(query) {
     const temp = Number(apiField(l, 'nhietDoLed', 'NhietDoLed'));
 
     return `
-      <tr class="hover:bg-slate-50/80 transition-colors">
-        <td class="py-3 px-4 font-mono font-bold text-primary whitespace-nowrap">
-          <a href="light-detail.html?id=${encodeURIComponent(id)}" class="hover:underline">${escapeHtml(id)}</a>
-        </td>
-        <td class="py-3 px-4 font-bold text-slate-900">
-          <a href="light-detail.html?id=${encodeURIComponent(id)}" class="hover:text-primary">${escapeHtml(name)}</a>
-        </td>
-        <td class="py-3 px-4 text-slate-600 whitespace-nowrap">
-          <a href="route-detail.html?id=${encodeURIComponent(routeId)}" class="hover:underline">${escapeHtml(routeName)}</a>
-        </td>
+      <tr class="cab-lamp-row hover:bg-slate-50/80 transition-colors cursor-pointer" data-lamp-id="${escapeHtml(id)}">
+        <td class="py-3 px-4 font-mono font-bold text-primary whitespace-nowrap">${escapeHtml(id)}</td>
+        <td class="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">${escapeHtml(imei || '—')}</td>
+        <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(name)}</td>
+        <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${escapeHtml(routeName)}</td>
         <td class="py-3 px-4 text-center font-mono">${Number.isFinite(power) ? `${power} W` : '—'}</td>
         <td class="py-3 px-4 text-center font-mono font-semibold">${dim ?? 0}%</td>
         <td class="py-3 px-4 text-center font-mono">${Number.isFinite(temp) && temp > 0 ? `${temp.toFixed(1)} °C` : '—'}</td>
@@ -169,6 +177,84 @@ function renderLampsTable(query) {
       </tr>
     `;
   }).join('');
+}
+
+function closeCabLampDetail() {
+  const modal = document.getElementById('modalCabLampDetail');
+  modal?.classList.add('hidden');
+  modal?.classList.remove('flex');
+}
+
+function openCabLampDetail(lampId) {
+  const modal = document.getElementById('modalCabLampDetail');
+  const lamp = cabState.lamps.find((l) => String(apiField(l, 'maDen', 'MaDen') || '').trim() === lampId);
+  if (!modal || !lamp) return;
+
+  const id = String(apiField(lamp, 'maDen', 'MaDen') || '').trim();
+  const imei = String(apiField(lamp, 'maIMEI', 'MaIMEI') || '').trim();
+  const name = String(apiField(lamp, 'tenDen', 'TenDen') || id);
+  const type = String(apiField(lamp, 'loaiBongDen', 'LoaiBongDen') || 'LED');
+  const loc = String(apiField(lamp, 'viTri', 'ViTri') || '—');
+  const st = Number(apiField(lamp, 'trangThaiHoatDong', 'TrangThaiHoatDong') ?? 0);
+  const dim = Number(apiField(lamp, 'doSang', 'DoSang') ?? 0);
+  const v = Number(apiField(lamp, 'dienAp', 'DienAp') ?? 0);
+  const a = Number(apiField(lamp, 'dongDien', 'DongDien') ?? 0);
+  const actualP = Number(apiField(lamp, 'congSuatThucTe', 'CongSuatThucTe') ?? 0);
+  const ratedP = Number(apiField(lamp, 'congSuat', 'CongSuat') ?? 0);
+  const temp = Number(apiField(lamp, 'nhietDoLed', 'NhietDoLed') ?? 0);
+  const lastMeasure = apiField(lamp, 'lanDoCuoi', 'LanDoCuoi');
+  const lat = apiField(lamp, 'viDo', 'ViDo');
+  const lng = apiField(lamp, 'kinhDo', 'KinhDo');
+  const desc = String(apiField(lamp, 'moTa', 'MoTa') || '').trim();
+
+  setText('clDetailCode', id);
+  setText('clDetailImei', imei ? `IMEI: ${imei}` : 'Chưa gán IMEI');
+  setText('clDetailTitle', `${name} (${type})`);
+  const badgeEl = document.getElementById('clDetailStatusBadge');
+  if (badgeEl) badgeEl.innerHTML = statusBadge(st);
+
+  setText('clDetailDim', `${dim}%`);
+  setText('clDetailVoltage', v > 0 ? `${fmtNumber(v, 1)} V` : '--');
+  setText('clDetailCurrent', a > 0 ? `${fmtNumber(a, 2)} A` : '--');
+  setText('clDetailPower', `${actualP > 0 ? `${fmtNumber(actualP, 1)}W` : '--'} / ${ratedP > 0 ? `${ratedP}W` : '--'}`);
+  setText('clDetailTemp', temp > 0 ? `${fmtNumber(temp, 1)} °C` : '--');
+  setText('clDetailLastMeasure', fmtDateTime(lastMeasure));
+
+  const routeId = String(apiField(lamp, 'maTuyen', 'MaTuyen') || '').trim();
+  const route = cabState.routeById.get(routeId);
+  const routeName = route ? String(apiField(route, 'tenTuyen', 'TenTuyen') || routeId) : routeId;
+  const routeLink = document.getElementById('clDetailRouteLink');
+  if (routeLink) {
+    routeLink.textContent = routeId ? `${routeId} – ${routeName}` : '—';
+    routeLink.href = routeId ? `route-detail.html?id=${encodeURIComponent(routeId)}` : 'routes.html';
+  }
+
+  const cabName = cabState.cabinet ? String(apiField(cabState.cabinet, 'tenTu', 'TenTu') || currentCabinetId) : currentCabinetId;
+  setText('clDetailCabinet', `${currentCabinetId} – ${cabName}`);
+
+  const area = cabState.area;
+  const areaId = area ? String(apiField(area, 'maKhuVuc', 'MaKhuVuc') || '').trim() : '';
+  const areaName = area ? String(apiField(area, 'tenPhuongXa', 'TenPhuongXa') || areaId) : '';
+  const areaLink = document.getElementById('clDetailAreaLink');
+  if (areaLink) {
+    areaLink.textContent = areaId ? `${areaId} – ${areaName}` : '—';
+    areaLink.href = areaId ? `area-detail.html?id=${encodeURIComponent(areaId)}` : 'areas.html';
+  }
+
+  setText('clDetailType', type);
+  setText('clDetailLocation', loc);
+  const hasCoords = lat !== null && lat !== undefined && lng !== null && lng !== undefined && lat !== '' && lng !== '';
+  setText('clDetailCoords', hasCoords ? `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}` : 'Chưa có tọa độ');
+  setText('clDetailDesc', desc || 'Không có mô tả');
+
+  const btnControl = document.getElementById('btnCabModalControlLamp');
+  if (btnControl) {
+    btnControl.href = `control.html?type=DEN&code=${encodeURIComponent(id)}`;
+    btnControl.classList.toggle('hidden', !canControlLamps());
+  }
+
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
 }
 
 function renderLogsTable(query) {
@@ -277,6 +363,7 @@ async function loadCabinetDetailsFromApi() {
     const areaId = String(apiField(cabinet, 'maKhuVuc', 'MaKhuVuc') || '').trim();
     const area = areas.find((a) => String(apiField(a, 'maKhuVuc', 'MaKhuVuc') || '').trim() === areaId);
     const areaName = area ? String(apiField(area, 'tenPhuongXa', 'TenPhuongXa') || areaId) : (areaId || '—');
+    cabState.area = area || null;
 
     const cabRoutes = (Array.isArray(allRoutes) ? allRoutes : [])
       .filter((r) => !apiField(r, 'daXoa', 'DaXoa') && String(apiField(r, 'maTu', 'MaTu') || '').trim() === currentCabinetId);
@@ -296,7 +383,7 @@ async function loadCabinetDetailsFromApi() {
       const aDen = String(apiField(a, 'maDen', 'MaDen') || '').trim();
       return aTu === currentCabinetId || (aTuyen && routeIds.has(aTuyen)) || (aDen && lampIds.has(aDen));
     });
-    const openAlerts = cabAlerts.filter((a) => Number(apiField(a, 'trangThaiXuLy', 'TrangThaiXuLy')) !== 2);
+    const openAlerts = cabAlerts.filter((a) => Number(apiField(a, 'trangThaiXuLy', 'TrangThaiXuLy')) !== 1);
 
     const cabCmds = (Array.isArray(allCmds) ? allCmds : []).filter((cmd) => {
       const cTu = String(apiField(cmd, 'maTu', 'MaTu') || '').trim();
@@ -305,17 +392,19 @@ async function loadCabinetDetailsFromApi() {
       return cTu === currentCabinetId || (cTuyen && routeIds.has(cTuyen)) || (cDen && lampIds.has(cDen));
     });
 
-    const connected = Boolean(apiField(cabinet, 'trangThaiKetNoi', 'TrangThaiKetNoi'));
-    const hasRouteFault = cabRoutes.some((r) => Number(apiField(r, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 3);
-    const hasLampFault = cabLamps.some((l) => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 3);
-    const hasFault = openAlerts.length > 0 || hasRouteFault || hasLampFault;
+    const cabInfo = window.getCabinetStateInfo(cabinet);
+    const connected = cabInfo.isOnline;
+    const hasRouteFault = cabRoutes.some((r) => Number(apiField(r, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 2);
+    const hasLampFault = cabLamps.some((l) => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 2);
+    const hasFault = openAlerts.length > 0 || hasRouteFault || hasLampFault || cabInfo.tone === 'danger';
 
     document.title = `Tủ ${currentCabinetId} - ${cabName} | SmartLight`;
     setText('breadCabinetName', `${currentCabinetId} – ${cabName}`);
+    const cabImei = String(apiField(cabinet, 'maIMEI', 'MaIMEI') || '').trim();
     setText('dispCabinetName', `${currentCabinetId} – ${cabName}`);
-    setText('dispCabinetDevice', String(apiField(cabinet, 'maThietBi', 'MaThietBi') || 'Chưa gán thiết bị'));
+    setText('dispCabinetDevice', cabImei ? `IMEI: ${cabImei}` : 'Chưa gán IMEI');
     setText('dispCabinetAddress', String(apiField(cabinet, 'diaChi', 'DiaChi') || '—'));
-    setText('dispCabinetPower', String(apiField(cabinet, 'trangThaiNguon', 'TrangThaiNguon') || 'UNKNOWN').toUpperCase());
+    setText('dispCabinetPower', cabInfo.powerDetail);
     setText('dispCabinetLastSeen', fmtDateTime(apiField(cabinet, 'lanKetNoiCuoi', 'LanKetNoiCuoi')));
 
     const areaLink = document.getElementById('dispCabinetAreaLink');
@@ -328,19 +417,22 @@ async function loadCabinetDetailsFromApi() {
     if (badge) {
       if (hasFault) {
         badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200';
-        badge.textContent = connected ? 'Sự cố (Đang kết nối)' : 'Sự cố (Offline)';
+        badge.textContent = `${cabInfo.connText} • ${cabInfo.powerShort}`;
+      } else if (cabInfo.tone === 'warning') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200';
+        badge.textContent = `${cabInfo.connText} • ${cabInfo.powerShort}`;
       } else if (connected) {
         badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
-        badge.textContent = 'Online';
+        badge.textContent = `Online • ${cabInfo.powerShort}`;
       } else {
         badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200';
-        badge.textContent = 'Offline';
+        badge.textContent = `Offline • ${cabInfo.powerShort}`;
       }
     }
 
     const activeRoutes = cabRoutes.filter((r) => Number(apiField(r, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 1).length;
     const lampsOn = cabLamps.filter((l) => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 1).length;
-    const lampsFault = cabLamps.filter((l) => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 3).length;
+    const lampsFault = cabLamps.filter((l) => Number(apiField(l, 'trangThaiHoatDong', 'TrangThaiHoatDong')) === 2).length;
 
     setText('cabStatRoutes', String(cabRoutes.length));
     setText('cabStatRoutesActive', String(activeRoutes));
@@ -358,8 +450,8 @@ async function loadCabinetDetailsFromApi() {
     const alertActivity = cabAlerts.slice(0, 20).map((a) => {
       const target = String(apiField(a, 'maDen', 'MaDen') || apiField(a, 'maTuyen', 'MaTuyen') || apiField(a, 'maTu', 'MaTu') || currentCabinetId).trim();
       const proc = Number(apiField(a, 'trangThaiXuLy', 'TrangThaiXuLy'));
-      const statusTxt = proc === 2 ? 'Đã xử lý' : proc === 1 ? 'Đang xử lý' : 'Mới';
-      const cls = proc === 2 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200';
+      const statusTxt = proc === 1 ? 'Đã xử lý' : 'Chưa xử lý';
+      const cls = proc === 1 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200';
       return {
         rawTime: new Date(apiField(a, 'thoiGianPhatSinh', 'ThoiGianPhatSinh') || 0).getTime(),
         time: fmtDateTime(apiField(a, 'thoiGianPhatSinh', 'ThoiGianPhatSinh')),
@@ -425,7 +517,7 @@ function openEditCabinetModal() {
   document.getElementById('editCabinetCode').value = currentCabinetId;
   document.getElementById('editCabinetName').value = String(apiField(cab, 'tenTu', 'TenTu') || '');
   document.getElementById('editCabinetAddress').value = String(apiField(cab, 'diaChi', 'DiaChi') || '');
-  document.getElementById('editCabinetDeviceId').value = String(apiField(cab, 'maThietBi', 'MaThietBi') || '');
+  document.getElementById('editCabinetDeviceId').value = String(apiField(cab, 'maIMEI', 'MaIMEI') || '');
   document.getElementById('editCabinetDesc').value = String(apiField(cab, 'moTa', 'MoTa') || '');
   const lat = apiField(cab, 'viDo', 'ViDo');
   const lng = apiField(cab, 'kinhDo', 'KinhDo');
@@ -452,11 +544,11 @@ function updateClock() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  const rbac = typeof window.getCurrentRbacSession === 'function' ? window.getCurrentRbacSession() : null;
+  const canWrite = typeof window.hasPermission === 'function' ? window.hasPermission('cabinets.manage') : true;
   const editBtn = document.getElementById('btnEditCabinet');
-  if (editBtn && rbac && !rbac.role?.canWriteDevices) {
-    editBtn.style.display = 'none';
-  }
+  const replaceBtn = document.getElementById('btnReplaceCabImei');
+  if (editBtn && !canWrite) editBtn.style.display = 'none';
+  if (replaceBtn && !canWrite) replaceBtn.style.display = 'none';
 
   document.getElementById('quickCabinetSelect')?.addEventListener('change', (e) => {
     if (e.target.value) {
@@ -464,10 +556,59 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  const openReplaceModal = () => {
+    const cab = cabState.cabinet;
+    if (!cab) return;
+    setText('replaceCabCodeLabel', currentCabinetId);
+    setText('replaceCabOldImei', String(apiField(cab, 'maIMEI', 'MaIMEI') || 'Chưa gán IMEI'));
+    document.getElementById('replaceCabNewImei').value = '';
+    document.getElementById('replaceCabNote').value = '';
+    document.getElementById('replaceCabResetState').checked = true;
+    const modal = document.getElementById('modalReplaceCabImei');
+    modal?.classList.remove('hidden');
+    modal?.classList.add('flex');
+  };
+  const closeReplaceModal = () => {
+    const modal = document.getElementById('modalReplaceCabImei');
+    modal?.classList.add('hidden');
+    modal?.classList.remove('flex');
+  };
+
   document.getElementById('btnRefreshCabinet')?.addEventListener('click', loadCabinetDetailsFromApi);
   editBtn?.addEventListener('click', openEditCabinetModal);
+  replaceBtn?.addEventListener('click', openReplaceModal);
   ['btnCloseEditCabModal', 'btnCancelEditCabModal'].forEach((id) => {
     document.getElementById(id)?.addEventListener('click', closeEditCabinetModal);
+  });
+  ['btnCloseReplaceCabModal', 'btnCancelReplaceCabModal'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('click', closeReplaceModal);
+  });
+
+  document.getElementById('formReplaceCabImei')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const newImei = document.getElementById('replaceCabNewImei').value.trim();
+    const note = document.getElementById('replaceCabNote').value.trim();
+    const resetState = document.getElementById('replaceCabResetState').checked;
+    const confirmBtn = document.getElementById('btnConfirmReplaceCabImei');
+    if (!newImei) {
+      showToast('Vui lòng nhập mã IMEI mới.', 'error');
+      return;
+    }
+    if (confirmBtn) confirmBtn.disabled = true;
+    try {
+      await window.api.put(`/TuChieuSang/${encodeURIComponent(currentCabinetId)}/thay-thiet-bi`, {
+        maIMEIMoi: newImei,
+        datLaiTrangThai: resetState,
+        ghiChu: note || null
+      });
+      closeReplaceModal();
+      showToast(`Đã đổi IMEI tủ ${currentCabinetId} sang ${newImei}.`);
+      await loadCabinetDetailsFromApi();
+    } catch (error) {
+      showToast(error.message || 'Không đổi được IMEI tủ.', 'error');
+    } finally {
+      if (confirmBtn) confirmBtn.disabled = false;
+    }
   });
 
   document.getElementById('formEditCabinet')?.addEventListener('submit', async (e) => {
@@ -497,7 +638,7 @@ document.addEventListener('DOMContentLoaded', () => {
         tenTu: name,
         diaChi: address,
         maKhuVuc: areaId,
-        maThietBi: deviceId || null,
+        maIMEI: deviceId,
         viDo,
         kinhDo,
         moTa: desc || null
@@ -526,6 +667,32 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('searchChildInput')?.addEventListener('input', renderAllSections);
+
+  document.getElementById('cabinetRoutesTableBody')?.addEventListener('click', (e) => {
+    const row = e.target.closest('tr.cab-route-row');
+    if (row && row.dataset.routeId) {
+      window.location.href = `route-detail.html?id=${encodeURIComponent(row.dataset.routeId)}`;
+    }
+  });
+
+  document.getElementById('cabinetLampsTableBody')?.addEventListener('click', (e) => {
+    const row = e.target.closest('tr.cab-lamp-row');
+    if (row && row.dataset.lampId) {
+      openCabLampDetail(row.dataset.lampId);
+    }
+  });
+
+  ['btnCloseCabLampModal', 'btnCloseCabLampModalFooter'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('click', closeCabLampDetail);
+  });
+  document.getElementById('modalCabLampDetail')?.addEventListener('click', (e) => {
+    if (e.target.id === 'modalCabLampDetail') closeCabLampDetail();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !document.getElementById('modalCabLampDetail')?.classList.contains('hidden')) {
+      closeCabLampDetail();
+    }
+  });
 
   const sidebar = document.getElementById('sidebar');
   const closeSidebar = () => sidebar?.classList.remove('open');

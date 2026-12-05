@@ -456,11 +456,10 @@
                   <th class="py-3 px-4 text-center">Kết nối</th>
                   <th class="py-3 px-4 text-center">Nguồn</th>
                   <th class="py-3 px-4 text-center">Số tuyến</th>
-                  <th class="py-3 px-4 text-center">Chi tiết</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 text-slate-700" id="areaCabinetsTableBody">
-                <tr><td colspan="7" class="py-8 text-center text-slate-400">Đang tải danh sách tủ...</td></tr>
+                <tr><td colspan="6" class="py-8 text-center text-slate-400">Đang tải danh sách tủ...</td></tr>
               </tbody>
             </table>
           </div>
@@ -502,7 +501,7 @@
               <span class="material-symbols-outlined text-amber-600 text-[20px]">lightbulb</span>
               <h2 class="text-sm font-bold text-slate-900">Danh sách điểm đèn (<span id="hdrLampsCount">0</span>)</h2>
             </div>
-            <a href="light-detail.html" class="text-xs font-semibold text-primary hover:underline">Xem chi tiết điểm đèn →</a>
+            <span class="text-xs font-medium text-slate-400">Nhấn vào từng đèn để xem chi tiết</span>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
@@ -527,8 +526,101 @@
     </div>
   </div>
 
+  <!-- Modal: Chi tiết Điểm đèn thuộc khu vực -->
+  <div id="modalAreaLampDetail" class="fixed inset-0 z-[1100] bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl my-auto max-h-[90vh] overflow-y-auto">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-3 sticky top-0 bg-white/95 backdrop-blur-sm z-10">
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-lg bg-blue-50 text-primary border border-blue-200 font-mono text-xs font-bold" id="alDetailCode">—</span>
+            <span class="px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-mono text-xs font-semibold" id="alDetailImei">IMEI: —</span>
+            <span id="alDetailStatusBadge"></span>
+          </div>
+          <h3 class="text-base font-extrabold text-slate-900" id="alDetailTitle">—</h3>
+        </div>
+        <button type="button" id="btnCloseAreaLampModal" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition shrink-0" aria-label="Đóng">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs">
+        <div>
+          <h4 class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">Thông số vận hành hiện tại</h4>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div class="p-3 rounded-xl bg-blue-50/50 border border-blue-100">
+              <div class="text-slate-500 font-medium">Độ sáng</div>
+              <div class="text-lg font-extrabold font-mono text-primary mt-0.5" id="alDetailDim">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Điện áp</div>
+              <div class="text-lg font-extrabold font-mono text-slate-900 mt-0.5" id="alDetailVoltage">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Dòng điện</div>
+              <div class="text-lg font-extrabold font-mono text-slate-900 mt-0.5" id="alDetailCurrent">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Công suất thực / ĐM</div>
+              <div class="text-base font-extrabold font-mono text-slate-900 mt-1" id="alDetailPower">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Nhiệt độ LED</div>
+              <div class="text-base font-extrabold font-mono text-slate-900 mt-1" id="alDetailTemp">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Đo gần nhất</div>
+              <div class="text-xs font-bold font-mono text-slate-700 mt-1.5" id="alDetailLastMeasure">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h4 class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">Thông tin hạ tầng &amp; Lắp đặt</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+            <div>
+              <span class="text-slate-400 block mb-0.5">Tuyến chiếu sáng</span>
+              <a id="alDetailRouteLink" href="routes.html" class="font-bold text-primary hover:underline">—</a>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Tủ chiếu sáng</span>
+              <a id="alDetailCabinetLink" href="cabinets.html" class="font-bold text-primary hover:underline">—</a>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Khu vực quản lý</span>
+              <strong class="text-slate-800" id="alDetailArea">—</strong>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Loại bóng đèn</span>
+              <strong class="text-slate-800" id="alDetailType">—</strong>
+            </div>
+            <div class="sm:col-span-2">
+              <span class="text-slate-400 block mb-0.5">Vị trí lắp đặt</span>
+              <strong class="text-slate-800" id="alDetailLocation">—</strong>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Tọa độ bản đồ (Vĩ độ, Kinh độ)</span>
+              <strong class="font-mono text-slate-800" id="alDetailCoords">—</strong>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Mô tả / Ghi chú</span>
+              <span class="text-slate-700 font-medium" id="alDetailDesc">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5 sticky bottom-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <a id="btnAreaModalControlLamp" href="control.html" class="h-9 px-4 rounded-xl bg-primary text-white text-xs font-bold inline-flex items-center gap-1.5 hover:bg-primary-container shadow-sm transition">
+            <span class="material-symbols-outlined text-[16px]">tune</span>
+            <span>Điều khiển đèn</span>
+          </a>
+        </div>
+        <button type="button" id="btnCloseAreaLampModalFooter" class="h-9 px-4 rounded-xl bg-slate-200/80 text-slate-700 hover:bg-slate-200 text-xs font-semibold transition">Đóng</button>
+      </div>
+    </div>
+  </div>
+
   <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
-  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[1200] flex flex-col gap-2 pointer-events-none"></div>
 
   <script src="js/api-config.js"></script>
   <script src="js/area-detail.js"></script>

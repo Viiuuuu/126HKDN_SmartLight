@@ -1469,9 +1469,64 @@ if (document.readyState === 'loading') {
   });
 })();
 
+function getCabinetStateInfo(cab) {
+  const rawAct = cab?.trangThaiHoatDong ?? cab?.TrangThaiHoatDong;
+  const isOnline = Boolean(rawAct);
+  const rawGrid = cab?.nguonChinh ?? cab?.NguonChinh;
+  const gridOn = rawGrid === undefined || rawGrid === null ? true : Boolean(Number(rawGrid) !== 0 && rawGrid !== false);
+  const rawAux = Number(cab?.nguonPhu ?? cab?.NguonPhu ?? 0);
+  const auxState = gridOn ? 0 : (rawAux === 1 || rawAux === 2 ? rawAux : 1);
+  const canRunLoads = isOnline && gridOn && auxState === 0;
+  const code = `(${isOnline ? 1 : 0},${gridOn ? 1 : 0},${auxState})`;
+
+  let powerShort = 'Nguồn chính';
+  let powerDetail = 'Hoạt động bình thường bằng nguồn điện lưới';
+  let tone = 'normal';
+  const powerTone = (gridOn && auxState === 0) ? 'normal' : (auxState === 2 ? 'danger' : 'warning');
+
+  if (gridOn && auxState === 0) {
+    powerShort = 'Nguồn chính';
+  } else if (!gridOn && auxState === 1) {
+    powerShort = 'Nguồn phụ (Ắc quy)';
+  } else {
+    powerShort = 'Nguồn phụ (Ắc quy sắp cạn)';
+  }
+
+  if (isOnline && gridOn && auxState === 0) {
+    powerDetail = 'Tủ hoạt động bình thường bằng nguồn điện lưới (1,1,0)';
+    tone = 'normal';
+  } else if (isOnline && !gridOn && auxState === 1) {
+    powerDetail = 'Tủ mất điện lưới, đang duy trì bằng ắc quy (1,0,1)';
+    tone = 'warning';
+  } else if (isOnline && !gridOn && auxState === 2) {
+    powerDetail = 'Tủ đang chạy ắc quy nhưng sắp cạn (1,0,2)';
+    tone = 'danger';
+  } else if (!isOnline && gridOn) {
+    powerDetail = 'Tủ Offline khi nguồn điện lưới vẫn đang cấp — nghi hỏng thiết bị (0,1,0)';
+    tone = 'danger';
+  } else if (!isOnline && !gridOn && auxState === 1) {
+    powerDetail = 'Tủ Offline trong quá trình sử dụng ắc quy (0,0,1)';
+    tone = 'warning';
+  } else {
+    powerDetail = 'Tủ Offline sau cảnh báo ắc quy sắp cạn — nghi hết ắc quy (0,0,2)';
+    tone = 'danger';
+  }
+
+  return { isOnline, gridOn, auxState, canRunLoads, code, connText: isOnline ? 'Online' : 'Offline', powerShort, powerDetail, tone, powerTone };
+}
+
+function getLoadStatusInfo(rawStatus) {
+  const st = Number(rawStatus);
+  if (st === 1) return { code: 1, label: 'Hoạt động', tone: 'on' };
+  if (st === 2) return { code: 2, label: 'Sự cố', tone: 'fault' };
+  return { code: 0, label: 'Không hoạt động', tone: 'off' };
+}
+
 // Đưa ra phạm vi toàn cục window
 window.api = api;
 window.API_CONFIG = API_CONFIG;
+window.getCabinetStateInfo = getCabinetStateInfo;
+window.getLoadStatusInfo = getLoadStatusInfo;
 window.RBAC_ROLES = RBAC_ROLES;
 window.getCurrentRbacSession = getCurrentRbacSession;
 window.hasPermission = hasPermission;
@@ -1501,7 +1556,7 @@ async function syncSidebarAlertCount() {
       throw new TypeError('Dữ liệu cảnh báo từ máy chủ không hợp lệ.');
     }
 
-    const activeCount = alerts.filter(alert => Number(alert.trangThaiXuLy) !== 2).length;
+    const activeCount = alerts.filter(alert => Number(alert.trangThaiXuLy) !== 1).length;
     badges.forEach(badge => { badge.textContent = String(activeCount); });
   } catch (err) {
     console.error('[api-config] Lỗi đồng bộ số cảnh báo trên Sidebar:', err);

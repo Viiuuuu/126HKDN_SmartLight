@@ -27,7 +27,7 @@ public sealed class HesTcpClientWorker
 
     public bool IsConnected => _isConnected;
     public bool IsManualOffline => _manualOffline;
-    private string DeviceTag => $"{_engine.MaThietBi} ({_engine.MaTu})";
+    private string DeviceTag => $"{_engine.MaIMEI} ({_engine.MaTu})";
 
     public HesTcpClientWorker(
         CabinetSimulationEngine engine,
@@ -96,6 +96,67 @@ public sealed class HesTcpClientWorker
         }
     }
 
+    /// <summary>
+    /// Chuyển trực tiếp tủ sang 1 trong 6 trạng thái (Online/Offline, NguonChinh, NguonPhu) chỉ với 1 thao tác.
+    /// </summary>
+    public async Task ApplyCabinetStatePresetAsync(
+        bool targetOnline,
+        bool nguonChinh,
+        byte nguonPhu,
+        CancellationToken cancellationToken = default)
+    {
+        _engine.SetPowerSource(nguonChinh, nguonPhu);
+        var stateTuple = $"({(targetOnline ? 1 : 0)},{(nguonChinh ? 1 : 0)},{(nguonChinh ? 0 : (nguonPhu == 2 ? 2 : 1))})";
+
+        if (targetOnline)
+        {
+            if (_manualOffline || !_isConnected)
+            {
+                _manualOffline = false;
+                _log($"[PRESET -> {stateTuple}] [{DeviceTag}] Đang kết nối lại TCP và gửi trạng thái mới...");
+                var waited = 0;
+                while (!_isConnected && waited < 5000 && !cancellationToken.IsCancellationRequested)
+                {
+                    await DelayQuietlyAsync(TimeSpan.FromMilliseconds(100), cancellationToken);
+                    waited += 100;
+                }
+            }
+            else
+            {
+                await SendTelemetryNowAsync(cancellationToken);
+            }
+
+            _log($"[PRESET -> {stateTuple}] [{DeviceTag}] Đã chuyển hoàn tất.");
+            return;
+        }
+
+        // Mục tiêu là Offline (0,1,0) / (0,0,1) / (0,0,2):
+        // Đảm bảo HES nhận được 1 gói TELEMETRY mang (nguonChinh, nguonPhu) mới trước khi ngắt TCP.
+        if (_manualOffline || !_isConnected)
+        {
+            _manualOffline = false;
+            var waited = 0;
+            while (!_isConnected && waited < 5000 && !cancellationToken.IsCancellationRequested)
+            {
+                await DelayQuietlyAsync(TimeSpan.FromMilliseconds(100), cancellationToken);
+                waited += 100;
+            }
+        }
+        else
+        {
+            await SendTelemetryNowAsync(cancellationToken);
+        }
+
+        if (_isConnected)
+        {
+            await DelayQuietlyAsync(TimeSpan.FromMilliseconds(250), cancellationToken);
+        }
+
+        _manualOffline = true;
+        CancelActiveSession();
+        _log($"[PRESET -> {stateTuple}] [{DeviceTag}] Đã chốt nguồn lên HES và ngắt TCP sang Offline.");
+    }
+
     public async Task<bool> SendTelemetryNowAsync(CancellationToken cancellationToken = default)
     {
         if (!_isConnected || _activeWriter is null)
@@ -135,7 +196,7 @@ public sealed class HesTcpClientWorker
 
         var hello = _engine.CreateHelloMessage();
         await SendJsonLineAsync(hello, sessionCts.Token);
-        _log($"[HELLO -> HES] {hello.MaThietBi} ({hello.MaTu})");
+        _log($"[HELLO -> HES] {hello.MaIMEI} ({hello.MaTu})");
 
         // Gửi mẫu telemetry đầu tiên ngay khi bắt tay thành công để Web/HES có số liệu tức thì
         await SendTelemetryNowAsync(sessionCts.Token);

@@ -179,6 +179,10 @@
               <span class="material-symbols-outlined text-[18px]">refresh</span>
               <span>Làm mới</span>
             </button>
+            <button id="btnBulkDeleteRoutes" class="h-10 px-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 disabled:opacity-45 disabled:cursor-not-allowed transition-all flex items-center gap-1.5 shadow-sm text-xs font-bold" type="button" disabled>
+              <span class="material-symbols-outlined text-[18px]">delete_sweep</span>
+              <span id="bulkDeleteRoutesLabel">Xóa đã chọn</span>
+            </button>
             <button id="btnOpenAddRouteModal" class="h-10 px-4 rounded-xl bg-primary text-white hover:bg-primary-container transition-all flex items-center gap-1.5 shadow-sm text-xs font-bold" type="button">
               <span class="material-symbols-outlined text-[18px]">add</span>
               <span>Thêm tuyến</span>
@@ -248,9 +252,8 @@
             <select id="filterStatusSelect" class="h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700">
               <option value="all">Tất cả trạng thái</option>
               <option value="1">Hoạt động</option>
-              <option value="2">Đang tắt</option>
-              <option value="3">Sự cố</option>
-              <option value="0">Chưa xác định</option>
+              <option value="0">Không hoạt động</option>
+              <option value="2">Sự cố</option>
             </select>
           </div>
           <span class="text-xs text-slate-500 font-medium" id="routeCountLabel">Đang tải...</span>
@@ -262,6 +265,9 @@
             <table class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider text-[10.5px] border-b border-slate-200/70">
+                  <th id="thSelectAllRoutes" class="py-3.5 px-3 w-10 text-center">
+                    <input id="selectAllRoutesCheckbox" type="checkbox" class="w-4 h-4 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer" title="Chọn tất cả tuyến đang hiển thị" aria-label="Chọn tất cả tuyến">
+                  </th>
                   <th class="py-3.5 px-4">Mã tuyến</th>
                   <th class="py-3.5 px-4">Tên tuyến</th>
                   <th class="py-3.5 px-4">Thuộc tủ</th>
@@ -271,7 +277,6 @@
                   <th class="py-3.5 px-4 text-center">Mức DIM</th>
                   <th class="py-3.5 px-4 text-center">Số đèn</th>
                   <th class="py-3.5 px-4 text-center">Trạng thái</th>
-                  <th class="py-3.5 px-4 text-center w-28">Thao tác</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 text-slate-700" id="routesTableBody">
@@ -289,45 +294,48 @@
   <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
   <!-- Modal: Thêm / Sửa Tuyến chiếu sáng -->
-  <div id="modalRouteForm" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg">
-      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-        <h3 id="routeModalTitle" class="text-sm font-bold text-slate-900">Thêm tuyến chiếu sáng mới</h3>
+  <div id="modalRouteForm" class="fixed inset-0 z-[1100] bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg my-auto max-h-[90vh] overflow-y-auto">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white/95 backdrop-blur-sm z-10">
+        <div>
+          <h3 id="routeModalTitle" class="text-sm font-bold text-slate-900">Thêm tuyến chiếu sáng mới</h3>
+          <p id="routeModalSubtitle" class="text-[11px] text-slate-500 mt-0.5">Mã tuyến tự động tăng; tuyến mới tạo mặc định ở trạng thái chưa hoạt động.</p>
+        </div>
         <button id="btnCloseRouteModal" type="button" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition">✕</button>
       </div>
 
       <form id="formRoute" class="p-6 space-y-4">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1" for="routeCodeInput">Mã tuyến (tối đa 10 ký tự)</label>
-            <input id="routeCodeInput" type="text" required maxlength="10" placeholder="VD: TCS00006" class="w-full text-xs font-mono border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 focus:bg-white focus:border-primary focus:outline-none">
+            <label class="block text-xs font-semibold text-slate-700 mb-1" for="routeCodeInput">Mã tuyến <span class="text-slate-400 font-normal">(Tự động tăng)</span></label>
+            <input id="routeCodeInput" type="text" readonly maxlength="10" placeholder="Tự động tạo (VD: TCS00006)" class="w-full text-xs font-mono font-bold text-slate-600 border border-slate-200 rounded-xl px-3 py-2.5 bg-slate-100 cursor-not-allowed focus:outline-none">
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1" for="routeCabinetInput">Thuộc tủ chiếu sáng</label>
-            <select id="routeCabinetInput" required class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 focus:bg-white focus:border-primary focus:outline-none">
+            <label class="block text-xs font-semibold text-slate-700 mb-1" for="routeCabinetInput">Thuộc tủ chiếu sáng *</label>
+            <select id="routeCabinetInput" required class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 bg-slate-50 focus:bg-white focus:border-primary focus:outline-none">
               <option value="">Chọn tủ...</option>
             </select>
           </div>
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1" for="routeNameInput">Tên tuyến chiếu sáng</label>
-          <input id="routeNameInput" type="text" required maxlength="100" placeholder="VD: Tuyến Trần Phú A" class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:border-primary focus:outline-none">
+          <label class="block text-xs font-semibold text-slate-700 mb-1" for="routeNameInput">Tên tuyến chiếu sáng *</label>
+          <input id="routeNameInput" type="text" required maxlength="100" placeholder="VD: Tuyến Trần Phú A" class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 focus:border-primary focus:outline-none">
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1" for="routeLocationInput">Vị trí / Tuyến đường</label>
-          <input id="routeLocationInput" type="text" required maxlength="255" placeholder="VD: Đoạn đường Trần Phú" class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:border-primary focus:outline-none">
+          <label class="block text-xs font-semibold text-slate-700 mb-1" for="routeLocationInput">Vị trí / Tuyến đường *</label>
+          <input id="routeLocationInput" type="text" required maxlength="255" placeholder="VD: Đoạn đường Trần Phú" class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 focus:border-primary focus:outline-none">
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1" for="routeLengthInput">Chiều dài (m)</label>
-            <input id="routeLengthInput" type="number" min="1" placeholder="VD: 500" class="w-full text-xs font-mono border border-slate-200 rounded-xl px-3 py-2 focus:border-primary focus:outline-none">
+            <input id="routeLengthInput" type="number" min="1" placeholder="VD: 500" class="w-full text-xs font-mono border border-slate-200 rounded-xl px-3 py-2.5 focus:border-primary focus:outline-none">
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1" for="routeDescInput">Mô tả</label>
-            <input id="routeDescInput" type="text" maxlength="255" placeholder="Ghi chú..." class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:border-primary focus:outline-none">
+            <input id="routeDescInput" type="text" maxlength="255" placeholder="Ghi chú..." class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 focus:border-primary focus:outline-none">
           </div>
         </div>
 
@@ -339,7 +347,7 @@
     </div>
   </div>
 
-  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[1200] flex flex-col gap-2 pointer-events-none"></div>
 
   <script src="js/api-config.js"></script>
   <script src="js/routes.js"></script>

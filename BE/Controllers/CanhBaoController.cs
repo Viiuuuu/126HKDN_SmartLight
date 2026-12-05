@@ -92,12 +92,17 @@ public class CanhBaoController : ControllerBase
 
         if (dto.TrangThaiXuLy.HasValue)
         {
+            if (dto.TrangThaiXuLy.Value != 0 && dto.TrangThaiXuLy.Value != 1)
+            {
+                return BadRequest(new { message = "Trạng thái xử lý chỉ hỗ trợ 0 (Chưa xử lý) hoặc 1 (Đã xử lý)." });
+            }
+
             item.TrangThaiXuLy = dto.TrangThaiXuLy.Value;
-            if (item.TrangThaiXuLy == 2)
+            if (item.TrangThaiXuLy == 1)
             {
                 item.ThoiGianXuLy = DateTime.Now;
             }
-            else if (item.TrangThaiXuLy == 0)
+            else
             {
                 item.ThoiGianXuLy = null;
             }
@@ -106,11 +111,6 @@ public class CanhBaoController : ControllerBase
         if (dto.GhiChuXuLy != null)
         {
             item.GhiChuXuLy = dto.GhiChuXuLy;
-        }
-
-        if (!string.IsNullOrEmpty(dto.MaNguoiXuLy))
-        {
-            item.MaNguoiXuLy = dto.MaNguoiXuLy;
         }
 
         await _context.SaveChangesAsync();
@@ -122,5 +122,4 @@ public class CanhBaoUpdateDto
 {
     public byte? TrangThaiXuLy { get; set; }
     public string? GhiChuXuLy { get; set; }
-    public string? MaNguoiXuLy { get; set; }
 }

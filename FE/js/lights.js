@@ -33,14 +33,12 @@ function normalizeLight(item) {
   const status = typeof rawStatus === 'string'
     ? rawStatus
     : rawStatus === undefined || rawStatus === null
-      ? 'Chưa xác định'
+      ? 'Không hoạt động'
       : Number(rawStatus) === 1
         ? 'Hoạt động'
         : Number(rawStatus) === 2
-          ? 'Đang tắt'
-          : Number(rawStatus) === 3
-            ? 'Cảnh báo'
-            : 'Chưa xác định';
+          ? 'Sự cố'
+          : 'Không hoạt động';
 
   return {
     id: String(apiValue(item, 'maDen', 'MaDen') || ''),
@@ -112,7 +110,7 @@ function populateStatusFilter() {
   const select = document.getElementById('lightStatusFilter');
   if (!select) return;
   const currentValue = select.value;
-  const available = ['Hoạt động', 'Đang tắt', 'Cảnh báo', 'Chưa xác định'];
+  const available = ['Hoạt động', 'Không hoạt động', 'Sự cố'];
   select.replaceChildren();
   const allOption = document.createElement('option');
   allOption.value = 'all';

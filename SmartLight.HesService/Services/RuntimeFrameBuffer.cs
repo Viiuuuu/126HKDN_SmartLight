@@ -9,7 +9,7 @@ public sealed record HesFrameEntry(
     string Direction,
     string FrameType,
     string MaTu,
-    string MaThietBi,
+    string MaIMEI,
     string RemoteEndPoint,
     string Summary,
     string RawJson,
@@ -59,7 +59,7 @@ public sealed class RuntimeFrameBuffer
         string direction,
         string frameType,
         string maTu,
-        string maThietBi,
+        string maIMEI,
         string remoteEndPoint,
         string summary,
         string rawJson)
@@ -79,7 +79,7 @@ public sealed class RuntimeFrameBuffer
                 isTx ? "TX" : "RX",
                 frameType,
                 maTu,
-                maThietBi,
+                maIMEI,
                 remoteEndPoint,
                 summary,
                 rawJson,
@@ -146,7 +146,7 @@ public sealed class RuntimeFrameBuffer
             {
                 query = query.Where(f =>
                     string.Equals(f.MaTu, tuFilter, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(f.MaThietBi, tuFilter, StringComparison.OrdinalIgnoreCase));
+                    string.Equals(f.MaIMEI, tuFilter, StringComparison.OrdinalIgnoreCase));
             }
 
             return query.TakeLast(limit).Reverse().ToList();

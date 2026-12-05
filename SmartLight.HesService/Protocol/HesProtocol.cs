@@ -37,7 +37,7 @@ public sealed class HesEnvelope
 public sealed class HelloMessage
 {
     public string Type { get; set; } = HesMessageTypes.Hello;
-    public string MaThietBi { get; set; } = string.Empty;
+    public string MaIMEI { get; set; } = string.Empty;
     public string MaTu { get; set; } = string.Empty;
     public DateTime Timestamp { get; set; }
 }
@@ -45,7 +45,7 @@ public sealed class HelloMessage
 public sealed class HeartbeatMessage
 {
     public string Type { get; set; } = HesMessageTypes.Heartbeat;
-    public string MaThietBi { get; set; } = string.Empty;
+    public string MaIMEI { get; set; } = string.Empty;
     public DateTime Timestamp { get; set; }
 }
 
@@ -57,6 +57,8 @@ public sealed class CommandMessage
     public string TargetCode { get; set; } = string.Empty;
     public string HanhDong { get; set; } = string.Empty;
     public byte? MucSang { get; set; }
+    public string? RouteCode { get; set; }
+    public decimal? RatedPower { get; set; }
     public DateTime Timestamp { get; set; }
 }
 
@@ -64,7 +66,7 @@ public sealed class AckMessage
 {
     public string Type { get; set; } = HesMessageTypes.Ack;
     public long MaLenh { get; set; }
-    public string MaThietBi { get; set; } = string.Empty;
+    public string MaIMEI { get; set; } = string.Empty;
     public bool Success { get; set; }
     public string Message { get; set; } = string.Empty;
     public DateTime Timestamp { get; set; }
@@ -73,7 +75,7 @@ public sealed class AckMessage
 public sealed class TelemetryMessage
 {
     public string Type { get; set; } = HesMessageTypes.Telemetry;
-    public string MaThietBi { get; set; } = string.Empty;
+    public string MaIMEI { get; set; } = string.Empty;
     public string MaTu { get; set; } = string.Empty;
     public DateTime ThoiGianDo { get; set; }
     public TuTelemetryDto? Tu { get; set; }
@@ -83,7 +85,8 @@ public sealed class TelemetryMessage
 
 public sealed class TuTelemetryDto
 {
-    public string TrangThaiNguon { get; set; } = "ON";
+    public bool NguonChinh { get; set; } = true;
+    public byte NguonPhu { get; set; }
     public decimal DienApPha1 { get; set; }
     public decimal DienApPha2 { get; set; }
     public decimal DienApPha3 { get; set; }
@@ -104,6 +107,7 @@ public sealed class TuyenTelemetryDto
 public sealed class DenTelemetryDto
 {
     public string MaDen { get; set; } = string.Empty;
+    public string? MaIMEI { get; set; }
     public decimal DienAp { get; set; }
     public decimal DongDien { get; set; }
     public decimal CongSuatThucTe { get; set; }

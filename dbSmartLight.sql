@@ -9,6 +9,8 @@ GO
 
 CREATE DATABASE dbSmartLight
 GO
+ALTER DATABASE dbSmartLight SET READ_COMMITTED_SNAPSHOT ON;
+GO
 USE dbSmartLight
 GO
 -- ============================================================
@@ -32,18 +34,23 @@ CREATE TABLE TuChieuSang (
     diaChi NVARCHAR(255) NOT NULL,
     viDo DECIMAL(10,7) CHECK (viDo BETWEEN -90 AND 90),
     kinhDo DECIMAL(10,7) CHECK (kinhDo BETWEEN -180 AND 180),
-    trangThaiKetNoi BIT NOT NULL DEFAULT 0,  -- 0: Offline, 1: Online
-    trangThaiNguon VARCHAR(20) NOT NULL DEFAULT 'UNKNOWN'
-        CHECK (trangThaiNguon IN ('ON', 'OFF', 'UNKNOWN')),
+    trangThaiHoatDong BIT NOT NULL DEFAULT 0, -- 0: Offline, 1: Online
+    nguonChinh BIT NOT NULL DEFAULT 1,        -- 0: Mat dien luoi, 1: Dang cap dien luoi
+    nguonPhu TINYINT NOT NULL DEFAULT 0
+        CHECK (nguonPhu IN (0,1,2)),          -- 0: Khong hoat dong, 1: Dang hoat dong, 2: Sap can
     lanKetNoiCuoi DATETIME,
     cheDoVanHanh TINYINT NOT NULL DEFAULT 0
         CHECK (cheDoVanHanh IN (0,1,2)), -- 0: Chua xac dinh, 1: Thu cong, 2: Tu dong
-    maThietBi VARCHAR(50),             -- Dinh danh thiet bi that / simulator, neu co
+    maIMEI VARCHAR(50),                -- Ma IMEI thiet bi that / simulator, neu co
     moTa NVARCHAR(255),
     daXoa BIT NOT NULL DEFAULT 0,
     ngayTao DATETIME NOT NULL DEFAULT GETDATE(),
     ngayCapNhat DATETIME,
     maKhuVuc CHAR(5) NOT NULL FOREIGN KEY REFERENCES KhuVuc(maKhuVuc),
+    CONSTRAINT CK_Tu_BoNguon CHECK (
+        (nguonChinh = 1 AND nguonPhu = 0)
+        OR (nguonChinh = 0 AND nguonPhu IN (1,2))
+    ),
     CONSTRAINT CK_Tu_ToaDo CHECK (
         (viDo IS NULL AND kinhDo IS NULL)
         OR (viDo IS NOT NULL AND kinhDo IS NOT NULL)
@@ -52,8 +59,8 @@ CREATE TABLE TuChieuSang (
     CONSTRAINT CK_Tu_DiaChi CHECK (LEN(LTRIM(RTRIM(diaChi))) > 0)
 );
 GO
-CREATE UNIQUE INDEX UX_Tu_MaThietBi ON TuChieuSang(maThietBi)
-WHERE maThietBi IS NOT NULL;
+CREATE UNIQUE INDEX UX_Tu_MaIMEI ON TuChieuSang(maIMEI)
+WHERE maIMEI IS NOT NULL;
 GO
 
 -- 3. Du lieu giam sat tu: moi ban ghi la mot lan do
@@ -81,7 +88,7 @@ CREATE TABLE TuyenChieuSang (
     tenTuyen NVARCHAR(100) NOT NULL,
     viTri NVARCHAR(255) NOT NULL,
     trangThaiHoatDong TINYINT NOT NULL DEFAULT 0
-        CHECK (trangThaiHoatDong IN (0,1,2,3)), -- 0: Chua XD, 1: Hoat dong, 2: Dung, 3: Su co
+        CHECK (trangThaiHoatDong IN (0,1,2)), -- 0: Khong hoat dong, 1: Hoat dong, 2: Su co
     moTa NVARCHAR(255),
     chieuDai INT CHECK (chieuDai > 0),   -- met; de NULL neu chua co
     hinhDangGeoJson NVARCHAR(MAX), -- GeoJSON LineString, coordinates [kinhDo, viDo]
@@ -111,7 +118,8 @@ CREATE TABLE DiemDen (
     lanDoCuoi DATETIME,
     doSang TINYINT CHECK (doSang BETWEEN 0 AND 100),
     trangThaiHoatDong TINYINT NOT NULL DEFAULT 0
-        CHECK (trangThaiHoatDong IN (0,1,2,3)), -- 0: Chua XD, 1: Bat, 2: Tat, 3: Su co
+        CHECK (trangThaiHoatDong IN (0,1,2)), -- 0: Khong hoat dong, 1: Hoat dong, 2: Su co
+    maIMEI VARCHAR(50),                -- Ma IMEI thiet bi den that / simulator, neu co
     moTa NVARCHAR(255),
     daXoa BIT NOT NULL DEFAULT 0,
     ngayTao DATETIME NOT NULL DEFAULT GETDATE(),
@@ -124,6 +132,10 @@ CREATE TABLE DiemDen (
     CONSTRAINT CK_DiemDen_Ten CHECK (LEN(LTRIM(RTRIM(tenDen))) > 0),
     CONSTRAINT CK_DiemDen_ViTri CHECK (LEN(LTRIM(RTRIM(viTri))) > 0)
 );
+GO
+CREATE UNIQUE INDEX UX_DiemDen_MaIMEI ON DiemDen(maIMEI)
+WHERE maIMEI IS NOT NULL;
+GO
 
 -- 6. Vai tro
 CREATE TABLE VaiTro (
@@ -287,9 +299,9 @@ CREATE TABLE CauHinhCanhBao (
     maCauHinh INT IDENTITY(1,1) PRIMARY KEY,
     tenCanhBao NVARCHAR(100) NOT NULL,
     loaiCanhBao VARCHAR(30) NOT NULL
-        CHECK (loaiCanhBao IN ('MAT_KET_NOI', 'KHONG_PHAN_HOI', 'QUA_NHIET')),
+        CHECK (loaiCanhBao IN ('MAT_KET_NOI', 'KHONG_PHAN_HOI', 'QUA_NHIET', 'MAT_DIEN_LUOI', 'AC_QUY_SAP_CAN', 'SUT_AP')),
     nguongGiaTri DECIMAL(10,2) CHECK (nguongGiaTri > 0),
-    -- MAT_KET_NOI/KHONG_PHAN_HOI: so giay; QUA_NHIET: do C
+    -- MAT_KET_NOI/KHONG_PHAN_HOI: so giay; QUA_NHIET: do C; SUT_AP: dien ap toi thieu (V)
     mucDo TINYINT NOT NULL DEFAULT 1 CHECK (mucDo IN (1,2,3)),
     dangBat BIT NOT NULL DEFAULT 1,--ĐANG BẬT
     ngayTao DATETIME NOT NULL DEFAULT GETDATE(),
@@ -307,11 +319,10 @@ CREATE TABLE CanhBao (
     noiDung NVARCHAR(255) NOT NULL,
     mucDo TINYINT NOT NULL DEFAULT 1 CHECK (mucDo IN (1,2,3)),
     trangThaiXuLy TINYINT NOT NULL DEFAULT 0
-        CHECK (trangThaiXuLy IN (0,1,2)), -- 0: Moi, 1: Dang xu ly, 2: Da xu ly
+        CHECK (trangThaiXuLy IN (0,1)), -- 0: Chua xu ly, 1: Da xu ly
     thoiGianPhatSinh DATETIME NOT NULL DEFAULT GETDATE(),
     thoiGianXuLy DATETIME,
     ghiChuXuLy NVARCHAR(255),
-    maNguoiXuLy CHAR(6) FOREIGN KEY REFERENCES NguoiDung(maNguoiDung),
     CONSTRAINT CK_CanhBao_DoiTuong CHECK (
         (CASE WHEN maTu IS NULL THEN 0 ELSE 1 END) +
         (CASE WHEN maTuyen IS NULL THEN 0 ELSE 1 END) +
@@ -354,18 +365,18 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM KhuVuc k WHERE k.maKhuVuc=v.ma);
 
 -- 2. TU CHIEU SANG: toa do MINH HOA GAN DUNG, khong phai so lieu lap dat thuc
--- Ban dau khi chua chay gia lap: ketNoi=0 (Offline), nguon='UNKNOWN', lanKetNoiCuoi=NULL, cheDo=0 (Chua xac dinh)
+-- Ban dau khi chua chay gia lap: trangThaiHoatDong=0 (Offline), nguonChinh=1 (Dien luoi), nguonPhu=0 (Khong hoat dong), lanKetNoiCuoi=NULL
 INSERT INTO TuChieuSang
-(maTu,tenTu,diaChi,viDo,kinhDo,trangThaiKetNoi,trangThaiNguon,
- lanKetNoiCuoi,cheDoVanHanh,maThietBi,moTa,maKhuVuc)
-SELECT v.ma,v.ten,v.diaChi,v.viDo,v.kinhDo,0,'UNKNOWN',
-       NULL,0,v.thietBi,N'Tủ mô phỏng phục vụ đồ án SmartLight',v.khu
+(maTu,tenTu,diaChi,viDo,kinhDo,trangThaiHoatDong,nguonChinh,nguonPhu,
+ lanKetNoiCuoi,cheDoVanHanh,maIMEI,moTa,maKhuVuc)
+SELECT v.ma,v.ten,v.diaChi,v.viDo,v.kinhDo,0,1,0,
+       NULL,0,v.imei,N'Tủ mô phỏng phục vụ đồ án SmartLight',v.khu
 FROM (VALUES
  ('TC00001',N'Tủ Bạch Đằng 01',N'Đường Bạch Đằng, phường Hải Châu, Đà Nẵng',CAST(16.0673294 AS DECIMAL(10,7)),CAST(108.2248996 AS DECIMAL(10,7)),'SIM-TU-001','KV001'),
  ('TC00002',N'Tủ 2 Tháng 9 01',N'Đường 2 Tháng 9, phường Hòa Cường, Đà Nẵng',CAST(16.0423409 AS DECIMAL(10,7)),CAST(108.2231117 AS DECIMAL(10,7)),'SIM-TU-002','KV002'),
  ('TC00003',N'Tủ Điện Biên Phủ 01',N'Đường Điện Biên Phủ, phường Thanh Khê, Đà Nẵng',CAST(16.0657024 AS DECIMAL(10,7)),CAST(108.1937988 AS DECIMAL(10,7)),'SIM-TU-003','KV003'),
  ('TC00004',N'Tủ Võ Nguyên Giáp 01',N'Đường Võ Nguyên Giáp, phường An Hải, Đà Nẵng',CAST(16.0680336 AS DECIMAL(10,7)),CAST(108.2451573 AS DECIMAL(10,7)),'SIM-TU-004','KV004')
-) v(ma,ten,diaChi,viDo,kinhDo,thietBi,khu)
+) v(ma,ten,diaChi,viDo,kinhDo,imei,khu)
 WHERE NOT EXISTS (SELECT 1 FROM TuChieuSang t WHERE t.maTu=v.ma);
 
 -- 3. TUYEN CHIEU SANG: moi tu co the quan ly nhieu tuyen
@@ -386,19 +397,19 @@ WHERE NOT EXISTS (SELECT 1 FROM TuyenChieuSang t WHERE t.maTuyen=v.ma);
 -- Ban dau khi chua chay gia lap: trangThaiHoatDong=0 (Chua xac dinh), doSang=0, cac thong so dien/nhiet/lanDoCuoi deu bang 0 hoac NULL
 INSERT INTO DiemDen
 (maDen,tenDen,loaiBongDen,viTri,viDo,kinhDo,congSuat,
- dienAp,dongDien,congSuatThucTe,nhietDoLed,lanDoCuoi,doSang,trangThaiHoatDong,maTuyen)
+ dienAp,dongDien,congSuatThucTe,nhietDoLed,lanDoCuoi,doSang,trangThaiHoatDong,maIMEI,maTuyen)
 SELECT v.ma,v.ten,N'LED',v.viTri,v.viDo,v.kinhDo,v.cs,
- 0.00, 0.000, 0.00, 0.00, NULL, 0, 0, v.maTuyen
+ 0.00, 0.000, 0.00, 0.00, NULL, 0, 0, v.imei, v.maTuyen
 FROM (VALUES
- ('DEN00001',N'Đèn Bạch Đằng 01',N'Đường Bạch Đằng',CAST(16.0673294 AS DECIMAL(10,7)),CAST(108.2248996 AS DECIMAL(10,7)),120.00,'TCS00001'),
- ('DEN00002',N'Đèn Bạch Đằng 02',N'Đường Bạch Đằng',CAST(16.0678195 AS DECIMAL(10,7)),CAST(108.2249275 AS DECIMAL(10,7)),120.00,'TCS00001'),
- ('DEN00003',N'Đèn Bạch Đằng 03',N'Đường Bạch Đằng',CAST(16.0685044 AS DECIMAL(10,7)),CAST(108.2249690 AS DECIMAL(10,7)),100.00,'TCS00002'),
- ('DEN00004',N'Đèn 2 Tháng 9 01',N'Đường 2 Tháng 9',CAST(16.0423409 AS DECIMAL(10,7)),CAST(108.2231117 AS DECIMAL(10,7)),150.00,'TCS00003'),
- ('DEN00005',N'Đèn 2 Tháng 9 02',N'Đường 2 Tháng 9',CAST(16.0436751 AS DECIMAL(10,7)),CAST(108.2229448 AS DECIMAL(10,7)),150.00,'TCS00003'),
- ('DEN00006',N'Đèn Điện Biên Phủ 01',N'Đường Điện Biên Phủ',CAST(16.0657024 AS DECIMAL(10,7)),CAST(108.1937988 AS DECIMAL(10,7)),100.00,'TCS00004'),
- ('DEN00007',N'Đèn Võ Nguyên Giáp 01',N'Đường Võ Nguyên Giáp',CAST(16.0680336 AS DECIMAL(10,7)),CAST(108.2451573 AS DECIMAL(10,7)),120.00,'TCS00005'),
- ('DEN00008',N'Đèn Võ Nguyên Giáp 02',N'Đường Võ Nguyên Giáp',CAST(16.0686305 AS DECIMAL(10,7)),CAST(108.2451365 AS DECIMAL(10,7)),120.00,'TCS00005')
-) v(ma,ten,viTri,viDo,kinhDo,cs,maTuyen)
+ ('DEN00001',N'Đèn Bạch Đằng 01',N'Đường Bạch Đằng',CAST(16.0673294 AS DECIMAL(10,7)),CAST(108.2248996 AS DECIMAL(10,7)),120.00,'SIM-DEN-001','TCS00001'),
+ ('DEN00002',N'Đèn Bạch Đằng 02',N'Đường Bạch Đằng',CAST(16.0678195 AS DECIMAL(10,7)),CAST(108.2249275 AS DECIMAL(10,7)),120.00,'SIM-DEN-002','TCS00001'),
+ ('DEN00003',N'Đèn Bạch Đằng 03',N'Đường Bạch Đằng',CAST(16.0685044 AS DECIMAL(10,7)),CAST(108.2249690 AS DECIMAL(10,7)),100.00,'SIM-DEN-003','TCS00002'),
+ ('DEN00004',N'Đèn 2 Tháng 9 01',N'Đường 2 Tháng 9',CAST(16.0423409 AS DECIMAL(10,7)),CAST(108.2231117 AS DECIMAL(10,7)),150.00,'SIM-DEN-004','TCS00003'),
+ ('DEN00005',N'Đèn 2 Tháng 9 02',N'Đường 2 Tháng 9',CAST(16.0436751 AS DECIMAL(10,7)),CAST(108.2229448 AS DECIMAL(10,7)),150.00,'SIM-DEN-005','TCS00003'),
+ ('DEN00006',N'Đèn Điện Biên Phủ 01',N'Đường Điện Biên Phủ',CAST(16.0657024 AS DECIMAL(10,7)),CAST(108.1937988 AS DECIMAL(10,7)),100.00,'SIM-DEN-006','TCS00004'),
+ ('DEN00007',N'Đèn Võ Nguyên Giáp 01',N'Đường Võ Nguyên Giáp',CAST(16.0680336 AS DECIMAL(10,7)),CAST(108.2451573 AS DECIMAL(10,7)),120.00,'SIM-DEN-007','TCS00005'),
+ ('DEN00008',N'Đèn Võ Nguyên Giáp 02',N'Đường Võ Nguyên Giáp',CAST(16.0686305 AS DECIMAL(10,7)),CAST(108.2451365 AS DECIMAL(10,7)),120.00,'SIM-DEN-008','TCS00005')
+) v(ma,ten,viTri,viDo,kinhDo,cs,imei,maTuyen)
 WHERE NOT EXISTS (SELECT 1 FROM DiemDen d WHERE d.maDen=v.ma);
 
 -- 5. VAI TRO
@@ -454,7 +465,7 @@ SELECT v.ma,v.tenDangNhap,@Hash,v.hoTen,CONVERT(DATE,v.ngaySinh),v.email,v.sdt,r
 FROM (VALUES
  ('ND0001','admin_demo',N'QTV Demo','2000-01-01','admin.demo@smartlight.example','0900000001',N'Quản trị viên',NULL),
  ('ND0002','vanhanh_demo',N'NVVH Demo','2001-02-15','vanhanh.demo@smartlight.example','0900000002',N'Nhân viên vận hành','KV001'),
- ('ND0003','kythuat_demo',N'NVKT Demo','2001-06-20','kythuat.demo@smartlight.example','0900000003',N'Nhân viên kỹ thuật','KV002')
+ ('ND0003','kythuat_demo',N'NVKT Demo','2001-06-20','kythuat.demo@smartlight.example','0900000003',N'Nhân viên kỹ thuật','KV001')
 ) v(ma,tenDangNhap,hoTen,ngaySinh,email,sdt,tenVaiTro,maKhuVuc)
 JOIN VaiTro r ON r.tenVaiTro=v.tenVaiTro
 WHERE NOT EXISTS (SELECT 1 FROM NguoiDung u WHERE u.maNguoiDung=v.ma OR u.tenDangNhap=v.tenDangNhap);
@@ -468,7 +479,10 @@ SELECT v.ten,v.loai,v.nguong,v.mucDo,1
 FROM (VALUES
  (N'Mất kết nối tủ trên 5 phút','MAT_KET_NOI',300.00,2),
  (N'Thiết bị không phản hồi sau 30 giây','KHONG_PHAN_HOI',30.00,2),
- (N'Nhiệt độ LED vượt 75 độ C','QUA_NHIET',75.00,3)
+ (N'Nhiệt độ LED vượt 75 độ C','QUA_NHIET',75.00,3),
+ (N'Mất điện lưới - Tủ chuyển sang ắc quy','MAT_DIEN_LUOI',1.00,2),
+ (N'Ắc quy dự phòng của tủ sắp cạn','AC_QUY_SAP_CAN',1.00,3),
+ (N'Điện áp cấp cho tủ xuống thấp dưới 185V (Sụt áp)','SUT_AP',185.00,2)
 ) v(ten,loai,nguong,mucDo)
 WHERE NOT EXISTS (SELECT 1 FROM CauHinhCanhBao c WHERE c.tenCanhBao=v.ten);
 
@@ -500,6 +514,7 @@ SELECT * FROM NguoiDung
 SELECT * FROM LichVanHanh
 SELECT * FROM ChiTietLichVanHanh
 SELECT * FROM CanhBao
+select * from CauHinhCanhBao
 select * from PhienDangNhap
 select * from DuLieuGiamSatDen
 select * from DuLieuGiamSatTu

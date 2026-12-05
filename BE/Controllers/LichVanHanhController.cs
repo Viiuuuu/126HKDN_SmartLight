@@ -185,10 +185,9 @@ public class LichVanHanhController : ControllerBase
             return "Lịch phải áp dụng cho đúng một tủ, tuyến hoặc điểm đèn.";
         }
 
-        if (request.MaTu is not null &&
-            !await _context.TuChieuSang.AnyAsync(item => item.MaTu == request.MaTu && !item.DaXoa))
+        if (request.MaTu is not null)
         {
-            return $"Không tìm thấy tủ chiếu sáng '{request.MaTu}'.";
+            return "Tủ chiếu sáng vận hành liên tục 24/7; chỉ được phép gán lịch vận hành cho Tuyến chiếu sáng hoặc Điểm đèn.";
         }
 
         if (request.MaTuyen is not null &&

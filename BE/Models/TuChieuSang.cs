@@ -26,12 +26,14 @@ public class TuChieuSang
     [Column("kinhDo", TypeName = "decimal(10,7)")]
     public decimal? KinhDo { get; set; }
 
-    [Column("trangThaiKetNoi")]
-    public bool TrangThaiKetNoi { get; set; } = false;
+    [Column("trangThaiHoatDong")]
+    public bool TrangThaiHoatDong { get; set; } = false;
 
-    [MaxLength(20)]
-    [Column("trangThaiNguon")]
-    public string TrangThaiNguon { get; set; } = "UNKNOWN";
+    [Column("nguonChinh")]
+    public bool NguonChinh { get; set; } = true;
+
+    [Column("nguonPhu")]
+    public byte NguonPhu { get; set; } = 0;
 
     [Column("lanKetNoiCuoi")]
     public DateTime? LanKetNoiCuoi { get; set; }
@@ -40,8 +42,8 @@ public class TuChieuSang
     public byte CheDoVanHanh { get; set; } = 0;
 
     [MaxLength(50)]
-    [Column("maThietBi")]
-    public string? MaThietBi { get; set; }
+    [Column("maIMEI")]
+    public string? MaIMEI { get; set; }
 
     [MaxLength(255)]
     [Column("moTa")]

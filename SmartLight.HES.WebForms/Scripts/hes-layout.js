@@ -1,4 +1,4 @@
-﻿/**
+/**
  * SmartLight HES SCADA Edition - Layout & Dashboard Interactions
  */
 
@@ -18,9 +18,9 @@
      */
     function initSidebarToggle() {
         var sidebar = document.getElementById('hesSidebar');
-        var toggleBtn = document.getElementById('hesSidebarToggle');
+        var toggleBtns = document.querySelectorAll('.js-hes-sidebar-toggle');
 
-        if (!sidebar || !toggleBtn) return;
+        if (!sidebar || !toggleBtns.length) return;
 
         // Restore saved preference
         var isCollapsed = localStorage.getItem('hes_sidebar_collapsed') === 'true';
@@ -28,10 +28,12 @@
             sidebar.classList.add('collapsed');
         }
 
-        toggleBtn.addEventListener('click', function (e) {
-            e.preventDefault();
-            sidebar.classList.toggle('collapsed');
-            localStorage.setItem('hes_sidebar_collapsed', sidebar.classList.contains('collapsed'));
+        Array.prototype.forEach.call(toggleBtns, function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.preventDefault();
+                sidebar.classList.toggle('collapsed');
+                localStorage.setItem('hes_sidebar_collapsed', sidebar.classList.contains('collapsed'));
+            });
         });
     }
 

@@ -356,6 +356,10 @@
               <span class="material-symbols-outlined text-[16px]">tune</span>
               <span>Điều khiển SCADA</span>
             </a>
+            <button id="btnReplaceCabImei" class="h-9 px-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 transition flex items-center gap-1.5 text-xs font-bold shadow-sm" type="button">
+              <span class="material-symbols-outlined text-[16px]">swap_horiz</span>
+              <span>Đổi IMEI</span>
+            </button>
             <button id="btnEditCabinet" class="h-9 px-3.5 rounded-xl bg-primary text-white hover:bg-primary-container transition flex items-center gap-1.5 text-xs font-bold shadow-sm" type="button">
               <span class="material-symbols-outlined text-[16px]">edit</span>
               <span>Sửa thông tin</span>
@@ -480,6 +484,7 @@
               <thead>
                 <tr class="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider text-[10.5px] border-b border-slate-200/70">
                   <th class="py-3 px-4">Mã đèn</th>
+                  <th class="py-3 px-4">Mã IMEI</th>
                   <th class="py-3 px-4">Tên điểm đèn</th>
                   <th class="py-3 px-4">Thuộc tuyến</th>
                   <th class="py-3 px-4 text-center">Công suất</th>
@@ -489,7 +494,7 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 text-slate-700" id="cabinetLampsTableBody">
-                <tr><td colspan="7" class="py-8 text-center text-slate-400">Đang tải danh sách điểm đèn...</td></tr>
+                <tr><td colspan="8" class="py-8 text-center text-slate-400">Đang tải danh sách điểm đèn...</td></tr>
               </tbody>
             </table>
           </div>
@@ -524,9 +529,102 @@
     </div>
   </div>
 
+  <!-- Modal: Chi tiết Điểm đèn thuộc tủ -->
+  <div id="modalCabLampDetail" class="fixed inset-0 z-[1100] bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl my-auto max-h-[90vh] overflow-y-auto">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-3 sticky top-0 bg-white/95 backdrop-blur-sm z-10">
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-lg bg-blue-50 text-primary border border-blue-200 font-mono text-xs font-bold" id="clDetailCode">—</span>
+            <span class="px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-mono text-xs font-semibold" id="clDetailImei">IMEI: —</span>
+            <span id="clDetailStatusBadge"></span>
+          </div>
+          <h3 class="text-base font-extrabold text-slate-900" id="clDetailTitle">—</h3>
+        </div>
+        <button type="button" id="btnCloseCabLampModal" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition shrink-0" aria-label="Đóng">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs">
+        <div>
+          <h4 class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">Thông số vận hành hiện tại</h4>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div class="p-3 rounded-xl bg-blue-50/50 border border-blue-100">
+              <div class="text-slate-500 font-medium">Độ sáng</div>
+              <div class="text-lg font-extrabold font-mono text-primary mt-0.5" id="clDetailDim">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Điện áp</div>
+              <div class="text-lg font-extrabold font-mono text-slate-900 mt-0.5" id="clDetailVoltage">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Dòng điện</div>
+              <div class="text-lg font-extrabold font-mono text-slate-900 mt-0.5" id="clDetailCurrent">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Công suất thực / ĐM</div>
+              <div class="text-base font-extrabold font-mono text-slate-900 mt-1" id="clDetailPower">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Nhiệt độ LED</div>
+              <div class="text-base font-extrabold font-mono text-slate-900 mt-1" id="clDetailTemp">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-slate-500 font-medium">Đo gần nhất</div>
+              <div class="text-xs font-bold font-mono text-slate-700 mt-1.5" id="clDetailLastMeasure">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h4 class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">Thông tin hạ tầng &amp; Lắp đặt</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+            <div>
+              <span class="text-slate-400 block mb-0.5">Tuyến chiếu sáng</span>
+              <a id="clDetailRouteLink" href="routes.html" class="font-bold text-primary hover:underline">—</a>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Tủ chiếu sáng</span>
+              <strong class="text-slate-800" id="clDetailCabinet">—</strong>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Khu vực quản lý</span>
+              <a id="clDetailAreaLink" href="areas.html" class="font-bold text-primary hover:underline">—</a>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Loại bóng đèn</span>
+              <strong class="text-slate-800" id="clDetailType">—</strong>
+            </div>
+            <div class="sm:col-span-2">
+              <span class="text-slate-400 block mb-0.5">Vị trí lắp đặt</span>
+              <strong class="text-slate-800" id="clDetailLocation">—</strong>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Tọa độ bản đồ (Vĩ độ, Kinh độ)</span>
+              <strong class="font-mono text-slate-800" id="clDetailCoords">—</strong>
+            </div>
+            <div>
+              <span class="text-slate-400 block mb-0.5">Mô tả / Ghi chú</span>
+              <span class="text-slate-700 font-medium" id="clDetailDesc">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5 sticky bottom-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <a id="btnCabModalControlLamp" href="control.html" class="h-9 px-4 rounded-xl bg-primary text-white text-xs font-bold inline-flex items-center gap-1.5 hover:bg-primary-container shadow-sm transition">
+            <span class="material-symbols-outlined text-[16px]">tune</span>
+            <span>Điều khiển đèn</span>
+          </a>
+        </div>
+        <button type="button" id="btnCloseCabLampModalFooter" class="h-9 px-4 rounded-xl bg-slate-200/80 text-slate-700 hover:bg-slate-200 text-xs font-semibold transition">Đóng</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Sửa thông tin tủ -->
-  <div id="modalEdit" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+  <div id="modalEdit" class="fixed inset-0 z-[1100] bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full my-auto max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
         <h3 class="text-sm font-bold text-slate-900" id="editCabModalTitle">Chỉnh sửa thông tin tủ</h3>
         <button type="button" id="btnCloseEditCabModal" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">✕</button>
@@ -552,7 +650,7 @@
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block font-semibold text-slate-700 mb-1" for="editCabinetDeviceId">Mã thiết bị (Gateway)</label>
+            <label class="block font-semibold text-slate-700 mb-1" for="editCabinetDeviceId">Mã IMEI thiết bị</label>
             <input type="text" id="editCabinetDeviceId" maxlength="50" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono text-slate-800">
           </div>
           <div>
@@ -572,8 +670,40 @@
     </div>
   </div>
 
+  <!-- Modal: Thay thiết bị / Đổi IMEI tủ -->
+  <div id="modalReplaceCabImei" class="fixed inset-0 z-[1100] bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-md w-full my-auto max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Thay thiết bị tủ (Đổi mã IMEI)</h3>
+        <button type="button" id="btnCloseReplaceCabModal" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">✕</button>
+      </div>
+      <form id="formReplaceCabImei" class="p-6 space-y-4 text-xs">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+          <div class="text-slate-500">IMEI hiện tại của tủ <strong id="replaceCabCodeLabel" class="font-mono text-slate-800">—</strong>:</div>
+          <div id="replaceCabOldImei" class="font-mono font-bold text-slate-700">—</div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1" for="replaceCabNewImei">Mã IMEI mới *</label>
+          <input type="text" id="replaceCabNewImei" required maxlength="50" placeholder="VD: SIM-TU-005 hoặc 860123..." class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono text-slate-800 focus:border-primary focus:outline-none">
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1" for="replaceCabNote">Lý do / Ghi chú thay thế</label>
+          <input type="text" id="replaceCabNote" maxlength="200" placeholder="VD: Hư bộ RTU cũ, lắp thiết bị mới..." class="w-full px-3 py-2 border border-slate-200 rounded-xl text-slate-800 focus:border-primary focus:outline-none">
+        </div>
+        <label class="flex items-center gap-2 text-slate-600">
+          <input type="checkbox" id="replaceCabResetState" checked class="rounded border-slate-300 text-primary">
+          <span>Đặt lại trạng thái kết nối tủ chờ thiết bị mới bắt tay</span>
+        </label>
+        <div class="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
+          <button type="button" id="btnCancelReplaceCabModal" class="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl font-semibold">Hủy</button>
+          <button type="submit" id="btnConfirmReplaceCabImei" class="px-5 py-2 bg-primary hover:bg-primary-container text-white font-bold rounded-xl shadow-sm">Xác nhận đổi IMEI</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
-  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[1200] flex flex-col gap-2 pointer-events-none"></div>
 
   <script src="js/api-config.js"></script>
   <script src="js/cabinets-detail.js"></script>

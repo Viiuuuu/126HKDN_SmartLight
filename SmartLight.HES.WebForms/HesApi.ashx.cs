@@ -45,7 +45,12 @@ namespace SmartLight.HES.WebForms
                         break;
 
                     case "overview":
-                        result = repo.GetOverviewData(context.Request.QueryString["keyword"]);
+                        int.TryParse(context.Request.QueryString["alertPage"], out var ovAlertPage);
+                        int.TryParse(context.Request.QueryString["alertPageSize"], out var ovAlertPageSize);
+                        result = repo.GetOverviewData(
+                            context.Request.QueryString["keyword"],
+                            ovAlertPage <= 0 ? 1 : ovAlertPage,
+                            ovAlertPageSize <= 0 ? 6 : ovAlertPageSize);
                         break;
 
                     case "telemetry":
