@@ -129,12 +129,21 @@ public class LenhDieuKhienController : ControllerBase
         var maTuyen = string.IsNullOrWhiteSpace(request.MaTuyen) ? null : request.MaTuyen.Trim();
         var maDen = string.IsNullOrWhiteSpace(request.MaDen) ? null : request.MaDen.Trim();
 
-        if (maTu is not null)
+        if (maTu is not null && action != "DIM")
         {
-            return BadRequest(new { message = "Tủ chiếu sáng vận hành liên tục 24/7; không cho phép bật/tắt nguồn tủ trên phần mềm. Vui lòng điều khiển ở cấp Tuyến hoặc Điểm đèn." });
+            return BadRequest(new { message = "Tủ chiếu sáng vận hành liên tục 24/7; không cho phép bật/tắt nguồn tủ trên phần mềm. Chỉ cho phép lệnh DIM hoặc điều khiển ở cấp Tuyến / Điểm đèn." });
         }
 
         TuChieuSang? ownerCabinet = null;
+        if (maTu is not null)
+        {
+            ownerCabinet = await _context.TuChieuSang.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.MaTu == maTu && !item.DaXoa);
+            if (ownerCabinet is null)
+            {
+                return BadRequest(new { message = $"Không tìm thấy tủ chiếu sáng '{maTu}'." });
+            }
+        }
         if (maTuyen is not null)
         {
             var route = await _context.TuyenChieuSang.AsNoTracking()

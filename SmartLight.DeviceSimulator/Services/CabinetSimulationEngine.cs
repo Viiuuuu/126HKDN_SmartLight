@@ -113,8 +113,22 @@ public sealed class CabinetSimulationEngine
             switch (targetType)
             {
                 case "TU":
-                    return CreateFailureAck(command.MaLenh,
-                        $"Không được phép bật/tắt nguồn tủ {_cabinet.MaTu} trên phần mềm (tủ vận hành liên tục 24/7).");
+                    if (action != "DIM")
+                    {
+                        return CreateFailureAck(command.MaLenh,
+                            $"Không được phép bật/tắt nguồn tủ {_cabinet.MaTu} trên phần mềm (tủ vận hành liên tục 24/7).");
+                    }
+                    if (!_cabinet.NguonChinh || _cabinet.NguonPhu != 0)
+                    {
+                        return CreateFailureAck(command.MaLenh,
+                            $"Tủ {_cabinet.MaTu} đang mất điện lưới (chạy ắc quy), không thể DIM các tuyến/đèn thuộc tủ.");
+                    }
+                    foreach (var lamp in _cabinet.AllLamps)
+                    {
+                        ApplyActionToLamp(lamp, action, command.MucSang);
+                    }
+                    resultDescription = $"Đã thực thi {FormatAction(action, command.MucSang)} toàn bộ tủ {_cabinet.MaTu} ({_cabinet.Routes.Count} tuyến, {_cabinet.AllLamps.Count()} đèn).";
+                    break;
 
                 case "TUYEN":
                     if (!_cabinet.NguonChinh || _cabinet.NguonPhu != 0)

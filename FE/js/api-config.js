@@ -12,15 +12,36 @@
  * ==============================================================================
  */
 
-const KNOWN_API_URLS = [
-  'http://localhost:5203/api',
-  'https://localhost:7274/api'
-];
+const IS_LOCAL_HOST =
+  ['localhost', '127.0.0.1', ''].includes(window.location.hostname) ||
+  window.location.protocol === 'file:';
+
+const ORIGIN_API_URL =
+  window.location.origin && window.location.origin !== 'null'
+    ? `${window.location.origin.replace(/\/+$/, '')}/api`
+    : '';
+
+const KNOWN_API_URLS = (function () {
+  if (!IS_LOCAL_HOST && ORIGIN_API_URL) {
+    return [ORIGIN_API_URL];
+  }
+  const urls = ['http://localhost:5203/api', 'https://localhost:7274/api'];
+  if (ORIGIN_API_URL && (window.location.port === '5203' || window.location.port === '7274')) {
+    return [ORIGIN_API_URL, ...urls.filter(u => u !== ORIGIN_API_URL)];
+  }
+  return urls;
+})();
 
 const DEFAULT_API_URL = (function () {
   const customUrl = localStorage.getItem('SMARTLIGHT_API_BASE_URL');
   if (customUrl && customUrl.trim() !== '') {
     return customUrl.trim().replace(/\/+$/, '');
+  }
+  if (!IS_LOCAL_HOST && ORIGIN_API_URL) {
+    return ORIGIN_API_URL;
+  }
+  if (ORIGIN_API_URL && (window.location.port === '5203' || window.location.port === '7274')) {
+    return ORIGIN_API_URL;
   }
   return 'http://localhost:5203/api';
 })();
@@ -479,21 +500,23 @@ function refreshRbacInstantStyle() {
     { page: 'activity-log.html', navs: ['logs'], hrefs: ['activity-log.html', '#logs'] }
   ];
 
-  const hiddenSelectors = [];
+  const disabledNavSelectors = [];
   navRules.forEach(rule => {
     if (!canAccessPage(rule.page)) {
-      rule.navs.forEach(n => hiddenSelectors.push(`.sidebar-nav li:has(a[data-nav="${n}"])`));
-      rule.hrefs.forEach(h => hiddenSelectors.push(`.sidebar-nav li:has(a[href*="${h}"])`));
+      rule.navs.forEach(n => disabledNavSelectors.push(`.sidebar-nav a.nav-link[data-nav="${n}"]`));
+      rule.hrefs.forEach(h => disabledNavSelectors.push(`.sidebar-nav a.nav-link[href*="${h}"]`));
     }
   });
 
-  const hideCss = hiddenSelectors.length
-    ? `${hiddenSelectors.join(',\n      ')} { display: none !important; }`
+  const dimNavCss = disabledNavSelectors.length
+    ? `${disabledNavSelectors.join(',\n      ')} { opacity: 0.42 !important; filter: grayscale(0.7); cursor: not-allowed !important; color: #94a3b8 !important; background-color: transparent !important; }`
     : '';
 
   styleEl.textContent = `
     html { scrollbar-gutter: stable; }
-    ${hideCss}
+    .rbac-nav-disabled { opacity: 0.42 !important; filter: grayscale(0.7); cursor: not-allowed !important; color: #94a3b8 !important; background-color: transparent !important; }
+    .rbac-action-disabled { opacity: 0.42 !important; filter: grayscale(0.6); cursor: not-allowed !important; }
+    ${dimNavCss}
   `;
 }
 
@@ -712,7 +735,7 @@ function normalizeSharedNavbar() {
  * Lọc động các mục trên thanh điều hướng Sidebar theo quyền thực tế (VaiTro_QuyenHan)
  */
 function applySidebarMenuRbac() {
-  const { policy } = getCurrentRbacSession();
+  const { policy, roleLabel } = getCurrentRbacSession();
   document.documentElement.setAttribute('data-rbac-role', policy.key);
   refreshRbacInstantStyle();
 
@@ -733,12 +756,12 @@ function applySidebarMenuRbac() {
     logs: 'activity-log.html'
   };
 
-  // 1. Khôi phục hiển thị trước khi lọc lại (phòng trường hợp sync DB vừa mở thêm quyền)
+  // 1. Giữ nguyên tất cả nhóm menu trên giao diện để người dùng quen bố cục
   document.querySelectorAll('.sidebar-nav .nav-group').forEach(group => {
     group.style.display = '';
   });
 
-  // 2. Cập nhật đường dẫn/nhãn và ẩn/hiện từng menu theo quyền hiện tại
+  // 2. Cập nhật đường dẫn/nhãn và làm mờ + khóa các mục chưa được cấp quyền (không xóa/ẩn khỏi giao diện)
   document.querySelectorAll('.sidebar-nav a.nav-link').forEach(link => {
     const rawHref = (link.getAttribute('href') || '').trim();
     const cleanHref = rawHref.split('?')[0].trim().toLowerCase();
@@ -761,46 +784,78 @@ function applySidebarMenuRbac() {
 
     const li = link.closest('li');
     if (li) {
-      li.style.display = isAllowed ? '' : 'none';
-    } else {
-      link.style.display = isAllowed ? '' : 'none';
+      li.style.display = '';
+      li.classList.toggle('rbac-nav-item-disabled', !isAllowed);
     }
-  });
+    link.style.display = '';
 
-  // 3. Ẩn tiêu đề nhóm menu (nav-group) nếu toàn bộ mục con bên trong đều bị ẩn
-  document.querySelectorAll('.sidebar-nav .nav-group').forEach(group => {
-    const visibleItems = Array.from(group.querySelectorAll('li')).filter(
-      li => li.style.display !== 'none'
-    );
-    if (visibleItems.length === 0) {
-      group.style.display = 'none';
+    if (!isAllowed) {
+      if (!link.dataset.rbacOriginalTitle && link.title) {
+        link.dataset.rbacOriginalTitle = link.title;
+      }
+      link.classList.add('rbac-nav-disabled');
+      link.setAttribute('aria-disabled', 'true');
+      link.title = `Vai trò [${roleLabel}] chưa được cấp quyền truy cập chức năng này`;
+
+      if (!link.querySelector('.rbac-lock-icon')) {
+        const lockSpan = document.createElement('span');
+        lockSpan.className = 'rbac-lock-icon';
+        lockSpan.setAttribute('aria-hidden', 'true');
+        lockSpan.innerHTML =
+          '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+          '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>' +
+          '<path d="M7 11V7a5 5 0 0 1 10 0v4"></path>' +
+          '</svg>';
+        link.appendChild(lockSpan);
+      }
+    } else {
+      link.classList.remove('rbac-nav-disabled');
+      link.removeAttribute('aria-disabled');
+      if (link.dataset.rbacOriginalTitle !== undefined) {
+        link.title = link.dataset.rbacOriginalTitle;
+        delete link.dataset.rbacOriginalTitle;
+      } else {
+        link.removeAttribute('title');
+      }
+      link.querySelector('.rbac-lock-icon')?.remove();
     }
   });
+}
+
+function setElementRbacDisabled(el, locked, roleLabel, attrKey = 'rbacLocked') {
+  if (!el) return;
+  const supportsDisabled =
+    el.tagName === 'BUTTON' || el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA';
+
+  if (locked) {
+    if (!el.dataset.rbacOriginalTitle && el.title) {
+      el.dataset.rbacOriginalTitle = el.title;
+    }
+    el.dataset[attrKey] = '1';
+    el.classList.add('rbac-action-disabled');
+    el.setAttribute('aria-disabled', 'true');
+    el.title = `Chế độ Chỉ xem (${roleLabel}) — Chức năng tạm khóa theo phân quyền`;
+    if (supportsDisabled) {
+      el.disabled = true;
+    }
+    if (el.style.display === 'none') {
+      el.style.display = '';
+    }
+  } else if (el.dataset[attrKey] === '1') {
+    delete el.dataset[attrKey];
+    el.classList.remove('rbac-action-disabled');
+    el.removeAttribute('aria-disabled');
+    if (supportsDisabled) {
+      el.disabled = false;
+    }
+    el.title = el.dataset.rbacOriginalTitle || '';
+  }
 }
 
 function setRbacElementsLocked(selectors, locked, roleLabel) {
   selectors.forEach(selector => {
     document.querySelectorAll(selector).forEach(el => {
-      if (locked) {
-        if (!el.dataset.rbacOriginalTitle && el.title) {
-          el.dataset.rbacOriginalTitle = el.title;
-        }
-        el.dataset.rbacLocked = '1';
-        if (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') {
-          el.disabled = true;
-          el.title = `Chế độ Chỉ xem (${roleLabel})`;
-        } else {
-          el.style.display = 'none';
-        }
-      } else if (el.dataset.rbacLocked === '1') {
-        delete el.dataset.rbacLocked;
-        if (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') {
-          el.disabled = false;
-          el.title = el.dataset.rbacOriginalTitle || '';
-        } else {
-          el.style.display = '';
-        }
-      }
+      setElementRbacDisabled(el, locked, roleLabel, 'rbacLocked');
     });
   });
 }
@@ -1033,7 +1088,7 @@ function applyActionButtonsRbac() {
     roleLabel
   );
 
-  // 10. Ẩn bổ sung các nút text động (vd trong bảng render bằng JS) khi trang hiện tại ở chế độ Chỉ xem
+  // 10. Làm mờ & khóa các nút text động (vd trong bảng render bằng JS) khi trang hiện tại ở chế độ Chỉ xem
   const pageAllowWrite = isCurrentPageWriteAllowed();
   const forbiddenKeywords = [
     'thêm tủ', 'thêm tuyến', 'thêm điểm đèn', 'thêm khu vực', 'thêm mới', 'tạo mới',
@@ -1043,15 +1098,11 @@ function applyActionButtonsRbac() {
 
   document.querySelectorAll('button, a.btn').forEach(btn => {
     if (btn.id === 'linkLogout' || btn.classList.contains('logout-link')) return;
-    if (!pageAllowWrite) {
-      const text = (btn.textContent || '').trim().toLowerCase();
-      if (forbiddenKeywords.some(kw => text.includes(kw))) {
-        btn.dataset.rbacTextLocked = '1';
-        btn.style.display = 'none';
-      }
+    const text = (btn.textContent || '').trim().toLowerCase();
+    if (!pageAllowWrite && forbiddenKeywords.some(kw => text.includes(kw))) {
+      setElementRbacDisabled(btn, true, roleLabel, 'rbacTextLocked');
     } else if (btn.dataset.rbacTextLocked === '1') {
-      delete btn.dataset.rbacTextLocked;
-      btn.style.display = '';
+      setElementRbacDisabled(btn, false, roleLabel, 'rbacTextLocked');
     }
   });
 }
@@ -1439,6 +1490,25 @@ if (document.readyState === 'loading') {
   document.addEventListener('click', (e) => {
     const target = e.target;
     if (!(target instanceof Element)) return;
+
+    const disabledNav = target.closest('.rbac-nav-disabled');
+    if (disabledNav) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const { roleLabel } = getCurrentRbacSession();
+      const label = disabledNav.querySelector('.nav-label')?.textContent?.trim() || 'chức năng này';
+      showRbacBannerNotice(`Vai trò [${roleLabel}] chưa được cấp quyền truy cập "${label}".`);
+      return;
+    }
+
+    const disabledAction = target.closest('.rbac-action-disabled');
+    if (disabledAction) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const { roleLabel } = getCurrentRbacSession();
+      showRbacBannerNotice(`Chế độ Chỉ xem: Vai trò [${roleLabel}] không có quyền thực hiện thao tác này.`);
+      return;
+    }
 
     const logout = target.closest('#linkLogout, .logout-link, [data-action="logout"]');
     if (logout) {

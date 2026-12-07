@@ -602,7 +602,7 @@ public sealed class HesSqlRepository : IHesRepository
         foreach (var cmdInfo in claimed)
         {
             CommandDispatchOutcome outcome;
-            if (cmdInfo.TargetType == "TU")
+            if (cmdInfo.TargetType == "TU" && cmdInfo.HanhDong != "DIM")
             {
                 outcome = new CommandDispatchOutcome(false, DateTime.Now,
                     $"Không được phép bật/tắt nguồn tủ {cmdInfo.TargetCode} trên phần mềm (tủ vận hành 24/7).");
@@ -920,7 +920,35 @@ public sealed class HesSqlRepository : IHesRepository
         var turnOn = info.HanhDong == "BAT" || (info.HanhDong == "DIM" && dimValue > 0);
         var activeFlag = turnOn ? (byte)1 : (byte)0; // 1 = Hoat dong, 0 = Khong hoat dong
 
-        if (!string.IsNullOrEmpty(info.MaTuyen))
+        if (!string.IsNullOrEmpty(info.MaTu) && info.HanhDong == "DIM")
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = """
+                UPDATE ty
+                SET ty.trangThaiHoatDong = CASE
+                        WHEN ty.trangThaiHoatDong = 2 THEN 2
+                        WHEN tu.trangThaiHoatDong = 1 AND tu.nguonChinh = 1 AND tu.nguonPhu = 0 THEN 1
+                        ELSE 0
+                    END,
+                    ty.mucSangHienTai = @dim
+                FROM dbo.TuyenChieuSang ty
+                INNER JOIN dbo.TuChieuSang tu ON ty.maTu = tu.maTu
+                WHERE RTRIM(ty.maTu) = @maTu AND ty.daXoa = 0 AND tu.daXoa = 0;
+
+                UPDATE d
+                SET d.trangThaiHoatDong = @active,
+                    d.doSang = @dim
+                FROM dbo.DiemDen d
+                INNER JOIN dbo.TuyenChieuSang ty ON d.maTuyen = ty.maTuyen
+                WHERE RTRIM(ty.maTu) = @maTu AND d.daXoa = 0 AND ty.daXoa = 0;
+                """;
+            cmd.Parameters.AddWithValue("@active", activeFlag);
+            cmd.Parameters.AddWithValue("@dim", turnOn ? dimValue : (byte)0);
+            cmd.Parameters.AddWithValue("@maTu", info.MaTu);
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+        else if (!string.IsNullOrEmpty(info.MaTuyen))
         {
             await using var cmd = conn.CreateCommand();
             cmd.Transaction = tx;

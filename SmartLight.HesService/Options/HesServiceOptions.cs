@@ -1,14 +1,16 @@
+using SmartLight.Security;
+
 namespace SmartLight.HesService.Options;
 
 /// <summary>
-/// Runtime configuration for the HES TCP Gateway, Command Dispatcher, and Ring Buffer.
-/// Thread-safe getters/setters allow live adjustments from the HES SCADA configuration page.
+/// Runtime configuration for the HES MQTT/TCP Broker, AES-256-GCM Payload Security, Command Dispatcher, and Ring Buffer.
+/// Thread-safe getters/setters allow live adjustments from the HES SCADA configuration endpoint.
 /// </summary>
 public sealed class HesServiceOptions
 {
     private readonly object _sync = new();
 
-    private int _tcpPort = 8088;
+    private int _tcpPort = 1883;
     private int _httpPort = 5088;
     private int _commandPollIntervalMs = 500;
     private int _commandTimeoutSeconds = 15;
@@ -16,6 +18,7 @@ public sealed class HesServiceOptions
     private int _ringBufferCapacity = 4096;
 
     public string ConnectionString { get; set; } = string.Empty;
+    public HesSecurityOptions Security { get; set; } = new();
 
     public int TcpPort
     {
@@ -61,12 +64,40 @@ public sealed class HesServiceOptions
             ConnectionString = config.GetConnectionString("DefaultConnection") ?? string.Empty
         };
 
-        if (int.TryParse(section["TcpPort"], out var tcpPort)) opts.TcpPort = tcpPort;
+        if (int.TryParse(section["MqttPort"], out var mqttPort)) opts.TcpPort = mqttPort;
+        else if (int.TryParse(section["TcpPort"], out var tcpPort)) opts.TcpPort = tcpPort;
+
         if (int.TryParse(section["HttpPort"], out var httpPort)) opts.HttpPort = httpPort;
         if (int.TryParse(section["CommandPollIntervalMs"], out var pollMs)) opts.CommandPollIntervalMs = pollMs;
         if (int.TryParse(section["CommandTimeoutSeconds"], out var cmdTimeout)) opts.CommandTimeoutSeconds = cmdTimeout;
         if (int.TryParse(section["HeartbeatTimeoutSeconds"], out var hbTimeout)) opts.HeartbeatTimeoutSeconds = hbTimeout;
         if (int.TryParse(section["RingBufferCapacity"], out var cap)) opts.RingBufferCapacity = cap;
+
+        var secSection = section.GetSection("Security");
+        if (secSection.Exists())
+        {
+            if (bool.TryParse(secSection["EncryptionEnabled"], out var encEnabled))
+            {
+                opts.Security.EncryptionEnabled = encEnabled;
+            }
+            if (bool.TryParse(secSection["RequireEncryptedInbound"], out var reqEnc))
+            {
+                opts.Security.RequireEncryptedInbound = reqEnc;
+            }
+            var masterKey = secSection["MasterKeyBase64"];
+            if (!string.IsNullOrWhiteSpace(masterKey))
+            {
+                opts.Security.MasterKeyBase64 = masterKey.Trim();
+            }
+            var perDevice = secSection.GetSection("PerDeviceKeys");
+            foreach (var child in perDevice.GetChildren())
+            {
+                if (!string.IsNullOrWhiteSpace(child.Key) && !string.IsNullOrWhiteSpace(child.Value))
+                {
+                    opts.Security.PerDeviceKeys[child.Key.Trim()] = child.Value.Trim();
+                }
+            }
+        }
 
         return opts;
     }
@@ -81,7 +112,9 @@ public sealed class HesServiceOptions
                 _commandPollIntervalMs,
                 _commandTimeoutSeconds,
                 _heartbeatTimeoutSeconds,
-                _ringBufferCapacity);
+                _ringBufferCapacity,
+                "MQTT v3.1.1",
+                Security.EncryptionEnabled ? "AES-256-GCM" : "PLAIN");
         }
     }
 }
@@ -92,5 +125,6 @@ public sealed record HesRuntimeConfigDto(
     int CommandPollIntervalMs,
     int CommandTimeoutSeconds,
     int HeartbeatTimeoutSeconds,
-    int RingBufferCapacity);
-
+    int RingBufferCapacity,
+    string Protocol,
+    string Encryption);

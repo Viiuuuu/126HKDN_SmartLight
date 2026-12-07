@@ -243,11 +243,17 @@ document.addEventListener("DOMContentLoaded", () => {
       .join("");
   }
 
+  function canEditPermissions() {
+    return typeof window.hasPermission === "function" ? window.hasPermission("users.manage") : true;
+  }
+
   function renderPermissionTable() {
     const currentRole = getActiveRole();
     if (!currentRole || !permTableBody) return;
 
     const isAdmin = currentRole.maVaiTro === 1;
+    const canManage = canEditPermissions();
+    const isReadOnly = isAdmin || !canManage;
     if (treeRoleBadge) treeRoleBadge.textContent = currentRole.tenVaiTro;
 
     const query = (topSearchInput?.value || "").trim().toLowerCase();
@@ -268,13 +274,15 @@ document.addEventListener("DOMContentLoaded", () => {
       permTableBody.innerHTML = list
         .map((q) => {
           const isEnabled = !!q.duocXem;
+          const rowDimCls = isEnabled ? "" : "opacity-55 bg-slate-50/60";
           const iconCls = isEnabled ? "text-primary" : "text-outline";
           const titleCls = isEnabled ? "text-on-surface font-semibold" : "text-outline font-medium";
-          const disabledAttr = isAdmin ? "disabled" : "";
-          const cbCursor = isAdmin ? "cursor-not-allowed opacity-70" : "cursor-pointer";
+          const disabledAttr = isReadOnly ? "disabled" : "";
+          const cbCursor = isReadOnly ? "cursor-not-allowed opacity-60" : "cursor-pointer";
+          const updateCbExtra = !isEnabled && !isReadOnly ? "opacity-50" : "";
 
           return `
-            <tr data-perm-id="${q.maQuyenHan}" class="hover:bg-surface-container-low transition-colors">
+            <tr data-perm-id="${q.maQuyenHan}" class="hover:bg-surface-container-low transition-colors ${rowDimCls}">
               <td class="py-3 px-5">
                 <div class="flex items-start gap-2.5">
                   <span class="material-symbols-outlined text-[18px] mt-0.5 ${iconCls}">verified_user</span>
@@ -290,7 +298,7 @@ document.addEventListener("DOMContentLoaded", () => {
               </td>
               <td class="py-3 px-4 text-center">
                 <input data-col="update" ${q.duocCapNhat ? "checked" : ""} ${disabledAttr}
-                  class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant ${cbCursor}" type="checkbox">
+                  class="perm-checkbox w-4 h-4 rounded text-primary-container focus:ring-primary-container/20 border-outline-variant ${cbCursor} ${updateCbExtra}" type="checkbox">
               </td>
             </tr>
           `;
@@ -300,10 +308,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
     [btnSelectAll, btnViewOnly, btnRestoreDefault, btnResetChanges, btnSaveChanges].forEach((btn) => {
       if (!btn) return;
-      btn.disabled = isAdmin;
-      btn.classList.toggle("opacity-50", isAdmin);
-      btn.classList.toggle("cursor-not-allowed", isAdmin);
+      btn.disabled = isReadOnly;
+      btn.classList.toggle("opacity-50", isReadOnly);
+      btn.classList.toggle("cursor-not-allowed", isReadOnly);
     });
+    if (btnAddPersonnel) {
+      btnAddPersonnel.disabled = !canManage;
+      btnAddPersonnel.classList.toggle("opacity-50", !canManage);
+      btnAddPersonnel.classList.toggle("cursor-not-allowed", !canManage);
+    }
   }
 
   function renderRightPanel() {
@@ -376,6 +389,7 @@ document.addEventListener("DOMContentLoaded", () => {
             : hoTen.slice(0, 2).toUpperCase();
         const avatarCls = avatarPalette[idx % avatarPalette.length];
         const isSelfAdmin = selfId && uid.toUpperCase() === selfId && Number(u.maVaiTro) === 1;
+        const disableRoleSelect = isSelfAdmin || !canEditPermissions();
 
         const roleOptions = rolesList
           .map((r) => `<option value="${r.maVaiTro}" ${Number(r.maVaiTro) === Number(u.maVaiTro) ? "selected" : ""}>${escapeHtml(r.tenVaiTro)}</option>`)
@@ -401,10 +415,10 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
             <div class="shrink-0">
               <select
-                class="js-user-role-select h-8 px-2 rounded-lg border border-surface-container-high bg-white text-[11px] font-semibold text-on-surface ${isSelfAdmin ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}"
+                class="js-user-role-select h-8 px-2 rounded-lg border border-surface-container-high bg-white text-[11px] font-semibold text-on-surface ${disableRoleSelect ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}"
                 data-user-id="${escapeHtml(uid)}"
-                title="${isSelfAdmin ? "Không thể tự hạ vai trò tài khoản đang đăng nhập" : "Đổi vai trò trong CSDL"}"
-                ${isSelfAdmin ? "disabled" : ""}
+                title="${isSelfAdmin ? "Không thể tự hạ vai trò tài khoản đang đăng nhập" : disableRoleSelect ? "Chế độ Chỉ xem — Không có quyền đổi vai trò" : "Đổi vai trò trong CSDL"}"
+                ${disableRoleSelect ? "disabled" : ""}
               >
                 ${roleOptions}
               </select>

@@ -12,5 +12,10 @@
     <PackageReference Include="Microsoft.Data.SqlClient" Version="5.1.6" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\SmartLight.HesService\Protocol\MqttWireCodec.cs" Link="Protocol\MqttWireCodec.cs" />
+    <Compile Include="..\SmartLight.HesService\Security\HesPayloadCrypto.cs" Link="Security\HesPayloadCrypto.cs" />
+  </ItemGroup>
+
 </Project>
 
