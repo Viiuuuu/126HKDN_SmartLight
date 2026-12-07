@@ -541,11 +541,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderOverview(data) {
     const cs = data.chiSo;
-    document.getElementById('metricReports').textContent = fmtNumber(cs.soBaoCao.giaTri);
     document.getElementById('metricEnergy').textContent = fmtNumber(cs.dienNangTieuThu.giaTri, 1);
     document.getElementById('metricOnline').textContent = `${fmtNumber(cs.tyLeHoatDong.giaTri, 1)}%`;
     document.getElementById('metricIncidents').textContent = fmtNumber(cs.suCo.giaTri);
-    setTrend('metricReports', cs.soBaoCao);
     setTrend('metricEnergy', cs.dienNangTieuThu, false);
     setTrend('metricOnline', cs.tyLeHoatDong);
     setTrend('metricIncidents', cs.suCo, false);

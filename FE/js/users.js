@@ -14,13 +14,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const usersEmptyState = document.getElementById("usersEmptyState");
   const userTableSearchInput = document.getElementById("userTableSearchInput");
   const filterRoleSelect = document.getElementById("filterRoleSelect");
+  const filterAreaSelect = document.getElementById("filterAreaSelect");
   const filterStatusSelect = document.getElementById("filterStatusSelect");
   const showingRangeText = document.getElementById("showingRangeText");
   const totalUsersCountText = document.getElementById("totalUsersCountText");
   const usersPagination = document.getElementById("usersPagination");
+  const selectAllUsersCheckbox = document.getElementById("selectAllUsersCheckbox");
 
   const btnExportUsers = document.getElementById("btnExportUsers");
   const btnOpenAddUserModal = document.getElementById("btnOpenAddUserModal");
+  const btnBulkUnlockUsers = document.getElementById("btnBulkUnlockUsers");
+  const bulkUnlockBtnText = document.getElementById("bulkUnlockBtnText");
   const btnBulkLockUsers = document.getElementById("btnBulkLockUsers");
   const bulkLockBtnText = document.getElementById("bulkLockBtnText");
 
@@ -35,7 +39,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const drawerAreaText = document.getElementById("drawerAreaText");
   const drawerPhone = document.getElementById("drawerPhone");
   const drawerEmail = document.getElementById("drawerEmail");
-  const drawerDob = document.getElementById("drawerDob");
   const drawerCreatedAt = document.getElementById("drawerCreatedAt");
   const drawerLastLoginText = document.getElementById("drawerLastLoginText");
   const btnDrawerEditUser = document.getElementById("btnDrawerEditUser");
@@ -51,10 +54,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const userAccountForm = document.getElementById("userAccountForm");
   const formUserId = document.getElementById("formUserId");
   const formUsername = document.getElementById("formUsername");
+  const formUsernameHint = document.getElementById("formUsernameHint");
   const formFullName = document.getElementById("formFullName");
   const formPassword = document.getElementById("formPassword");
   const formPasswordLabel = document.getElementById("formPasswordLabel");
   const formPasswordHint = document.getElementById("formPasswordHint");
+  const btnCopyPassword = document.getElementById("btnCopyPassword");
   const btnTogglePassword = document.getElementById("btnTogglePassword");
   const togglePasswordIcon = document.getElementById("togglePasswordIcon");
   const btnGenPassword = document.getElementById("btnGenPassword");
@@ -62,8 +67,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const formEmail = document.getElementById("formEmail");
   const formRole = document.getElementById("formRole");
   const formKhuVuc = document.getElementById("formKhuVuc");
+  const formAreaHint = document.getElementById("formAreaHint");
   const formStatus = document.getElementById("formStatus");
-  const formDob = document.getElementById("formDob");
   const btnSubmitUserForm = document.getElementById("btnSubmitUserForm");
 
   const topSearchInput = document.getElementById("topSearchInput");
@@ -121,19 +126,49 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function populateAreaOptions() {
-    if (!formKhuVuc) return;
-    formKhuVuc.replaceChildren(new Option("Toàn hệ thống (không giới hạn)", ""));
-    areasList.forEach((a) => {
-      const id = String(a.maKhuVuc ?? a.MaKhuVuc ?? "").trim();
-      const name = String(a.tenPhuongXa ?? a.TenPhuongXa ?? id);
-      if (id) formKhuVuc.add(new Option(`${id} – ${name}`, id));
-    });
+    if (formKhuVuc) {
+      formKhuVuc.replaceChildren(new Option("Toàn hệ thống", ""));
+      areasList.forEach((a) => {
+        const id = String(a.maKhuVuc ?? a.MaKhuVuc ?? "").trim();
+        const name = String(a.tenPhuongXa ?? a.TenPhuongXa ?? id);
+        if (id) formKhuVuc.add(new Option(`${id} – ${name}`, id));
+      });
+    }
+
+    if (filterAreaSelect) {
+      const prevVal = filterAreaSelect.value || "all";
+      filterAreaSelect.replaceChildren(
+        new Option("Tất cả khu vực", "all"),
+        new Option("Toàn hệ thống", "__GLOBAL__")
+      );
+      areasList.forEach((a) => {
+        const id = String(a.maKhuVuc ?? a.MaKhuVuc ?? "").trim();
+        const name = String(a.tenPhuongXa ?? a.TenPhuongXa ?? id);
+        if (id) filterAreaSelect.add(new Option(`${id} – ${name}`, id));
+      });
+      if ([...filterAreaSelect.options].some((o) => o.value === prevVal)) {
+        filterAreaSelect.value = prevVal;
+      }
+    }
+  }
+
+  function syncRoleAreaConstraint() {
+    if (!formRole || !formKhuVuc) return;
+    const isAdmin = formRole.value === "Quản trị viên";
+    if (isAdmin) {
+      formKhuVuc.value = "";
+      formKhuVuc.disabled = true;
+      formAreaHint?.classList.remove("hidden");
+    } else {
+      formKhuVuc.disabled = false;
+      formAreaHint?.classList.add("hidden");
+    }
   }
 
   async function loadUsersFromApi() {
     if (!window.api) {
       if (usersTableBody) {
-        usersTableBody.innerHTML = '<tr><td colspan="10" class="py-10 text-center text-rose-600 text-xs">Chưa nạp API client.</td></tr>';
+        usersTableBody.innerHTML = '<tr><td colspan="11" class="py-10 text-center text-rose-600 text-xs">Chưa nạp API client.</td></tr>';
       }
       return;
     }
@@ -158,7 +193,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const maVaiTro = Number(u.maVaiTro || 2);
         const role = u.tenVaiTro || roleMap[maVaiTro] || "Nhân viên vận hành";
         const areaId = String(u.maKhuVuc || "").trim();
-        const areaName = areaId ? `${areaId} – ${areaMap.get(areaId) || areaId}` : "Toàn hệ thống";
+        const areaLabel = areaId ? (areaMap.get(areaId) || areaId) : "Toàn hệ thống";
+        const areaName = areaId ? `${areaId} – ${areaLabel}` : "Toàn hệ thống";
 
         return {
           id,
@@ -167,11 +203,10 @@ document.addEventListener("DOMContentLoaded", () => {
           role,
           maVaiTro,
           areaId,
+          areaLabel,
           areaName,
           phone: u.soDienThoai || "",
           email: u.email || "",
-          dobRaw: u.ngaySinh ? String(u.ngaySinh).slice(0, 10) : "",
-          dobDisplay: formatDateVi(u.ngaySinh, false),
           status: Number(u.trangThaiTaiKhoan) === 1 ? "Hoạt động" : "Tạm khóa",
           createdDate: formatDateVi(u.ngayTao, false),
           createdDateTime: formatDateVi(u.ngayTao, true),
@@ -188,7 +223,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     } catch (err) {
       if (usersTableBody) {
-        usersTableBody.innerHTML = `<tr><td colspan="10" class="py-10 text-center text-rose-600 text-xs">Không tải được danh sách người dùng: ${escapeHtml(err.message)}</td></tr>`;
+        usersTableBody.innerHTML = `<tr><td colspan="11" class="py-10 text-center text-rose-600 text-xs">Không tải được danh sách người dùng: ${escapeHtml(err.message)}</td></tr>`;
       }
       showToast(`Không tải được danh sách người dùng: ${err.message}`, "warning");
     }
@@ -199,10 +234,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const q2 = (topSearchInput?.value || "").trim().toLowerCase();
     const query = q1 || q2;
     const roleFilter = filterRoleSelect?.value || "all";
+    const areaFilter = filterAreaSelect?.value || "all";
     const statusFilter = filterStatusSelect?.value || "all";
 
     return usersList.filter((u) => {
       if (roleFilter !== "all" && u.role !== roleFilter) return false;
+      if (areaFilter === "__GLOBAL__" && u.areaId) return false;
+      if (areaFilter !== "all" && areaFilter !== "__GLOBAL__" && u.areaId !== areaFilter) return false;
       if (statusFilter !== "all" && u.status !== statusFilter) return false;
       if (!query) return true;
       return `${u.id} ${u.username} ${u.fullName} ${u.phone} ${u.email} ${u.role} ${u.areaName}`.toLowerCase().includes(query);
@@ -225,9 +263,29 @@ document.addEventListener("DOMContentLoaded", () => {
     usersPagination.innerHTML = buttons.join("");
   }
 
+  function getCurrentPageItems() {
+    const filtered = getFilteredUsers();
+    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    if (currentPage > totalPages) currentPage = totalPages;
+    const startIdx = (currentPage - 1) * pageSize;
+    return { filtered, totalPages, startIdx, pageItems: filtered.slice(startIdx, startIdx + pageSize) };
+  }
+
+  function syncSelectAllCheckbox(pageItems) {
+    if (!selectAllUsersCheckbox) return;
+    if (!pageItems.length) {
+      selectAllUsersCheckbox.checked = false;
+      selectAllUsersCheckbox.indeterminate = false;
+      return;
+    }
+    const checkedCount = pageItems.filter((u) => u.selected).length;
+    selectAllUsersCheckbox.checked = checkedCount === pageItems.length;
+    selectAllUsersCheckbox.indeterminate = checkedCount > 0 && checkedCount < pageItems.length;
+  }
+
   function renderUsersTable() {
     if (!usersTableBody) return;
-    const filtered = getFilteredUsers();
+    const { filtered, totalPages, startIdx, pageItems } = getCurrentPageItems();
 
     if (filtered.length === 0) {
       usersTableBody.innerHTML = "";
@@ -235,16 +293,12 @@ document.addEventListener("DOMContentLoaded", () => {
       if (showingRangeText) showingRangeText.textContent = "0 - 0";
       if (totalUsersCountText) totalUsersCountText.textContent = "0";
       renderPagination(0);
+      syncSelectAllCheckbox([]);
+      updateBulkLockButtonLabel();
       return;
     }
 
     usersEmptyState?.classList.add("hidden");
-    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-    if (currentPage > totalPages) currentPage = totalPages;
-
-    const startIdx = (currentPage - 1) * pageSize;
-    const pageItems = filtered.slice(startIdx, startIdx + pageSize);
-
     if (showingRangeText) showingRangeText.textContent = `${startIdx + 1} - ${startIdx + pageItems.length}`;
     if (totalUsersCountText) totalUsersCountText.textContent = String(filtered.length);
     renderPagination(totalPages);
@@ -252,6 +306,9 @@ document.addEventListener("DOMContentLoaded", () => {
     usersTableBody.innerHTML = pageItems.map((u, idx) => {
       const stt = startIdx + idx + 1;
       const isActiveRow = u.id === activeUserId;
+      const areaBadge = u.areaId
+        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold whitespace-nowrap">${escapeHtml(u.areaLabel)}</span>`
+        : `<span class="text-outline text-[11px] font-medium whitespace-nowrap">Toàn hệ thống</span>`;
       return `
         <tr class="user-table-row hover:bg-surface-container-low/80 ${isActiveRow ? "is-active" : ""}" data-user-id="${escapeHtml(u.id)}">
           <td class="py-3.5 px-4 text-center font-semibold text-outline">${stt}</td>
@@ -263,6 +320,7 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
           </td>
           <td class="py-3.5 px-4">${roleBadgeHtml(u.role)}</td>
+          <td class="py-3.5 px-4">${areaBadge}</td>
           <td class="py-3.5 px-4 font-mono text-on-surface-variant font-medium whitespace-nowrap">${escapeHtml(u.phone)}</td>
           <td class="py-3.5 px-4 text-on-surface-variant">${escapeHtml(u.email)}</td>
           <td class="py-3.5 px-4 text-center">${statusBadgeHtml(u.status)}</td>
@@ -279,13 +337,27 @@ document.addEventListener("DOMContentLoaded", () => {
       `;
     }).join("");
 
+    syncSelectAllCheckbox(pageItems);
     updateBulkLockButtonLabel();
   }
 
   function updateBulkLockButtonLabel() {
-    if (!bulkLockBtnText) return;
-    const count = usersList.filter((u) => u.selected).length;
-    bulkLockBtnText.textContent = count > 0 ? `Khóa tài khoản (${count})` : "Khóa tài khoản";
+    const selected = usersList.filter((u) => u.selected);
+    const lockableCount = selected.filter((u) => u.status === "Hoạt động" && !isCurrentAdminSelf(u)).length;
+    const unlockableCount = selected.filter((u) => u.status !== "Hoạt động").length;
+
+    if (bulkLockBtnText) {
+      bulkLockBtnText.textContent = lockableCount > 0 ? `Khóa tài khoản (${lockableCount})` : "Khóa tài khoản";
+    }
+    if (btnBulkUnlockUsers && bulkUnlockBtnText) {
+      if (unlockableCount > 0) {
+        btnBulkUnlockUsers.classList.remove("hidden");
+        bulkUnlockBtnText.textContent = `Mở khóa (${unlockableCount})`;
+      } else {
+        btnBulkUnlockUsers.classList.add("hidden");
+        bulkUnlockBtnText.textContent = "Mở khóa";
+      }
+    }
   }
 
   function populateUserDrawer(user) {
@@ -300,7 +372,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (drawerAreaText) drawerAreaText.textContent = user.areaName;
     if (drawerPhone) drawerPhone.textContent = user.phone;
     if (drawerEmail) drawerEmail.textContent = user.email;
-    if (drawerDob) drawerDob.textContent = user.dobDisplay;
     if (drawerCreatedAt) drawerCreatedAt.textContent = user.createdDateTime;
     if (drawerLastLoginText) drawerLastLoginText.textContent = user.lastLoginText;
 
@@ -348,8 +419,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const user = usersList.find((u) => u.id === cb.getAttribute("data-user-id"));
     if (user) {
       user.selected = cb.checked;
+      const { pageItems } = getCurrentPageItems();
+      syncSelectAllCheckbox(pageItems);
       updateBulkLockButtonLabel();
     }
+  });
+
+  selectAllUsersCheckbox?.addEventListener("change", () => {
+    const { pageItems } = getCurrentPageItems();
+    const targetChecked = selectAllUsersCheckbox.checked;
+    pageItems.forEach((u) => {
+      u.selected = targetChecked;
+    });
+    renderUsersTable();
   });
 
   function isCurrentAdminSelf(user) {
@@ -377,6 +459,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const nextStatusCode = user.status === "Hoạt động" ? 2 : 1;
+    const confirmMsg = nextStatusCode === 2
+      ? `Xác nhận tạm khóa tài khoản "${user.username}" (${user.fullName})?\nPhiên đăng nhập hiện tại của người dùng này sẽ bị thu hồi ngay.`
+      : `Xác nhận mở khóa tài khoản "${user.username}" (${user.fullName})?`;
+    if (!window.confirm(confirmMsg)) return;
+
     try {
       await window.api.put(`/NguoiDung/${encodeURIComponent(user.id)}/trang-thai`, {
         trangThaiTaiKhoan: nextStatusCode
@@ -411,17 +498,27 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (editUser) {
+      const isSelf = isCurrentAdminSelf(editUser);
       if (userModalTitle) userModalTitle.textContent = `Cập nhật người dùng ${editUser.id}`;
       if (userModalIcon) userModalIcon.textContent = "edit_square";
       if (formUserId) formUserId.value = editUser.id;
-      if (formUsername) formUsername.value = editUser.username;
+      if (formUsername) {
+        formUsername.value = editUser.username;
+        formUsername.disabled = true;
+      }
+      formUsernameHint?.classList.remove("hidden");
       if (formFullName) formFullName.value = editUser.fullName;
       if (formPhone) formPhone.value = editUser.phone;
       if (formEmail) formEmail.value = editUser.email;
-      if (formRole) formRole.value = editUser.role;
+      if (formRole) {
+        formRole.value = editUser.role;
+        formRole.disabled = isSelf;
+      }
       if (formKhuVuc) formKhuVuc.value = editUser.areaId || "";
-      if (formStatus) formStatus.value = editUser.status;
-      if (formDob) formDob.value = editUser.dobRaw || "1998-01-01";
+      if (formStatus) {
+        formStatus.value = editUser.status;
+        formStatus.disabled = isSelf;
+      }
       if (formPassword) {
         formPassword.value = "";
         formPassword.required = false;
@@ -434,7 +531,10 @@ document.addEventListener("DOMContentLoaded", () => {
       if (userModalIcon) userModalIcon.textContent = "person_add";
       userAccountForm?.reset();
       if (formUserId) formUserId.value = "";
-      if (formDob) formDob.value = "1998-01-01";
+      if (formUsername) formUsername.disabled = false;
+      formUsernameHint?.classList.add("hidden");
+      if (formRole) formRole.disabled = false;
+      if (formStatus) formStatus.disabled = false;
       if (formPassword) {
         formPassword.required = true;
         formPassword.placeholder = "Nhập mật khẩu cấp cho tài khoản (tối thiểu 6 ký tự)";
@@ -443,15 +543,32 @@ document.addEventListener("DOMContentLoaded", () => {
       if (formPasswordHint) formPasswordHint.textContent = "Bắt buộc nhập để người dùng có thể đăng nhập vào hệ thống.";
     }
 
+    syncRoleAreaConstraint();
     userFormModal.classList.remove("hidden");
     userFormModal.classList.add("flex");
-    formUsername?.focus();
+    (editUser ? formFullName : formUsername)?.focus();
   }
 
   function closeUserFormModal() {
     userFormModal?.classList.add("hidden");
     userFormModal?.classList.remove("flex");
   }
+
+  formRole?.addEventListener("change", syncRoleAreaConstraint);
+
+  btnCopyPassword?.addEventListener("click", async () => {
+    const val = (formPassword?.value || "").trim();
+    if (!val) {
+      showToast("Chưa có mật khẩu để sao chép.", "warning");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(val);
+      showToast("Đã sao chép mật khẩu vào bộ nhớ tạm.", "success");
+    } catch (_) {
+      showToast("Trình duyệt không cho phép sao chép tự động.", "warning");
+    }
+  });
 
   btnTogglePassword?.addEventListener("click", () => {
     if (!formPassword) return;
@@ -483,12 +600,26 @@ document.addEventListener("DOMContentLoaded", () => {
     const phoneVal = (formPhone?.value || "").replace(/\D/g, "");
     const emailVal = (formEmail?.value || "").trim();
     const roleVal = formRole?.value || "Nhân viên vận hành";
-    const areaVal = formKhuVuc?.value || "";
+    const areaVal = roleVal === "Quản trị viên" ? "" : (formKhuVuc?.value || "");
     const statusVal = formStatus?.value || "Hoạt động";
-    const dobVal = formDob?.value || "1998-01-01";
 
     if (!usernameVal || !fullNameVal || !emailVal || !phoneVal) {
       showToast("Vui lòng nhập đầy đủ tên đăng nhập, họ tên, SĐT và email.", "warning");
+      return;
+    }
+    if (!idVal && !/^[a-zA-Z0-9._-]{3,50}$/.test(usernameVal)) {
+      showToast("Tên đăng nhập dài 3–50 ký tự, chỉ gồm chữ không dấu, số và ký tự (., _, -).", "warning");
+      formUsername?.focus();
+      return;
+    }
+    if (!/^0\d{9,10}$/.test(phoneVal)) {
+      showToast("Số điện thoại phải gồm 10–11 chữ số và bắt đầu bằng số 0.", "warning");
+      formPhone?.focus();
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+      showToast("Địa chỉ email không đúng định dạng hợp lệ.", "warning");
+      formEmail?.focus();
       return;
     }
     if (!idVal && passwordVal.length < 6) {
@@ -509,7 +640,8 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       if (idVal) {
         const existing = usersList.find((u) => u.id === idVal);
-        if (existing && isCurrentAdminSelf(existing)) {
+        const isSelf = existing && isCurrentAdminSelf(existing);
+        if (isSelf) {
           if (roleVal !== "Quản trị viên") {
             showToast("Quản trị viên không được tự hạ vai trò của chính mình.", "warning");
             return;
@@ -521,9 +653,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const body = {
-          tenDangNhap: usernameVal,
           hoTen: fullNameVal,
-          ngaySinh: dobVal,
           soDienThoai: phoneVal,
           email: emailVal,
           maVaiTro,
@@ -534,6 +664,20 @@ document.addEventListener("DOMContentLoaded", () => {
         if (passwordVal) body.matKhau = passwordVal;
 
         await window.api.put(`/NguoiDung/${encodeURIComponent(idVal)}`, body);
+
+        if (isSelf) {
+          try {
+            const rawSession = sessionStorage.getItem("smartlight_user_session");
+            if (rawSession) {
+              const s = JSON.parse(rawSession);
+              s.fullName = fullNameVal;
+              s.email = emailVal;
+              sessionStorage.setItem("smartlight_user_session", JSON.stringify(s));
+              window.syncHeaderUserInfo?.();
+            }
+          } catch (_) {}
+        }
+
         closeUserFormModal();
         showToast(
           passwordVal
@@ -548,7 +692,6 @@ document.addEventListener("DOMContentLoaded", () => {
           tenDangNhap: usernameVal,
           matKhau: passwordVal,
           hoTen: fullNameVal,
-          ngaySinh: dobVal,
           soDienThoai: phoneVal,
           email: emailVal,
           maVaiTro,
@@ -561,7 +704,7 @@ document.addEventListener("DOMContentLoaded", () => {
         closeUserFormModal();
         await loadUsersFromApi();
         if (newId) openUserDrawer(newId);
-        showToast(`Đã tạo tài khoản "${usernameVal}" với mật khẩu "${passwordVal}".`, "success");
+        showToast(`Đã tạo tài khoản "${usernameVal}" thành công.`, "success");
       }
     } catch (err) {
       showToast(err.message || "Không thể lưu thông tin người dùng.", "warning");
@@ -570,28 +713,54 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  btnBulkLockUsers?.addEventListener("click", async () => {
+  async function applyBulkAccountStatus(targetStatusCode) {
     const selected = usersList.filter((u) => u.selected);
     if (!selected.length) {
       showToast("Vui lòng chọn ít nhất 1 tài khoản trong cột Chọn.", "warning");
       return;
     }
-    const lockable = selected.filter((u) => !isCurrentAdminSelf(u));
-    if (!lockable.length) {
-      showToast("Không được phép tự khóa tài khoản đang đăng nhập.", "warning");
+
+    const targets = targetStatusCode === 2
+      ? selected.filter((u) => u.status === "Hoạt động" && !isCurrentAdminSelf(u))
+      : selected.filter((u) => u.status !== "Hoạt động");
+
+    if (!targets.length) {
+      showToast(
+        targetStatusCode === 2
+          ? "Không có tài khoản hợp lệ để khóa (bỏ qua tài khoản đang đăng nhập hoặc đã khóa)."
+          : "Các tài khoản đã chọn đều đang ở trạng thái Hoạt động.",
+        "warning"
+      );
+      return;
+    }
+
+    const actionWord = targetStatusCode === 2 ? "tạm khóa" : "mở khóa";
+    const namesPreview = targets.slice(0, 4).map((u) => u.username).join(", ") + (targets.length > 4 ? ` (+${targets.length - 4})` : "");
+    if (!window.confirm(`Xác nhận ${actionWord} ${targets.length} tài khoản (${namesPreview})?`)) {
       return;
     }
 
     let okCount = 0;
-    for (const u of lockable) {
+    let firstErr = "";
+    for (const u of targets) {
       try {
-        await window.api.put(`/NguoiDung/${encodeURIComponent(u.id)}/trang-thai`, { trangThaiTaiKhoan: 2 });
+        await window.api.put(`/NguoiDung/${encodeURIComponent(u.id)}/trang-thai`, { trangThaiTaiKhoan: targetStatusCode });
         okCount++;
-      } catch (_) {}
+      } catch (err) {
+        if (!firstErr) firstErr = err.message || "";
+      }
     }
-    showToast(`Đã khóa ${okCount}/${lockable.length} tài khoản.`, "warning");
+
+    if (okCount > 0) {
+      showToast(`Đã ${actionWord} ${okCount}/${targets.length} tài khoản.`, targetStatusCode === 2 ? "warning" : "success");
+    } else if (firstErr) {
+      showToast(firstErr, "warning");
+    }
     await loadUsersFromApi();
-  });
+  }
+
+  btnBulkLockUsers?.addEventListener("click", () => applyBulkAccountStatus(2));
+  btnBulkUnlockUsers?.addEventListener("click", () => applyBulkAccountStatus(1));
 
   btnExportUsers?.addEventListener("click", () => {
     const filtered = getFilteredUsers();
@@ -612,7 +781,7 @@ document.addEventListener("DOMContentLoaded", () => {
   [userTableSearchInput, topSearchInput].forEach((el) => {
     el?.addEventListener("input", () => { currentPage = 1; renderUsersTable(); });
   });
-  [filterRoleSelect, filterStatusSelect].forEach((el) => {
+  [filterRoleSelect, filterAreaSelect, filterStatusSelect].forEach((el) => {
     el?.addEventListener("change", () => { currentPage = 1; renderUsersTable(); });
   });
 

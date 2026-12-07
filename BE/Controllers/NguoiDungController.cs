@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
+using System.Text.RegularExpressions;
 using BE.Data;
 using BE.Models;
 using BE.Security;
@@ -96,9 +97,9 @@ public class NguoiDungController : ControllerBase
         [FromQuery] byte? trangThaiTaiKhoan,
         [FromQuery] string? tuKhoa)
     {
-        // Kiểm tra nếu người gọi là Nhân viên kỹ thuật -> không cho phép xem danh sách tài khoản quản trị
-        var caller = await RbacHelper.ResolveCallerAsync(_context, Request);
-        if (caller.ErrorResult != null) return caller.ErrorResult;
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_USERS, requireUpdate: false, "Xem danh sách người dùng");
+        if (forbidden != null) return forbidden;
 
         var query = from u in _context.NguoiDung.AsNoTracking()
                     where !u.DaXoa
@@ -109,7 +110,6 @@ public class NguoiDungController : ControllerBase
                         maNguoiDung = u.MaNguoiDung.Trim(),
                         tenDangNhap = u.TenDangNhap,
                         hoTen = u.HoTen,
-                        ngaySinh = u.NgaySinh,
                         email = u.Email,
                         soDienThoai = u.SoDienThoai,
                         trangThaiTaiKhoan = u.TrangThaiTaiKhoan,
@@ -130,7 +130,9 @@ public class NguoiDungController : ControllerBase
         if (!string.IsNullOrEmpty(maKhuVuc))
         {
             var kv = maKhuVuc.Trim();
-            query = query.Where(x => x.maKhuVuc == kv);
+            query = kv.Equals("TOAN_HE_THONG", StringComparison.OrdinalIgnoreCase)
+                ? query.Where(x => x.maKhuVuc == null || x.maKhuVuc == "")
+                : query.Where(x => x.maKhuVuc == kv);
         }
 
         if (trangThaiTaiKhoan.HasValue)
@@ -161,6 +163,21 @@ public class NguoiDungController : ControllerBase
     public async Task<ActionResult<object>> GetById(string id)
     {
         var cleanId = id.Trim();
+        var caller = await RbacHelper.ResolveCallerAsync(_context, Request);
+        if (caller.ErrorResult != null) return caller.ErrorResult;
+
+        if (caller.User != null && !caller.IsAdmin)
+        {
+            bool isSelf = caller.User.MaNguoiDung.Trim().Equals(cleanId, StringComparison.OrdinalIgnoreCase);
+            if (!isSelf && !await RbacHelper.HasPermissionAsync(_context, caller.MaVaiTro, RbacHelper.PERM_USERS, false))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    message = $"Vai trò [{caller.RoleName}] không có quyền xem thông tin tài khoản khác."
+                });
+            }
+        }
+
         var item = await _context.NguoiDung.AsNoTracking()
             .FirstOrDefaultAsync(x => x.MaNguoiDung == cleanId && !x.DaXoa);
 
@@ -189,7 +206,6 @@ public class NguoiDungController : ControllerBase
             maNguoiDung = item.MaNguoiDung.Trim(),
             tenDangNhap = item.TenDangNhap,
             hoTen = item.HoTen,
-            ngaySinh = item.NgaySinh,
             email = item.Email,
             soDienThoai = item.SoDienThoai,
             trangThaiTaiKhoan = item.TrangThaiTaiKhoan,
@@ -223,20 +239,38 @@ public class NguoiDungController : ControllerBase
         var username = request.TenDangNhap.Trim();
         var fullName = request.HoTen.Trim();
         var email = request.Email.Trim();
-        var phoneDigits = new string(request.SoDienThoai.Where(char.IsDigit).ToArray());
-        var phone = string.IsNullOrEmpty(phoneDigits) ? request.SoDienThoai.Trim() : phoneDigits;
 
-        if (!email.Contains('@') || !email.Contains('.'))
+        if (!IsValidUsername(username))
+        {
+            return BadRequest(new { message = "Tên đăng nhập dài 3–50 ký tự, chỉ gồm chữ không dấu, số và ký tự (., _, -)." });
+        }
+
+        if (string.IsNullOrWhiteSpace(fullName))
+        {
+            return BadRequest(new { message = "Họ tên không được để trống." });
+        }
+
+        if (!IsValidEmail(email))
         {
             return BadRequest(new { message = "Địa chỉ email không đúng định dạng hợp lệ." });
         }
 
-        if (await _context.NguoiDung.AnyAsync(u => u.TenDangNhap == username))
+        if (!TryNormalizePhone(request.SoDienThoai, out var phone))
+        {
+            return BadRequest(new { message = "Số điện thoại phải gồm 10–11 chữ số và bắt đầu bằng số 0." });
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.MatKhau) && request.MatKhau.Trim().Length < 6)
+        {
+            return BadRequest(new { message = "Mật khẩu phải có ít nhất 6 ký tự." });
+        }
+
+        if (await _context.NguoiDung.AnyAsync(u => u.TenDangNhap.ToLower() == username.ToLower()))
         {
             return Conflict(new { message = $"Tên đăng nhập '{username}' đã tồn tại trên hệ thống." });
         }
 
-        if (await _context.NguoiDung.AnyAsync(u => u.Email == email))
+        if (await _context.NguoiDung.AnyAsync(u => u.Email.ToLower() == email.ToLower()))
         {
             return Conflict(new { message = $"Email '{email}' đã được sử dụng cho tài khoản khác." });
         }
@@ -279,13 +313,14 @@ public class NguoiDungController : ControllerBase
         };
 
         string? validKhuVuc = null;
-        if (!string.IsNullOrWhiteSpace(request.MaKhuVuc))
+        if (resolvedRoleId != RbacHelper.ROLE_ADMIN && !string.IsNullOrWhiteSpace(request.MaKhuVuc))
         {
             var kv = request.MaKhuVuc.Trim();
-            if (await _context.KhuVuc.AnyAsync(k => k.MaKhuVuc == kv))
+            if (!await _context.KhuVuc.AnyAsync(k => k.MaKhuVuc == kv && !k.DaXoa))
             {
-                validKhuVuc = kv;
+                return BadRequest(new { message = $"Không tìm thấy khu vực '{kv}'." });
             }
+            validKhuVuc = kv;
         }
 
         var newUser = new NguoiDung
@@ -296,7 +331,7 @@ public class NguoiDungController : ControllerBase
             HoTen = fullName,
             NgaySinh = request.NgaySinh ?? new DateOnly(1998, 1, 1),
             Email = email,
-            SoDienThoai = phone.Length > 15 ? phone.Substring(0, 15) : phone,
+            SoDienThoai = phone,
             TrangThaiTaiKhoan = status,
             DaXoa = false,
             NgayTao = DateTime.Now,
@@ -321,7 +356,6 @@ public class NguoiDungController : ControllerBase
             maNguoiDung = newUser.MaNguoiDung.Trim(),
             tenDangNhap = newUser.TenDangNhap,
             hoTen = newUser.HoTen,
-            ngaySinh = newUser.NgaySinh,
             email = newUser.Email,
             soDienThoai = newUser.SoDienThoai,
             trangThaiTaiKhoan = newUser.TrangThaiTaiKhoan,
@@ -354,14 +388,10 @@ public class NguoiDungController : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(request.TenDangNhap))
         {
-            var newUsername = request.TenDangNhap.Trim();
-            if (!newUsername.Equals(user.TenDangNhap, StringComparison.OrdinalIgnoreCase))
+            var requestedUsername = request.TenDangNhap.Trim();
+            if (!requestedUsername.Equals(user.TenDangNhap, StringComparison.OrdinalIgnoreCase))
             {
-                if (await _context.NguoiDung.AnyAsync(u => u.TenDangNhap == newUsername && u.MaNguoiDung != cleanId))
-                {
-                    return Conflict(new { message = $"Tên đăng nhập '{newUsername}' đã tồn tại." });
-                }
-                user.TenDangNhap = newUsername;
+                return BadRequest(new { message = "Không được phép thay đổi tên đăng nhập của tài khoản đã tạo." });
             }
         }
 
@@ -378,9 +408,13 @@ public class NguoiDungController : ControllerBase
         if (!string.IsNullOrWhiteSpace(request.Email))
         {
             var newEmail = request.Email.Trim();
+            if (!IsValidEmail(newEmail))
+            {
+                return BadRequest(new { message = "Địa chỉ email không đúng định dạng hợp lệ." });
+            }
             if (!newEmail.Equals(user.Email, StringComparison.OrdinalIgnoreCase))
             {
-                if (await _context.NguoiDung.AnyAsync(u => u.Email == newEmail && u.MaNguoiDung != cleanId))
+                if (await _context.NguoiDung.AnyAsync(u => u.Email.ToLower() == newEmail.ToLower() && u.MaNguoiDung != cleanId))
                 {
                     return Conflict(new { message = $"Email '{newEmail}' đã được sử dụng." });
                 }
@@ -390,9 +424,10 @@ public class NguoiDungController : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(request.SoDienThoai))
         {
-            var digits = new string(request.SoDienThoai.Where(char.IsDigit).ToArray());
-            var newPhone = string.IsNullOrEmpty(digits) ? request.SoDienThoai.Trim() : digits;
-            if (newPhone.Length > 15) newPhone = newPhone.Substring(0, 15);
+            if (!TryNormalizePhone(request.SoDienThoai, out var newPhone))
+            {
+                return BadRequest(new { message = "Số điện thoại phải gồm 10–11 chữ số và bắt đầu bằng số 0." });
+            }
             if (newPhone != user.SoDienThoai)
             {
                 if (await _context.NguoiDung.AnyAsync(u => u.SoDienThoai == newPhone && u.MaNguoiDung != cleanId))
@@ -405,8 +440,15 @@ public class NguoiDungController : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(request.MatKhau))
         {
-            user.MatKhau = PhienDangNhapController.HashPassword(request.MatKhau.Trim());
+            var pwd = request.MatKhau.Trim();
+            if (pwd.Length < 6)
+            {
+                return BadRequest(new { message = "Mật khẩu mới phải có ít nhất 6 ký tự." });
+            }
+            user.MatKhau = PhienDangNhapController.HashPassword(pwd);
         }
+
+        bool wasActiveAdmin = user.MaVaiTro == RbacHelper.ROLE_ADMIN && user.TrangThaiTaiKhoan == 1;
 
         // Xử lý thay đổi vai trò
         if (request.MaVaiTro.HasValue || !string.IsNullOrWhiteSpace(request.TenVaiTro))
@@ -415,6 +457,11 @@ public class NguoiDungController : ControllerBase
             if (isSelf && newRoleId != RbacHelper.ROLE_ADMIN)
             {
                 return BadRequest(new { message = "Quản trị viên không được tự hạ quyền của chính mình." });
+            }
+            if (wasActiveAdmin && newRoleId != RbacHelper.ROLE_ADMIN)
+            {
+                var guardError = await EnsureNotLastActiveAdminAsync(cleanId, "Không thể hạ vai trò của Quản trị viên đang hoạt động duy nhất.");
+                if (guardError != null) return guardError;
             }
             user.MaVaiTro = newRoleId;
         }
@@ -427,6 +474,11 @@ public class NguoiDungController : ControllerBase
             {
                 return BadRequest(new { message = "Quản trị viên không được tự khóa tài khoản đang đăng nhập của chính mình." });
             }
+            if (wasActiveAdmin && newStatus != 1)
+            {
+                var guardError = await EnsureNotLastActiveAdminAsync(cleanId, "Không thể khóa tài khoản Quản trị viên đang hoạt động duy nhất của hệ thống.");
+                if (guardError != null) return guardError;
+            }
             user.TrangThaiTaiKhoan = newStatus;
 
             if (newStatus != 1)
@@ -435,16 +487,24 @@ public class NguoiDungController : ControllerBase
             }
         }
 
-        if (request.MaKhuVuc != null)
+        if (user.MaVaiTro == RbacHelper.ROLE_ADMIN)
+        {
+            user.MaKhuVuc = null;
+        }
+        else if (request.MaKhuVuc != null)
         {
             var kv = request.MaKhuVuc.Trim();
             if (string.IsNullOrEmpty(kv))
             {
                 user.MaKhuVuc = null;
             }
-            else if (await _context.KhuVuc.AnyAsync(k => k.MaKhuVuc == kv))
+            else if (await _context.KhuVuc.AnyAsync(k => k.MaKhuVuc == kv && !k.DaXoa))
             {
                 user.MaKhuVuc = kv;
+            }
+            else
+            {
+                return BadRequest(new { message = $"Không tìm thấy khu vực '{kv}'." });
             }
         }
 
@@ -465,7 +525,6 @@ public class NguoiDungController : ControllerBase
             maNguoiDung = user.MaNguoiDung.Trim(),
             tenDangNhap = user.TenDangNhap,
             hoTen = user.HoTen,
-            ngaySinh = user.NgaySinh,
             email = user.Email,
             soDienThoai = user.SoDienThoai,
             trangThaiTaiKhoan = user.TrangThaiTaiKhoan,
@@ -506,12 +565,18 @@ public class NguoiDungController : ControllerBase
         // Không cho phép khóa tài khoản Quản trị viên gốc duy nhất
         if (user.MaVaiTro == RbacHelper.ROLE_ADMIN && targetStatus != 1)
         {
-            var activeAdmins = await _context.NguoiDung
-                .CountAsync(u => !u.DaXoa && u.MaVaiTro == RbacHelper.ROLE_ADMIN && u.TrangThaiTaiKhoan == 1 && u.MaNguoiDung != cleanId);
-            if (activeAdmins == 0)
+            var guardError = await EnsureNotLastActiveAdminAsync(cleanId, "Không thể khóa tài khoản Quản trị viên đang hoạt động duy nhất của hệ thống.");
+            if (guardError != null) return guardError;
+        }
+
+        if (user.TrangThaiTaiKhoan == targetStatus)
+        {
+            return Ok(new
             {
-                return BadRequest(new { message = "Không thể khóa tài khoản Quản trị viên đang hoạt động duy nhất của hệ thống." });
-            }
+                message = $"Tài khoản '{user.TenDangNhap}' đã ở trạng thái yêu cầu.",
+                maNguoiDung = user.MaNguoiDung.Trim(),
+                trangThaiTaiKhoan = user.TrangThaiTaiKhoan
+            });
         }
 
         user.TrangThaiTaiKhoan = targetStatus;
@@ -568,10 +633,20 @@ public class NguoiDungController : ControllerBase
             return BadRequest(new { message = "Quản trị viên không được phép tự hạ vai trò của chính mình." });
         }
 
+        if (user.MaVaiTro == RbacHelper.ROLE_ADMIN && user.TrangThaiTaiKhoan == 1 && newRoleId != RbacHelper.ROLE_ADMIN)
+        {
+            var guardError = await EnsureNotLastActiveAdminAsync(cleanId, "Không thể hạ vai trò của Quản trị viên đang hoạt động duy nhất.");
+            if (guardError != null) return guardError;
+        }
+
         var oldRoleName = RbacHelper.GetDefaultRoleName(user.MaVaiTro);
         var newRoleName = RbacHelper.GetDefaultRoleName(newRoleId);
 
         user.MaVaiTro = newRoleId;
+        if (newRoleId == RbacHelper.ROLE_ADMIN)
+        {
+            user.MaKhuVuc = null;
+        }
         user.NgayCapNhat = DateTime.Now;
         await _context.SaveChangesAsync();
 
@@ -629,5 +704,32 @@ public class NguoiDungController : ControllerBase
             s.DaThuHoi = true;
             s.ThoiGianDangXuat = now;
         }
+    }
+
+    private async Task<ActionResult?> EnsureNotLastActiveAdminAsync(string excludeUserId, string errorMessage)
+    {
+        var activeAdmins = await _context.NguoiDung
+            .CountAsync(u => !u.DaXoa && u.MaVaiTro == RbacHelper.ROLE_ADMIN && u.TrangThaiTaiKhoan == 1 && u.MaNguoiDung != excludeUserId);
+        return activeAdmins == 0 ? BadRequest(new { message = errorMessage }) : null;
+    }
+
+    private static bool IsValidUsername(string username) =>
+        !string.IsNullOrWhiteSpace(username) &&
+        Regex.IsMatch(username, @"^[a-zA-Z0-9._-]{3,50}$");
+
+    private static bool IsValidEmail(string email) =>
+        !string.IsNullOrWhiteSpace(email) &&
+        Regex.IsMatch(email, @"^[^@\s]+@[^@\s]+\.[^@\s]+$");
+
+    private static bool TryNormalizePhone(string? rawPhone, out string phone)
+    {
+        var digits = new string((rawPhone ?? string.Empty).Where(char.IsDigit).ToArray());
+        if (Regex.IsMatch(digits, @"^0\d{9,10}$"))
+        {
+            phone = digits;
+            return true;
+        }
+        phone = string.Empty;
+        return false;
     }
 }

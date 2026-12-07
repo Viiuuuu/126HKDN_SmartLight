@@ -1675,90 +1675,44 @@ html {
   }
 }
 
-/* Ẩn tức thì menu theo vai trò RBAC bằng CSS thuần để không bao giờ bị nhảy layout */
-html[data-rbac-role="operator"] .sidebar-nav li:has(a[data-nav="users"]),
-html[data-rbac-role="operator"] .sidebar-nav li:has(a[data-nav="roles"]),
-html[data-rbac-role="operator"] .sidebar-nav li:has(a[data-nav="areas"]),
-html[data-rbac-role="operator"] .sidebar-nav li:has(a[href*="users.html"]),
-html[data-rbac-role="operator"] .sidebar-nav li:has(a[href*="roles.html"]),
-html[data-rbac-role="operator"] .sidebar-nav li:has(a[href*="areas.html"]) {
-  display: none !important;
+/* Trạng thái mờ & khóa tương tác (thay vì xóa/ẩn) cho mục menu và nút chưa được cấp quyền RBAC */
+.sidebar-nav .nav-link.rbac-nav-disabled {
+  opacity: 0.42 !important;
+  filter: grayscale(0.7);
+  color: var(--text-light, #94a3b8) !important;
+  background-color: transparent !important;
+  cursor: not-allowed !important;
+  box-shadow: none !important;
 }
 
-html[data-rbac-role="technician"] .sidebar-nav li:has(a[data-nav="control"]),
-html[data-rbac-role="technician"] .sidebar-nav li:has(a[data-nav="schedule"]),
-html[data-rbac-role="technician"] .sidebar-nav li:has(a[data-nav="schedules"]),
-html[data-rbac-role="technician"] .sidebar-nav li:has(a[data-nav="areas"]),
-html[data-rbac-role="technician"] .sidebar-nav li:has(a[data-nav="users"]),
-html[data-rbac-role="technician"] .sidebar-nav li:has(a[data-nav="roles"]),
-html[data-rbac-role="technician"] .sidebar-nav li:has(a[data-nav="reports"]),
-html[data-rbac-role="technician"] .sidebar-nav li:has(a[data-nav="logs"]),
-html[data-rbac-role="technician"] .sidebar-nav li:has(a[href*="control.html"]),
-html[data-rbac-role="technician"] .sidebar-nav li:has(a[href*="schedules.html"]),
-html[data-rbac-role="technician"] .sidebar-nav li:has(a[href*="areas.html"]),
-html[data-rbac-role="technician"] .sidebar-nav li:has(a[href*="users.html"]),
-html[data-rbac-role="technician"] .sidebar-nav li:has(a[href*="roles.html"]),
-html[data-rbac-role="technician"] .sidebar-nav li:has(a[href*="reports.html"]),
-html[data-rbac-role="technician"] .sidebar-nav li:has(a[href*="activity-log.html"]),
-html[data-rbac-role="technician"] .sidebar-nav li:has(a[href="#logs"]),
-html[data-rbac-role="technician"] .sidebar-nav .nav-group:nth-of-type(3) {
-  display: none !important;
+.sidebar-nav .nav-link.rbac-nav-disabled:hover {
+  background-color: transparent !important;
+  color: var(--text-light, #94a3b8) !important;
 }
 
-/* Ẩn tức thì các nút Thêm, Sửa, Xóa, Cấu hình, Điều khiển đối với Nhân viên kỹ thuật */
-html[data-rbac-role="technician"] #btnOpenAddCabinetModal,
-html[data-rbac-role="technician"] #btnAddCabinet,
-html[data-rbac-role="technician"] #btnEditCabinet,
-html[data-rbac-role="technician"] #btnDeleteCabinet,
-html[data-rbac-role="technician"] #btnSaveCabinet,
-html[data-rbac-role="technician"] [data-action="add-cabinet"],
-html[data-rbac-role="technician"] [data-action="edit-cabinet"],
-html[data-rbac-role="technician"] [data-action="delete-cabinet"],
-html[data-rbac-role="technician"] [onclick*="editCabinet"],
-html[data-rbac-role="technician"] [onclick*="deleteCabinet"],
-html[data-rbac-role="technician"] [onclick*="openAddCabinet"],
-html[data-rbac-role="technician"] #btnOpenAddRouteModal,
-html[data-rbac-role="technician"] #btnAddRoute,
-html[data-rbac-role="technician"] #btnOpenEditModal,
-html[data-rbac-role="technician"] #btnOpenCalibrateModal,
-html[data-rbac-role="technician"] #btnDeleteRoute,
-html[data-rbac-role="technician"] #btnSaveRoute,
-html[data-rbac-role="technician"] button[data-action="edit"],
-html[data-rbac-role="technician"] button[data-action="delete"],
-html[data-rbac-role="technician"] [onclick*="editRoute"],
-html[data-rbac-role="technician"] [onclick*="deleteRoute"],
-html[data-rbac-role="technician"] #btnOpenAddLightModal,
-html[data-rbac-role="technician"] #btnAddLight,
-html[data-rbac-role="technician"] #btnEditLight,
-html[data-rbac-role="technician"] #btnDeleteLight,
-html[data-rbac-role="technician"] button[onclick*="setQuickDim"],
-html[data-rbac-role="technician"] button[onclick*="toggleLight"],
-html[data-rbac-role="technician"] button[onclick*="sendLightCommand"],
-html[data-rbac-role="technician"] #btn-turn-on,
-html[data-rbac-role="technician"] #btn-turn-off,
-html[data-rbac-role="technician"] #btnApplyDimming,
-html[data-rbac-role="technician"] #btnToggleLightPower,
-html[data-rbac-role="technician"] #btnOpenConfigModal,
-html[data-rbac-role="technician"] #btnConfigAlerts,
-html[data-rbac-role="technician"] #btnSaveAlertConfig,
-html[data-rbac-role="technician"] #btnUpdateAlertStatus,
-html[data-rbac-role="technician"] #btnSaveStatus,
-html[data-rbac-role="technician"] #btnSaveResolution,
-html[data-rbac-role="technician"] #btnAcceptDispatch,
-html[data-rbac-role="technician"] #btnCloseIncident,
-html[data-rbac-role="technician"] #btnConfirmCloseModal,
-html[data-rbac-role="technician"] #btnConfirmResolve,
-html[data-rbac-role="technician"] #btnAssignTech,
-html[data-rbac-role="technician"] #btnDispatchTech,
-html[data-rbac-role="technician"] #btnAcknowledgeAlert,
-html[data-rbac-role="technician"] button[onclick*="openStatusModal"],
-html[data-rbac-role="technician"] button[onclick*="openConfigModal"],
-html[data-rbac-role="technician"] button[onclick*="updateAlertStatus"],
-html[data-rbac-role="technician"] #btnOpenAddAreaModal,
-html[data-rbac-role="technician"] #btnOpenAddUserModal,
-html[data-rbac-role="technician"] #btnBulkLockUsers,
-html[data-rbac-role="technician"] #btnSaveChanges {
-  display: none !important;
+.sidebar-nav .nav-link.rbac-nav-disabled .nav-icon {
+  color: var(--text-light, #94a3b8) !important;
+}
+
+.sidebar-nav .nav-link.rbac-nav-disabled .rbac-lock-icon {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.rbac-action-disabled {
+  opacity: 0.42 !important;
+  filter: grayscale(0.6);
+  cursor: not-allowed !important;
+  box-shadow: none !important;
+}
+
+.rbac-action-disabled:hover {
+  transform: none !important;
 }
 
 /* --------------------------------------------------------------------------

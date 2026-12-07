@@ -1,12 +1,15 @@
 using SmartLight.HesService.Data;
 using SmartLight.HesService.Options;
 using SmartLight.HesService.Services;
+using SmartLight.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
 var hesOptions = HesServiceOptions.FromConfiguration(builder.Configuration);
 
 builder.Services.AddSingleton(hesOptions);
+builder.Services.AddSingleton(hesOptions.Security);
+builder.Services.AddSingleton<HesPayloadCrypto>();
 builder.Services.AddSingleton<RuntimeFrameBuffer>();
 builder.Services.AddSingleton<PendingDispatchCoordinator>();
 builder.Services.AddSingleton<IHesRepository, HesSqlRepository>();
@@ -45,6 +48,10 @@ app.MapGet("/hes/status", (
         uptimeSeconds = Math.Max(0, (long)(DateTime.UtcNow - tcpGateway.StartedAtUtc).TotalSeconds),
         tcpListening = tcpGateway.IsListening,
         tcpPort = tcpGateway.ListeningPort,
+        mqttListening = tcpGateway.IsListening,
+        mqttPort = tcpGateway.ListeningPort,
+        protocol = "MQTT v3.1.1",
+        encryption = opts.Security.EncryptionEnabled ? "AES-256-GCM" : "PLAIN",
         activeSessionCount = sessions.Count,
         sessions,
         traffic = frameBuffer.GetSnapshot(),
@@ -117,16 +124,17 @@ app.MapPost("/hes/commands", async (
         return Results.BadRequest(new { message = "HanhDong phải là BAT, TAT hoặc DIM." });
     }
 
-    if (!string.IsNullOrWhiteSpace(req.MaTu))
+    if (!string.IsNullOrWhiteSpace(req.MaTu) && hanhDong != "DIM")
     {
         return Results.BadRequest(new { message = "Tủ chiếu sáng vận hành liên tục 24/7; không cho phép bật/tắt nguồn tủ trên phần mềm." });
     }
 
-    var targetCount = (!string.IsNullOrWhiteSpace(req.MaTuyen) ? 1 : 0)
+    var targetCount = (!string.IsNullOrWhiteSpace(req.MaTu) ? 1 : 0)
+                    + (!string.IsNullOrWhiteSpace(req.MaTuyen) ? 1 : 0)
                     + (!string.IsNullOrWhiteSpace(req.MaDen) ? 1 : 0);
     if (targetCount != 1)
     {
-        return Results.BadRequest(new { message = "Phải chỉ định đúng 1 đối tượng điều khiển (MaTuyen hoặc MaDen)." });
+        return Results.BadRequest(new { message = "Phải chỉ định đúng 1 đối tượng điều khiển (MaTu, MaTuyen hoặc MaDen)." });
     }
 
     if (hanhDong == "DIM" && (!req.MucSang.HasValue || req.MucSang.Value > 100))

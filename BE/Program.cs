@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -42,8 +43,39 @@ if (hasHttpsEndpoint)
 
 app.UseCors("AllowAll");
 
+var feRootPath = ResolveFrontendDirectory(app.Environment.ContentRootPath);
+if (feRootPath != null)
+{
+    var feFileProvider = new PhysicalFileProvider(feRootPath);
+    var defaultFilesOptions = new DefaultFilesOptions
+    {
+        FileProvider = feFileProvider
+    };
+    defaultFilesOptions.DefaultFileNames.Clear();
+    defaultFilesOptions.DefaultFileNames.Add("login.html");
+    defaultFilesOptions.DefaultFileNames.Add("index.html");
+
+    app.UseDefaultFiles(defaultFilesOptions);
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = feFileProvider
+    });
+}
+
 app.UseAuthorization();
 
 app.MapControllers();
 
 app.Run();
+
+static string? ResolveFrontendDirectory(string contentRootPath)
+{
+    var candidates = new[]
+    {
+        Path.GetFullPath(Path.Combine(contentRootPath, "..", "FE")),
+        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "FE")),
+        Path.GetFullPath(Path.Combine(contentRootPath, "FE"))
+    };
+
+    return candidates.FirstOrDefault(Directory.Exists);
+}

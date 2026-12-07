@@ -121,7 +121,7 @@
     <Content Include="Scripts\hes-layout.js" />
     <Content Include="Scripts\hes-live.js" />
     <Content Include="HesApi.ashx" />
-    <Content Include="images\logo.svg" />
+    <Content Include="images\logo.png" />
     <Content Include="UcTongQuan.aspx" />
     <Content Include="UcGiamSatDien.aspx" />
     <Content Include="UcTheoDoiLenh.aspx" />

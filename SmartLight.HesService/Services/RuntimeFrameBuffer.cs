@@ -13,7 +13,11 @@ public sealed record HesFrameEntry(
     string RemoteEndPoint,
     string Summary,
     string RawJson,
-    int Bytes);
+    int Bytes,
+    string Topic = "",
+    string DecryptedJson = "",
+    bool Encrypted = false,
+    string CryptoStatus = "");
 
 public sealed record HesTrafficSnapshot(
     long LatestSeq,
@@ -31,7 +35,7 @@ public sealed record HesTrafficSnapshot(
     double BytesPerSec);
 
 /// <summary>
-/// Thread-safe fixed-capacity RAM ring buffer for raw TX/RX HES protocol frames.
+/// Thread-safe fixed-capacity RAM ring buffer for raw TX/RX MQTT + AES-256-GCM HES frames.
 /// Avoids bloating SQL Server while powering live SCADA packet inspection.
 /// </summary>
 public sealed class RuntimeFrameBuffer
@@ -62,11 +66,15 @@ public sealed class RuntimeFrameBuffer
         string maIMEI,
         string remoteEndPoint,
         string summary,
-        string rawJson)
+        string rawJson,
+        string topic = "",
+        string? decryptedJson = null,
+        bool encrypted = false,
+        string cryptoStatus = "")
     {
         var nowUtc = DateTime.UtcNow;
         var nowLocal = nowUtc.ToLocalTime();
-        var bytes = System.Text.Encoding.UTF8.GetByteCount(rawJson) + 1;
+        var bytes = System.Text.Encoding.UTF8.GetByteCount(rawJson) + System.Text.Encoding.UTF8.GetByteCount(topic);
         var isTx = string.Equals(direction, "TX", StringComparison.OrdinalIgnoreCase);
 
         lock (_sync)
@@ -83,7 +91,11 @@ public sealed class RuntimeFrameBuffer
                 remoteEndPoint,
                 summary,
                 rawJson,
-                bytes);
+                bytes,
+                topic,
+                decryptedJson ?? rawJson,
+                encrypted,
+                cryptoStatus);
 
             var capacity = _options.RingBufferCapacity;
             while (_ring.Count >= capacity)
@@ -213,4 +225,3 @@ public sealed class RuntimeFrameBuffer
         return string.Equals(trimmed, "ALL", StringComparison.OrdinalIgnoreCase) ? null : trimmed;
     }
 }
-

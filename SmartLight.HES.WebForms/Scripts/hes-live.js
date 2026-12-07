@@ -86,7 +86,7 @@
             }
             var meta = sideTelemetry.querySelector('.hes-telemetry-meta');
             if (meta) {
-                meta.innerHTML = '<span>RTU TCP: ' + (sys.activeSessionCount || 0) + ' online</span> &nbsp;&bull;&nbsp; <span>Port ' + (sys.tcpPort || 8088) + '</span>';
+                meta.innerHTML = '<span>RTU MQTT: ' + (sys.activeSessionCount || 0) + ' online</span> &nbsp;&bull;&nbsp; <span>Port ' + (sys.tcpPort || 1883) + '</span>';
             }
         }
     }
@@ -1099,7 +1099,7 @@
             if (syncEl) syncEl.textContent = 'Đồng bộ: ' + fmtTime(new Date()) + ' Hôm nay';
             var tcpEl = document.getElementById('hesBottomTcpInfo');
             if (tcpEl && treeData && treeData.systemStatus) {
-                tcpEl.textContent = 'TCP Server: Port ' + (treeData.systemStatus.tcpPort || 8088) + ' (' + (treeData.systemStatus.activeSessionCount || 0) + ' Tủ Online)';
+                tcpEl.textContent = 'MQTT Broker: Port ' + (treeData.systemStatus.tcpPort || 1883) + ' (' + (treeData.systemStatus.activeSessionCount || 0) + ' Tủ Online)';
             }
 
             window.currentSelectedLamp = selected.code;
@@ -1327,7 +1327,7 @@
 
                 var tcpBadge = document.querySelector('.hes-ctrl-badge-tcp span:last-child');
                 if (tcpBadge && data.systemStatus) {
-                    tcpBadge.textContent = (data.systemStatus.tcpListening ? 'TCP Server Ready' : 'HES Service Offline') + ' (' + (data.systemStatus.activeSessionCount || 0) + ' Tủ Online)';
+                    tcpBadge.textContent = (data.systemStatus.tcpListening ? 'MQTT Broker Ready' : 'HES Service Offline') + ' (' + (data.systemStatus.activeSessionCount || 0) + ' Tủ Online)';
                 }
 
                 var filterSel = document.getElementById('filterTargetLog');
@@ -1686,9 +1686,20 @@
             if (parsedHeaderEl) parsedHeaderEl.innerHTML = 'TỦ CHIẾU SÁNG: <strong>' + esc(cabLabel) + '</strong>';
             if (parsedTimeEl) parsedTimeEl.textContent = (f.direction === 'TX' ? 'TX • ' : 'RX • ') + (f.frameType || '--') + ' • ' + (f.timestampLocalText || '--');
 
+            var fType = String(f.frameType || '').toUpperCase();
+            if (fType === 'DECRYPT_ERR' || fType === 'REPLAY_ERR') {
+                if (parsedStatusEl) {
+                    parsedStatusEl.textContent = f.cryptoStatus || 'Giải mã AES-256-GCM thất bại';
+                    parsedStatusEl.style.color = '#DC2626';
+                }
+                parsedBodyEl.innerHTML = '<div style="padding:14px;background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;color:#B91C1C;font-size:12.5px;"><strong>Chặn gói tin không hợp lệ:</strong> ' + esc(f.summary || 'Sai khóa AES-256-GCM hoặc gói tin bị giả mạo.') + '</div>';
+                return;
+            }
+
             var parsed = null;
+            var payloadToParse = (f.decryptedJson && String(f.decryptedJson).trim()) ? f.decryptedJson : f.rawJson;
             try {
-                parsed = JSON.parse(f.rawJson || '{}');
+                parsed = JSON.parse(payloadToParse || '{}');
             } catch (e) {
                 if (parsedStatusEl) {
                     parsedStatusEl.textContent = 'Lỗi đọc JSON';
@@ -1699,11 +1710,12 @@
             }
 
             if (parsedStatusEl) {
-                parsedStatusEl.textContent = f.direction === 'TX' ? 'HES đã phát xuống tủ' : 'Giải mã thành công';
+                var secBadge = f.cryptoStatus ? (' (' + f.cryptoStatus + ')') : '';
+                parsedStatusEl.textContent = (f.direction === 'TX' ? 'HES đã mã hóa & phát xuống tủ' : 'Giải mã thành công') + secBadge;
                 parsedStatusEl.style.color = f.direction === 'TX' ? '#4F46E5' : '#10B981';
             }
 
-            var fType = String(f.frameType || parsed.type || '').toUpperCase();
+            fType = String(f.frameType || parsed.type || '').toUpperCase();
 
             if (fType === 'TELEMETRY' && parsed.tu) {
                 var tu = parsed.tu;
@@ -1802,7 +1814,7 @@
             var jsonBox = document.getElementById('commRawJsonBox');
 
             if (byteBadge) byteBadge.textContent = (f.bytes || 0) + ' BYTES';
-            if (detType) detType.textContent = (f.direction || '--') + ' / ' + (f.frameType || '--');
+            if (detType) detType.textContent = (f.direction || '--') + ' / ' + (f.frameType || '--') + (f.topic ? ' • ' + f.topic : '');
             if (detDev) detDev.textContent = (f.maTu || '--') + (f.maIMEI ? ' (' + f.maIMEI + ')' : '');
             if (detEp) detEp.textContent = f.remoteEndPoint || '--';
 
@@ -1876,7 +1888,7 @@
                 if (statRx) statRx.textContent = (snap.rxPerSec || 0) + ' gói/s';
                 if (statTx) statTx.textContent = (snap.txPerSec || 0) + ' gói/s';
                 if (statBuf) statBuf.textContent = (snap.bufferedCount || 0) + ' / ' + (snap.capacity || 4096);
-                if (statPort) statPort.textContent = String(sys.tcpPort || 8088);
+                if (statPort) statPort.textContent = String(sys.tcpPort || 1883);
 
                 var countBadge = document.getElementById('commFrameCountBadge');
                 if (countBadge) countBadge.textContent = totalRecords + ' gói tin (Trang ' + currentPage + '/' + totalPages + ')';
@@ -1885,7 +1897,7 @@
                 if (!tbody) return;
 
                 if (!data.hesOnline) {
-                    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#DC2626;padding:24px;">SmartLight.HesService (Port 5088/8088) chưa chạy. Hãy khởi chạy SmartLight.HesService để thu nhận gói tin TCP.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#DC2626;padding:24px;">SmartLight.HesService (Port 5088/1883) chưa chạy. Hãy khởi chạy SmartLight.HesService để thu nhận gói tin MQTT.</td></tr>';
                     renderScadaPagination({
                         pagContainerId: 'commPagination',
                         footerInfoId: 'commFooterInfo',
@@ -1901,14 +1913,15 @@
                 }
 
                 if (frames.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94A3B8;padding:24px;">Chưa có gói tin nào khớp bộ lọc trên Port ' + (sys.tcpPort || 8088) + '.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94A3B8;padding:24px;">Chưa có gói tin nào khớp bộ lọc trên Port ' + (sys.tcpPort || 1883) + '.</td></tr>';
                 } else {
                     tbody.innerHTML = frames.map(function (f, i) {
                         var isTx = f.direction === 'TX';
-                        var isErr = String(f.frameType || '').toUpperCase() === 'INVALID';
+                        var upperType = String(f.frameType || '').toUpperCase();
+                        var isErr = upperType === 'INVALID' || upperType === 'DECRYPT_ERR' || upperType === 'REPLAY_ERR';
                         var isSel = selectedSeq ? (f.seq === selectedSeq) : (i === 0);
                         var statusClass = isErr ? 'error' : (isTx ? 'sent' : 'valid');
-                        var statusLabel = isErr ? 'Lỗi JSON' : (isTx ? 'Đã gửi' : 'Đã nhận');
+                        var statusLabel = upperType === 'DECRYPT_ERR' ? 'Lỗi AES' : (upperType === 'REPLAY_ERR' ? 'Chặn Replay' : (isErr ? 'Lỗi JSON' : (isTx ? 'Đã mã hóa & gửi' : 'Đã giải mã')));
                         return '<tr class="' + (isSel ? 'hes-comm-row-selected ' : '') + (isErr ? 'hes-comm-row-error ' : '') + 'js-frame-row" data-idx="' + i + '">' +
                             '<td><strong>#' + esc(f.seq) + '</strong></td>' +
                             '<td style="font-family:Consolas,monospace;color:#334155;">' + esc(f.timestampLocalText) + '</td>' +

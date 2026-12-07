@@ -182,13 +182,13 @@
                         </div>
                         <div class="hes-service-meta">
                             <div class="hes-service-name-row">
-                                <span class="hes-service-name">Cổng TCP đang lắng nghe PORT 8088</span>
+                                <span class="hes-service-name">MQTT Broker đang lắng nghe PORT 1883</span>
                             </div>
-                            <span class="hes-service-desc">Chế độ giao tiếp: [TCP/IP RAW &amp; SCADA APDU]</span>
+                            <span class="hes-service-desc">Chế độ giao tiếp: [MQTT v3.1.1 + AES-256-GCM Payload]</span>
                         </div>
                     </div>
                     <div class="hes-service-right">
-                        <span class="hes-pill-ip">0.0.0.0:8088</span>
+                        <span class="hes-pill-ip">0.0.0.0:1883</span>
                     </div>
                 </div>
             </div>

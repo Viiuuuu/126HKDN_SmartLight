@@ -462,7 +462,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (attrLastSeen) attrLastSeen.textContent = selected.lastSeen;
     if (detailDimVal) detailDimVal.textContent = `${selected.dim} %`;
 
-    const pctVal = selected.active ? (selected.dim > 0 ? selected.dim : 100) : 0;
+    const pctVal = selected.type === 'TU'
+      ? (selected.active ? selected.dim : 0)
+      : (selected.active ? (selected.dim > 0 ? selected.dim : 100) : 0);
     if (gaugeTextSafe()) gaugePercentText.textContent = `${pctVal}%`;
     if (gaugeFillBar) gaugeFillBar.style.width = `${pctVal}%`;
 
@@ -476,7 +478,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const ownerCab = stateData.cabinets.find((c) => strOf(c, 'maTu', 'MaTu') === selected.ownerMaTu);
     const cabInfo = ownerCab ? window.getCabinetStateInfo(ownerCab) : { canRunLoads: false, isOnline: false, powerDetail: '' };
-    const allowControl = selected.type !== 'TU' && cabInfo.canRunLoads;
+    const allowPowerControl = selected.type !== 'TU' && cabInfo.canRunLoads;
+    const allowDimControl = cabInfo.canRunLoads;
 
     if (detailHeroBox) {
       detailHeroBox.classList.toggle('is-fault', !!selected.hasFault);
@@ -503,12 +506,12 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    if (btnPowerOn) btnPowerOn.disabled = !allowControl || selected.active;
-    if (btnPowerOff) btnPowerOff.disabled = !allowControl || !selected.active;
-    if (btnSendDim) btnSendDim.disabled = !allowControl;
-    if (dimRangeSlider) dimRangeSlider.disabled = !allowControl;
-    if (dimNumberInput) dimNumberInput.disabled = !allowControl;
-    dimTickButtons.forEach((b) => { b.disabled = !allowControl; });
+    if (btnPowerOn) btnPowerOn.disabled = !allowPowerControl || selected.active;
+    if (btnPowerOff) btnPowerOff.disabled = !allowPowerControl || !selected.active;
+    if (btnSendDim) btnSendDim.disabled = !allowDimControl;
+    if (dimRangeSlider) dimRangeSlider.disabled = !allowDimControl;
+    if (dimNumberInput) dimNumberInput.disabled = !allowDimControl;
+    dimTickButtons.forEach((b) => { b.disabled = !allowDimControl; });
 
     const typeHeader = selected.type === 'TU' ? 'TỦ CHIẾU SÁNG' : selected.type === 'TUYEN' ? 'TUYẾN CHIẾU SÁNG' : 'ĐIỂM ĐÈN';
     if (ctrlTargetLabel) ctrlTargetLabel.textContent = `[${typeHeader}] ${selected.code} – ${selected.name}`;
@@ -516,7 +519,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (selected.type === 'TU') {
       if (btnPowerOnText) btnPowerOnText.textContent = 'TỦ VẬN HÀNH 24/7';
       if (btnPowerOffText) btnPowerOffText.textContent = 'KHÔNG ĐƯỢC TẮT TỦ';
-      if (ctrlTargetNotice) ctrlTargetNotice.innerHTML = `<strong>Tủ duy trì hoạt động 24/7:</strong> Không cho phép chủ động bật/tắt nguồn tủ trên phần mềm. Hãy chọn <strong>Tuyến</strong> hoặc <strong>Điểm đèn</strong> bên dưới để điều khiển.`;
+      if (ctrlTargetNotice) ctrlTargetNotice.innerHTML = `<strong>Tủ duy trì hoạt động 24/7:</strong> Không cho phép bật/tắt nguồn tủ trên phần mềm, nhưng có thể <strong>DIM độ sáng</strong> cho toàn bộ các tuyến/đèn thuộc tủ <strong>${esc(selected.code)}</strong>.`;
     } else if (selected.type === 'TUYEN') {
       if (btnPowerOnText) btnPowerOnText.textContent = `BẬT TUYẾN ${selected.code}`;
       if (btnPowerOffText) btnPowerOffText.textContent = `TẮT TUYẾN ${selected.code}`;
@@ -528,9 +531,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (ctrlOfflineWarning) {
-      if (selected.type !== 'TU' && ownerCab && !cabInfo.canRunLoads) {
+      if (ownerCab && !cabInfo.canRunLoads) {
         ctrlOfflineWarning.style.display = 'block';
-        ctrlOfflineWarning.innerHTML = `⚠️ <strong>Khóa điều khiển:</strong> ${esc(cabInfo.powerDetail)}. Tuyến và Điểm đèn chỉ được phép hoạt động khi Tủ ở trạng thái điện lưới bình thường (1,1,0).`;
+        ctrlOfflineWarning.innerHTML = `⚠️ <strong>Khóa điều khiển:</strong> ${esc(cabInfo.powerDetail)}. Tủ, Tuyến và Điểm đèn chỉ được phép điều khiển khi Tủ ở trạng thái điện lưới bình thường (1,1,0).`;
       } else {
         ctrlOfflineWarning.style.display = 'none';
       }
@@ -772,7 +775,7 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('Vui lòng chọn một đối tượng trong cây thiết bị trước.', 'error');
       return;
     }
-    if (selected.type === 'TU') {
+    if (selected.type === 'TU' && action !== 'DIM') {
       showToast('Tủ chiếu sáng vận hành liên tục 24/7; không được phép bật/tắt nguồn tủ trên phần mềm.', 'error');
       return;
     }

@@ -1,6 +1,7 @@
 using System.Text;
 using SmartLight.DeviceSimulator.Models;
 using SmartLight.DeviceSimulator.Services;
+using SmartLight.Security;
 
 Console.OutputEncoding = Encoding.UTF8;
 Console.InputEncoding = Encoding.UTF8;
@@ -68,11 +69,12 @@ if (isAllMode)
     Console.WriteLine("=================================================================");
     Console.WriteLine("  SMARTLIGHT - GIẢ LẬP ĐỒNG THỜI TOÀN BỘ TỦ CHIẾU SÁNG (ALL)");
     Console.WriteLine("=================================================================");
-    Console.WriteLine($"  HES Endpoint : {options.Host}:{options.Port}");
+    Console.WriteLine($"  MQTT Broker  : {options.Host}:{options.Port}");
+    Console.WriteLine($"  Bảo mật      : {(options.PlainMode ? "Plaintext (--plain)" : "AES-256-GCM (Mã hóa payload JSON)")}");
     Console.WriteLine($"  Đồng bộ DB   : {(options.NoDb ? "Tắt (--no-db)" : "Bật (tự nhận tủ mới / xóa mềm mỗi 5s)")}");
     var snapshot = runtime.GetSummarySnapshot();
     Console.WriteLine($"  Số tủ chạy   : {snapshot.Count} tủ ({(snapshot.Count == 0 ? "chưa có" : string.Join(", ", snapshot))})");
-    Console.WriteLine("  Tất cả tủ có maIMEI sẽ tự động kết nối TCP và duy trì Online đồng thời!");
+    Console.WriteLine("  Tất cả tủ có maIMEI sẽ tự động kết nối MQTT và duy trì Online đồng thời!");
     Console.WriteLine("=================================================================");
     runtime.TryGetActive(out var firstEngine, out _, out var activeCount);
     PrintMenuGuide(firstEngine, activeCount > 1);
@@ -174,10 +176,11 @@ return 0;
 static void PrintBanner(CabinetSimulationEngine engine, SimulatorOptions opt)
 {
     Console.WriteLine("=================================================================");
-    Console.WriteLine("  SMARTLIGHT - TỦ CHIẾU SÁNG GIẢ LẬP (TCP/IP + TELEMETRY)");
+    Console.WriteLine("  SMARTLIGHT - TỦ CHIẾU SÁNG GIẢ LẬP (MQTT + AES-256-GCM)");
     Console.WriteLine("=================================================================");
     Console.WriteLine($"  Thiết bị     : {engine.MaIMEI} ({engine.MaTu} - {engine.TenTu})");
-    Console.WriteLine($"  HES Endpoint : {opt.Host}:{opt.Port}");
+    Console.WriteLine($"  MQTT Broker  : {opt.Host}:{opt.Port}");
+    Console.WriteLine($"  Bảo mật      : {(opt.PlainMode ? "Plaintext (--plain)" : "AES-256-GCM (Mã hóa payload JSON)")}");
     Console.WriteLine($"  Heartbeat    : mỗi {opt.HeartbeatSeconds}s | Telemetry: mỗi {opt.TelemetrySeconds}s");
     Console.WriteLine("=================================================================");
 }
@@ -332,6 +335,7 @@ internal sealed class SimulatorRuntimeManager
     private readonly SimulatorOptions _options;
     private readonly Action<string> _log;
     private readonly CancellationToken _appToken;
+    private readonly HesPayloadCrypto _crypto;
     private readonly object _sync = new();
     private readonly List<ManagedCabinetEntry> _entries = [];
     private int _activeIndex;
@@ -341,6 +345,14 @@ internal sealed class SimulatorRuntimeManager
         _options = options;
         _log = log;
         _appToken = appToken;
+        _crypto = new HesPayloadCrypto(new HesSecurityOptions
+        {
+            EncryptionEnabled = !options.PlainMode,
+            RequireEncryptedInbound = !options.PlainMode,
+            MasterKeyBase64 = string.IsNullOrWhiteSpace(options.PskBase64)
+                ? HesSecurityOptions.DefaultMasterKeyBase64
+                : options.PskBase64
+        });
     }
 
     public ManagedCabinetEntry AddCabinet(SimulatedCabinet cabinet, bool logJoin)
@@ -352,7 +364,8 @@ internal sealed class SimulatorRuntimeManager
             _options.Port,
             TimeSpan.FromSeconds(_options.HeartbeatSeconds),
             TimeSpan.FromSeconds(_options.TelemetrySeconds),
-            _log);
+            _log,
+            _crypto);
 
         var entryCts = CancellationTokenSource.CreateLinkedTokenSource(_appToken);
         var runTask = Task.Run(async () =>
@@ -563,6 +576,8 @@ internal sealed record SimulatorOptions(
     int HeartbeatSeconds,
     int TelemetrySeconds,
     string ConnectionString,
+    string? PskBase64,
+    bool PlainMode,
     bool NoDb,
     bool Headless,
     bool ShowHelp)
@@ -571,10 +586,12 @@ internal sealed record SimulatorOptions(
     {
         var deviceId = "ALL"; // Mặc định chạy đồng thời toàn bộ tủ từ DB (hoặc 4 tủ mẫu)
         var host = "127.0.0.1";
-        var port = 8088;
+        var port = 1883;
         var hbSec = 10;
         var teleSec = 5;
         var connStr = SimulatorDbRepository.DefaultConnectionString;
+        string? pskBase64 = null;
+        var plainMode = false;
         var noDb = false;
         var headless = false;
         var help = false;
@@ -591,6 +608,12 @@ internal sealed record SimulatorOptions(
                 case "--all":
                 case "-a":
                     deviceId = "ALL";
+                    break;
+                case "--plain":
+                    plainMode = true;
+                    break;
+                case "--psk":
+                    if (i + 1 < args.Length) pskBase64 = args[++i];
                     break;
                 case "--no-db":
                     noDb = true;
@@ -625,7 +648,7 @@ internal sealed record SimulatorOptions(
             }
         }
 
-        return new SimulatorOptions(deviceId, host, port, hbSec, teleSec, connStr, noDb, headless, help);
+        return new SimulatorOptions(deviceId, host, port, hbSec, teleSec, connStr, pskBase64, plainMode, noDb, headless, help);
     }
 
     public static void PrintHelp()
@@ -633,8 +656,10 @@ internal sealed record SimulatorOptions(
         Console.WriteLine("Cách dùng: dotnet run --project SmartLight.DeviceSimulator -- [tùy chọn]");
         Console.WriteLine("  -a, --all                  Chạy đồng thời TẤT CẢ tủ có maIMEI từ DB (hoặc 4 tủ mẫu)");
         Console.WriteLine("  -d, --device <maIMEI>      Mã IMEI tủ (vd SIM-TU-001, SIM-TU-005 hoặc ALL, mặc định: ALL)");
-        Console.WriteLine("      --host <ip>            IP của HES TCP Server (mặc định: 127.0.0.1)");
-        Console.WriteLine("  -p, --port <port>          Cổng TCP của HES Server (mặc định: 8088)");
+        Console.WriteLine("      --host <ip>            IP của HES MQTT Broker (mặc định: 127.0.0.1)");
+        Console.WriteLine("  -p, --port <port>          Cổng MQTT của HES Broker (mặc định: 1883)");
+        Console.WriteLine("      --psk <base64>         Master Key Base64 dùng dẫn xuất khóa AES-256-GCM");
+        Console.WriteLine("      --plain                Tắt mã hóa AES-256-GCM (chỉ dùng để test từ chối plaintext)");
         Console.WriteLine("      --heartbeat-sec <s>    Chu kỳ gửi HEARTBEAT tính bằng giây (mặc định: 10)");
         Console.WriteLine("      --telemetry-sec <s>    Chu kỳ gửi TELEMETRY tính bằng giây (mặc định: 5)");
         Console.WriteLine("  -c, --connection <str>     Chuỗi kết nối SQL Server (mặc định: localhost/dbSmartLight)");

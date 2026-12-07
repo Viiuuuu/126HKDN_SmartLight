@@ -122,12 +122,12 @@ namespace SmartLight.HES.WebForms.Data
             var hesStatus = RequestHesJson("GET", "/hes/status");
             var hesRunning = hesStatus != null && hesStatus.Value<bool?>("serviceRunning") == true;
 
-            var tcpPort = 8088;
+            var tcpPort = 1883;
             var tcpListening = false;
             var activeSessionCount = 0;
             if (hesStatus != null)
             {
-                tcpPort = hesStatus.Value<int?>("tcpPort") ?? 8088;
+                tcpPort = hesStatus.Value<int?>("mqttPort") ?? hesStatus.Value<int?>("tcpPort") ?? 1883;
                 tcpListening = hesStatus.Value<bool?>("tcpListening") == true;
                 activeSessionCount = hesStatus.Value<int?>("activeSessionCount") ?? 0;
             }
@@ -609,10 +609,10 @@ namespace SmartLight.HES.WebForms.Data
             var code = (targetCode ?? string.Empty).Trim();
             var action = (hanhDong ?? string.Empty).Trim().ToUpperInvariant();
 
-            if (type == "TU")
+            if (type == "TU" && action != "DIM")
                 throw new ArgumentException("Tủ chiếu sáng vận hành liên tục 24/7; không cho phép bật/tắt nguồn tủ trên phần mềm.");
-            if (string.IsNullOrEmpty(code) || (type != "TUYEN" && type != "DEN"))
-                throw new ArgumentException("Đối tượng điều khiển phải là TUYEN hoặc DEN.");
+            if (string.IsNullOrEmpty(code) || (type != "TU" && type != "TUYEN" && type != "DEN"))
+                throw new ArgumentException("Đối tượng điều khiển phải là TU, TUYEN hoặc DEN.");
             if (action != "BAT" && action != "TAT" && action != "DIM")
                 throw new ArgumentException("Hành động phải là BAT, TAT hoặc DIM.");
 

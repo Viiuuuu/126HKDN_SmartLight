@@ -430,6 +430,10 @@
               <span class="material-symbols-outlined text-[18px]">person_add</span>
               <span>Thêm người dùng</span>
             </button>
+            <button id="btnBulkUnlockUsers" type="button" class="hidden h-10 px-4 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-700 hover:bg-emerald-100 text-xs font-bold flex items-center gap-2 shadow-xs transition-all">
+              <span class="material-symbols-outlined text-[18px]">lock_open</span>
+              <span id="bulkUnlockBtnText">Mở khóa</span>
+            </button>
             <button id="btnBulkLockUsers" type="button" class="h-10 px-4 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-700 hover:bg-rose-100 text-xs font-bold flex items-center gap-2 shadow-xs transition-all">
               <span class="material-symbols-outlined text-[18px]">lock</span>
               <span id="bulkLockBtnText">Khóa tài khoản</span>
@@ -450,7 +454,7 @@
           </div>
 
           <div class="flex flex-wrap sm:flex-nowrap items-center gap-3">
-            <div class="min-w-[180px] flex-1 sm:flex-initial">
+            <div class="min-w-[170px] flex-1 sm:flex-initial">
               <select
                 id="filterRoleSelect"
                 class="w-full h-10 pl-3.5 pr-9 rounded-xl bg-white border border-surface-container-high text-xs font-medium text-on-surface-variant focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 cursor-pointer transition-all"
@@ -463,6 +467,16 @@
             </div>
 
             <div class="min-w-[180px] flex-1 sm:flex-initial">
+              <select
+                id="filterAreaSelect"
+                class="w-full h-10 pl-3.5 pr-9 rounded-xl bg-white border border-surface-container-high text-xs font-medium text-on-surface-variant focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 cursor-pointer transition-all"
+              >
+                <option value="all" selected>Tất cả khu vực</option>
+                <option value="__GLOBAL__">Toàn hệ thống</option>
+              </select>
+            </div>
+
+            <div class="min-w-[160px] flex-1 sm:flex-initial">
               <select
                 id="filterStatusSelect"
                 class="w-full h-10 pl-3.5 pr-9 rounded-xl bg-white border border-surface-container-high text-xs font-medium text-on-surface-variant focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 cursor-pointer transition-all"
@@ -478,18 +492,23 @@
         <!-- Users Table Card -->
         <section class="bg-white rounded-2xl border border-surface-container-high/80 shadow-xs overflow-hidden">
           <div class="w-full overflow-x-auto">
-            <table class="w-full text-left border-collapse min-w-[960px]">
+            <table class="w-full text-left border-collapse min-w-[1040px]">
               <thead>
                 <tr class="bg-surface-container-low/80 border-b border-surface-container-high/80 text-[11px] font-bold text-outline uppercase tracking-wider select-none">
                   <th class="py-3.5 px-4 text-center w-14">STT</th>
                   <th class="py-3.5 px-4">Tên đăng nhập</th>
                   <th class="py-3.5 px-4">Họ tên</th>
                   <th class="py-3.5 px-4">Vai trò</th>
+                  <th class="py-3.5 px-4">Khu vực</th>
                   <th class="py-3.5 px-4">Số điện thoại</th>
                   <th class="py-3.5 px-4">Email</th>
                   <th class="py-3.5 px-4 text-center">Trạng thái</th>
                   <th class="py-3.5 px-4 text-center">Ngày tạo</th>
-                  <th class="py-3.5 px-4 text-center w-16">Chọn</th>
+                  <th class="py-3.5 px-4 text-center w-16">
+                    <label class="inline-flex items-center justify-center gap-1 cursor-pointer" title="Chọn / bỏ chọn tất cả trên trang">
+                      <input type="checkbox" id="selectAllUsersCheckbox" class="user-row-checkbox w-4 h-4 rounded border-outline-variant cursor-pointer" aria-label="Chọn tất cả người dùng trên trang">
+                    </label>
+                  </th>
                   <th class="py-3.5 px-4 text-center w-20">Thao tác</th>
                 </tr>
               </thead>
@@ -568,10 +587,6 @@
             <strong id="drawerEmail" class="text-xs font-bold text-primary truncate">—</strong>
           </div>
           <div class="px-3.5 py-2.5 rounded-xl bg-surface-container-low/80 border border-surface-container-high/40 flex items-center justify-between gap-2">
-            <span class="text-outline text-xs">Ngày sinh</span>
-            <strong id="drawerDob" class="font-mono text-xs font-bold text-on-surface">—</strong>
-          </div>
-          <div class="px-3.5 py-2.5 rounded-xl bg-surface-container-low/80 border border-surface-container-high/40 flex items-center justify-between gap-2">
             <span class="text-outline text-xs">Ngày tạo</span>
             <strong id="drawerCreatedAt" class="font-mono text-xs font-bold text-on-surface">—</strong>
           </div>
@@ -626,7 +641,8 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label for="formUsername" class="block text-xs font-semibold text-on-surface-variant mb-1">Tên đăng nhập *</label>
-            <input id="formUsername" type="text" required maxlength="50" placeholder="VD: nam.nguyen" class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high font-mono text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
+            <input id="formUsername" type="text" required maxlength="50" placeholder="VD: nam.nguyen" class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high font-mono text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
+            <p id="formUsernameHint" class="hidden text-[11px] text-outline mt-1">Tên đăng nhập được cố định sau khi tạo tài khoản.</p>
           </div>
           <div>
             <label for="formFullName" class="block text-xs font-semibold text-on-surface-variant mb-1">Họ và tên *</label>
@@ -640,10 +656,15 @@
             <button type="button" id="btnGenPassword" class="text-[11px] font-bold text-primary hover:underline">Tạo mật khẩu ngẫu nhiên</button>
           </div>
           <div class="relative flex items-center">
-            <input id="formPassword" type="password" minlength="6" maxlength="100" placeholder="Nhập mật khẩu (tối thiểu 6 ký tự)" class="w-full h-10 pl-3.5 pr-10 rounded-xl bg-surface-container-low border border-surface-container-high font-mono text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
-            <button type="button" id="btnTogglePassword" class="absolute right-2.5 text-outline hover:text-on-surface p-1" title="Hiện / Ẩn mật khẩu">
-              <span class="material-symbols-outlined text-[18px]" id="togglePasswordIcon">visibility</span>
-            </button>
+            <input id="formPassword" type="password" minlength="6" maxlength="100" placeholder="Nhập mật khẩu (tối thiểu 6 ký tự)" class="w-full h-10 pl-3.5 pr-20 rounded-xl bg-surface-container-low border border-surface-container-high font-mono text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
+            <div class="absolute right-2 flex items-center gap-0.5">
+              <button type="button" id="btnCopyPassword" class="text-outline hover:text-primary p-1 rounded-md transition" title="Sao chép mật khẩu">
+                <span class="material-symbols-outlined text-[17px]">content_copy</span>
+              </button>
+              <button type="button" id="btnTogglePassword" class="text-outline hover:text-on-surface p-1 rounded-md transition" title="Hiện / Ẩn mật khẩu">
+                <span class="material-symbols-outlined text-[18px]" id="togglePasswordIcon">visibility</span>
+              </button>
+            </div>
           </div>
           <p id="formPasswordHint" class="text-[11px] text-outline mt-1">Ghi nhớ hoặc sao chép mật khẩu này để cấp cho người dùng đăng nhập.</p>
         </div>
@@ -651,7 +672,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label for="formPhone" class="block text-xs font-semibold text-on-surface-variant mb-1">Số điện thoại *</label>
-            <input id="formPhone" type="text" required maxlength="15" placeholder="VD: 0905123456" class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high font-mono text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
+            <input id="formPhone" type="tel" required maxlength="15" placeholder="VD: 0905123456" class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high font-mono text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
           </div>
           <div>
             <label for="formEmail" class="block text-xs font-semibold text-on-surface-variant mb-1">Email *</label>
@@ -659,7 +680,7 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label for="formRole" class="block text-xs font-semibold text-on-surface-variant mb-1">Vai trò</label>
             <select id="formRole" class="w-full h-10 px-3 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
@@ -669,23 +690,20 @@
             </select>
           </div>
           <div>
-            <label for="formKhuVuc" class="block text-xs font-semibold text-on-surface-variant mb-1">Khu vực</label>
-            <select id="formKhuVuc" class="w-full h-10 px-3 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
+            <label for="formKhuVuc" class="block text-xs font-semibold text-on-surface-variant mb-1">Khu vực phụ trách</label>
+            <select id="formKhuVuc" class="w-full h-10 px-3 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
               <option value="">Toàn hệ thống</option>
             </select>
-          </div>
-          <div>
-            <label for="formStatus" class="block text-xs font-semibold text-on-surface-variant mb-1">Trạng thái</label>
-            <select id="formStatus" class="w-full h-10 px-3 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
-              <option value="Hoạt động" selected>Hoạt động</option>
-              <option value="Tạm khóa">Tạm khóa</option>
-            </select>
+            <p id="formAreaHint" class="hidden text-[11px] text-outline mt-1">Quản trị viên luôn quản lý toàn hệ thống.</p>
           </div>
         </div>
 
         <div>
-          <label for="formDob" class="block text-xs font-semibold text-on-surface-variant mb-1">Ngày sinh</label>
-          <input id="formDob" type="date" value="1998-01-01" class="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
+          <label for="formStatus" class="block text-xs font-semibold text-on-surface-variant mb-1">Trạng thái tài khoản</label>
+          <select id="formStatus" class="w-full h-10 px-3 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface focus:bg-white focus:border-primary focus:outline-none">
+            <option value="Hoạt động" selected>Hoạt động</option>
+            <option value="Tạm khóa">Tạm khóa</option>
+          </select>
         </div>
 
         <div class="pt-3 border-t border-surface-container-high/70 flex items-center justify-end gap-2.5">

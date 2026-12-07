@@ -85,13 +85,13 @@
                     <line x1="12" y1="16" x2="12" y2="12"></line>
                     <line x1="12" y1="8" x2="12.01" y2="8"></line>
                 </svg>
-                <span>Luồng gói tin TCP trực tiếp từ <strong>SmartLight.HesService</strong> (JSON / UTF-8).</span>
+                <span>Luồng gói tin MQTT v3.1.1 từ <strong>SmartLight.HesService</strong> (Payload mã hóa <strong>AES-256-GCM</strong>).</span>
             </div>
             <div class="hes-comm-buffer-stats">
                 <span class="hes-comm-buffer-stat-item">Nhận (RX): <strong id="statRxRate">0 gói/s</strong></span>
                 <span class="hes-comm-buffer-stat-item">Gửi (TX): <strong id="statTxRate">0 gói/s</strong></span>
                 <span class="hes-comm-buffer-stat-item">Bộ đệm: <strong id="statBufferCount">0 / 4096</strong></span>
-                <span class="hes-comm-buffer-stat-item">Cổng TCP: <strong id="statTcpPort">8088</strong></span>
+                <span class="hes-comm-buffer-stat-item">Cổng MQTT: <strong id="statTcpPort">1883</strong></span>
             </div>
         </div>
     </div>
@@ -154,7 +154,7 @@
                         <polyline points="16 18 22 12 16 6"></polyline>
                         <polyline points="8 6 2 12 8 18"></polyline>
                     </svg>
-                    <span>DỮ LIỆU GÓI TIN GỐC (JSON)</span>
+                    <span>DỮ LIỆU GÓI TIN ĐÓNG GÓI MQTT (AES-256-GCM)</span>
                 </div>
                 <div class="hes-comm-detail-header-actions">
                     <span class="hes-proto-tag" id="commFrameByteBadge" style="background: #E2E8F0; color: #475569; font-weight: 700;">0 BYTES</span>
@@ -170,7 +170,7 @@
 
             <div class="hes-comm-specs-footer" style="margin-top: 0; margin-bottom: 12px; padding-top: 0; border-top: none;">
                 <div class="hes-comm-spec-item">
-                    <span class="hes-comm-spec-label">CHIỀU / LOẠI:</span>
+                    <span class="hes-comm-spec-label">CHIỀU / TOPIC:</span>
                     <span class="hes-comm-spec-value" id="commDetailType">--</span>
                 </div>
                 <div class="hes-comm-spec-item">
