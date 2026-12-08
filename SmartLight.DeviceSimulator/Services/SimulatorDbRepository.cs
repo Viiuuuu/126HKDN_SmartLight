@@ -21,6 +21,25 @@ public sealed class SimulatorDbRepository
             : connectionString;
     }
 
+    /// <summary>
+    /// Đọc ngưỡng "ắc quy sắp cạn" (V) từ CauHinhCanhBao.AC_QUY_SAP_CAN – cùng nguồn HES dùng để sinh cảnh báo.
+    /// </summary>
+    public async Task<decimal?> LoadLowBatteryThresholdAsync(CancellationToken cancellationToken = default)
+    {
+        await using var conn = new SqlConnection(_connectionString);
+        await conn.OpenAsync(cancellationToken);
+
+        const string sql = """
+            SELECT TOP (1) nguongGiaTri
+            FROM CauHinhCanhBao
+            WHERE loaiCanhBao = 'AC_QUY_SAP_CAN'
+            ORDER BY CASE WHEN dangBat = 1 THEN 0 ELSE 1 END, maCauHinh ASC;
+            """;
+        await using var cmd = new SqlCommand(sql, conn);
+        var value = await cmd.ExecuteScalarAsync(cancellationToken);
+        return value is decimal d ? d : null;
+    }
+
     public async Task<IReadOnlyList<SimulatedCabinet>> LoadActiveCabinetsAsync(CancellationToken cancellationToken = default)
     {
         await using var conn = new SqlConnection(_connectionString);

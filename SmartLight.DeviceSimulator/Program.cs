@@ -42,6 +42,7 @@ if (dbRepo is not null)
     {
         initialCabinets = await dbRepo.LoadActiveCabinetsAsync(appCts.Token);
         dbAvailableAtStartup = true;
+        await RefreshBatteryThresholdAsync(dbRepo, appCts.Token);
     }
     catch (Exception ex)
     {
@@ -122,6 +123,7 @@ if (dbRepo is not null)
         try
         {
             var latestCabinets = await dbRepo.LoadActiveCabinetsAsync(appCts.Token);
+            await RefreshBatteryThresholdAsync(dbRepo, appCts.Token);
             if (consecutiveDbFailure)
             {
                 consecutiveDbFailure = false;
@@ -173,6 +175,20 @@ await runtime.WaitAllAsync();
 Log("Simulator đã dừng.");
 return 0;
 
+static async Task RefreshBatteryThresholdAsync(SimulatorDbRepository repo, CancellationToken ct)
+{
+    var threshold = await repo.LoadLowBatteryThresholdAsync(ct);
+    if (threshold.HasValue && threshold.Value != CabinetSimulationEngine.LowBatteryThresholdVolts)
+    {
+        var before = CabinetSimulationEngine.LowBatteryThresholdVolts;
+        CabinetSimulationEngine.LowBatteryThresholdVolts = threshold.Value;
+        if (CabinetSimulationEngine.LowBatteryThresholdVolts != before)
+        {
+            Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] [DB] Ngưỡng ắc quy sắp cạn (AC_QUY_SAP_CAN) = {CabinetSimulationEngine.LowBatteryThresholdVolts:0.00}V.");
+        }
+    }
+}
+
 static void PrintBanner(CabinetSimulationEngine engine, SimulatorOptions opt)
 {
     Console.WriteLine("=================================================================");
@@ -197,7 +213,7 @@ static void PrintMenuGuide(CabinetSimulationEngine? activeEngine, bool hasMultip
     }
     Console.WriteLine("  --- CHỌN NHANH 6 TRẠNG THÁI TỦ (1 PHÍM BẤM) ---");
     Console.WriteLine("  [A] (1,1,0) Online  - Điện lưới bình thường (cho phép bật/DIM tuyến & đèn)");
-    Console.WriteLine("  [B] (1,0,1) Online  - Mất điện lưới, đang chạy ắc quy");
+    Console.WriteLine("  [B] (1,0,1) Online  - Mất điện lưới, đang chạy ắc quy (áp tụt dần -> tự sang C -> cạn 10.5V thì Offline)");
     Console.WriteLine("  [C] (1,0,2) Online  - Đang chạy ắc quy, ắc quy sắp cạn");
     Console.WriteLine("  [D] (0,1,0) Offline - Mất kết nối khi còn điện lưới");
     Console.WriteLine("  [E] (0,0,1) Offline - Mất kết nối khi đang chạy ắc quy");

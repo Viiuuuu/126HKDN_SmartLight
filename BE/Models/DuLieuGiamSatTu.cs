@@ -35,6 +35,10 @@ public class DuLieuGiamSatTu
     [Column("dienNang", TypeName = "decimal(15,3)")]
     public decimal? DienNang { get; set; }
 
+    /// <summary>Điện áp ắc quy dự phòng (V) tại thời điểm đo.</summary>
+    [Column("dienApAcQuy", TypeName = "decimal(5,2)")]
+    public decimal? DienApAcQuy { get; set; }
+
     [Column("thoiGianDo")]
     public DateTime ThoiGianDo { get; set; } = DateTime.Now;
 

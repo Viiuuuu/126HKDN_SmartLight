@@ -19,6 +19,43 @@
         return Number(val).toFixed(digits === undefined ? 1 : digits);
     }
 
+    // Bảng tra V -> % giống SmartLight.HesService/Protocol/BatteryLevel.cs (ắc quy chì-axit 12V).
+    // Chỉ dùng cho khung giải mã gói TELEMETRY (gói tin chỉ mang V); các màn khác đọc % đã lưu trong DB.
+    var BATTERY_CURVE = [[12.70, 100], [12.50, 90], [12.20, 60], [12.00, 40], [11.80, 25], [11.50, 15], [11.10, 5], [10.50, 0]];
+    function batteryPercentFromVolts(volts) {
+        var v = Number(volts);
+        if (isNaN(v)) return null;
+        if (v >= BATTERY_CURVE[0][0]) return 100;
+        if (v <= BATTERY_CURVE[BATTERY_CURVE.length - 1][0]) return 0;
+        for (var i = 0; i < BATTERY_CURVE.length - 1; i++) {
+            var hi = BATTERY_CURVE[i], lo = BATTERY_CURVE[i + 1];
+            if (v <= hi[0] && v >= lo[0]) {
+                return Math.round(lo[1] + (v - lo[0]) / (hi[0] - lo[0]) * (hi[1] - lo[1]));
+            }
+        }
+        return 0;
+    }
+
+    // Ắc quy dự phòng: % từ TuChieuSang.dungLuongAcQuy (HES tự tính), V từ DuLieuGiamSatTu.dienApAcQuy.
+    // Tủ Offline -> làm mờ vì chỉ là giá trị đo cuối cùng.
+    function batteryHtml(pctRaw, voltsRaw, isOnline, lastSeen) {
+        var hasPct = pctRaw !== null && pctRaw !== undefined && pctRaw !== '' && !isNaN(Number(pctRaw));
+        var hasV = voltsRaw !== null && voltsRaw !== undefined && voltsRaw !== '' && !isNaN(Number(voltsRaw));
+        if (!hasPct && !hasV) return '<span style="color:#94A3B8;">—</span>';
+        var pct = hasPct ? Math.max(0, Math.min(100, Math.round(Number(pctRaw)))) : null;
+        var color = pct === null ? '#94A3B8' : (pct >= 50 ? '#16A34A' : (pct >= 20 ? '#D97706' : '#DC2626'));
+        var stale = !isOnline;
+        var title = 'Ắc quy dự phòng: ' + (pct === null ? '--' : pct + '%') + (hasV ? ' (' + num(voltsRaw, 2) + ' V)' : '') +
+            (stale ? ' – Tủ Offline, giá trị đo cuối' + (lastSeen ? ' lúc ' + fmtDateTime(lastSeen) : '') : '');
+        return '<span title="' + esc(title) + '" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-weight:700;color:' + color + ';' +
+            (stale ? 'opacity:.5;filter:grayscale(.6);' : '') + '">' +
+            '<span style="position:relative;display:inline-block;width:26px;height:11px;border:1.5px solid currentColor;border-radius:3px;padding:1px;box-sizing:border-box;">' +
+            '<span style="display:block;height:100%;width:' + (pct === null ? 0 : pct) + '%;background:currentColor;border-radius:1px;"></span></span>' +
+            '<span>' + (pct === null ? '--' : pct + '%') + '</span>' +
+            (hasV ? '<span style="color:#64748B;font-weight:500;">' + num(voltsRaw, 2) + 'V</span>' : '') +
+            '</span>';
+    }
+
     function pad2(n) {
         return n < 10 ? '0' + n : String(n);
     }
@@ -282,7 +319,7 @@
                 var tbody = document.querySelector('#hesCabinetTable tbody');
                 if (tbody) {
                     if (cabs.length === 0) {
-                        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#94A3B8;padding:24px;">Không tìm thấy tủ chiếu sáng nào phù hợp.</td></tr>';
+                        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94A3B8;padding:24px;">Không tìm thấy tủ chiếu sáng nào phù hợp.</td></tr>';
                     } else {
                         tbody.innerHTML = cabs.map(function (c) {
                             var isOn = Number(c.trangThaiHoatDong) === 1;
@@ -309,6 +346,7 @@
                                 '<td><div class="hes-col-area"><svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg><span>' + esc(c.tenKhuVuc || c.diaChi) + '</span></div></td>' +
                                 '<td><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span class="hes-badge-pill ' + (isOn ? 'hes-badge-online' : 'hes-badge-offline') + '"><span class="hes-status-dot" style="width:6px;height:6px;"></span> ' + (isOn ? 'Online' : 'Offline') + '</span>' + faultBadge + '</div></td>' +
                                 '<td><span class="hes-power-pill ' + pwrCls + '"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg><span>' + esc(pwrText) + '</span></span></td>' +
+                                '<td>' + batteryHtml(c.dungLuongAcQuy, c.dienApAcQuy, isOn, c.lanKetNoiCuoi) + '</td>' +
                                 '<td><div class="hes-last-seen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span>' + esc(fmtDateTime(c.lanKetNoiCuoi)) + '</span></div></td>' +
                                 '</tr>';
                         }).join('');
@@ -1736,6 +1774,10 @@
                         '<div class="hes-parsed-phase-item"><div class="hes-parsed-phase-name">PHA C</div><div class="hes-parsed-phase-values"><span class="hes-parsed-volt">' + num(tu.dienApPha3, 1) + ' V</span><span class="hes-parsed-amp">' + num(tu.dongDienPha3, 2) + ' A</span></div></div>' +
                     '</div>' +
                     '<div class="hes-parsed-total-power"><span>Tổng công suất tải (P):</span><strong>' + num(tu.congSuat, 3) + ' kW</strong></div>' +
+                    (tu.dienApAcQuy !== null && tu.dienApAcQuy !== undefined
+                        ? '<div class="hes-parsed-total-power"><span>Ắc quy dự phòng (Ubat):</span><strong>' +
+                            batteryHtml(batteryPercentFromVolts(tu.dienApAcQuy), tu.dienApAcQuy, true, null) + '</strong></div>'
+                        : '') +
                 '</div>';
 
                 if (tuyenList.length > 0) {

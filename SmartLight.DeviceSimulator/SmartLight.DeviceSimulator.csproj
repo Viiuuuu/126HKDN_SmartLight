@@ -15,6 +15,7 @@
   <ItemGroup>
     <Compile Include="..\SmartLight.HesService\Protocol\MqttWireCodec.cs" Link="Protocol\MqttWireCodec.cs" />
     <Compile Include="..\SmartLight.HesService\Security\HesPayloadCrypto.cs" Link="Security\HesPayloadCrypto.cs" />
+    <Compile Include="..\SmartLight.HesService\Protocol\BatteryLevel.cs" Link="Protocol\BatteryLevel.cs" />
   </ItemGroup>
 
 </Project>

@@ -95,6 +95,8 @@ public sealed class TuTelemetryDto
     public decimal DongDienPha3 { get; set; }
     public decimal CongSuat { get; set; }
     public decimal DienNang { get; set; }
+    /// <summary>Điện áp ắc quy dự phòng (V). Null nếu thiết bị không có cảm biến / gói tin phiên bản cũ.</summary>
+    public decimal? DienApAcQuy { get; set; }
 }
 
 public sealed class TuyenTelemetryDto

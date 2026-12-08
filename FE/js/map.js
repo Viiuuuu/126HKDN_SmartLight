@@ -558,6 +558,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (detailPower) detailPower.textContent = data.power;
     if (detailDimming) detailDimming.textContent = data.dim;
     if (metaUpdatedAt) metaUpdatedAt.textContent = data.updated || '—';
+    const metaBattery = document.getElementById('metaBattery');
+    if (metaBattery) {
+      if (data.battery) {
+        metaBattery.innerHTML = data.battery.chipHtml
+          + (data.battery.volts !== null ? ` <span style="color:#64748B;font-weight:500;">${data.battery.voltsText}</span>` : '');
+        metaBattery.title = data.battery.title;
+      } else {
+        metaBattery.textContent = '—';
+        metaBattery.removeAttribute('title');
+      }
+    }
     if (metaVoltage) metaVoltage.textContent = data.voltage !== null && data.voltage !== undefined
       ? formatMetric(data.voltage, ' VAC', 1)
       : '—';
@@ -975,6 +986,9 @@ document.addEventListener('DOMContentLoaded', () => {
           lng: readCoordinate(apiField(item, 'kinhDo', 'KinhDo'))
         };
         applyCabinetReading(cabDevice, latestCabReading.get(id));
+        cabDevice.battery = typeof window.getBatteryInfo === 'function'
+          ? window.getBatteryInfo(item, latestCabReading.get(id) || null)
+          : null;
         devices.push(cabDevice);
       });
 
@@ -1041,6 +1055,10 @@ document.addEventListener('DOMContentLoaded', () => {
           lng
         };
         applyLampReading(lampDevice, latestLampReading.get(id));
+        const ownerCabId = String(apiField(cabinet, 'maTu', 'MaTu') || '').trim();
+        lampDevice.battery = cabinet && typeof window.getBatteryInfo === 'function'
+          ? window.getBatteryInfo(cabinet, latestCabReading.get(ownerCabId) || null)
+          : null;
         devices.push(lampDevice);
       });
 

@@ -1,6 +1,7 @@
 using System.Data;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
+using SmartLight.Battery;
 using SmartLight.HesService.Options;
 using SmartLight.HesService.Protocol;
 
@@ -129,6 +130,39 @@ public sealed class HesSqlRepository : IHesRepository
             END
             """;
         await cmd.ExecuteNonQueryAsync(ct);
+
+        await EnsureBatterySchemaAsync(conn, ct);
+    }
+
+    /// <summary>
+    /// Tự bổ sung cột giám sát ắc quy cho DB cũ (tương đương migrate_ac_quy.sql) và chuyển ngưỡng
+    /// AC_QUY_SAP_CAN cũ (1.00, không có đơn vị) sang 11.50V. Không ghi đè ngưỡng người dùng đã chỉnh.
+    /// </summary>
+    private static async Task EnsureBatterySchemaAsync(SqlConnection conn, CancellationToken ct)
+    {
+        await using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = """
+                IF COL_LENGTH('dbo.TuChieuSang', 'dungLuongAcQuy') IS NULL
+                    EXEC(N'ALTER TABLE dbo.TuChieuSang ADD dungLuongAcQuy TINYINT NULL CONSTRAINT CK_Tu_DungLuongAcQuy CHECK (dungLuongAcQuy BETWEEN 0 AND 100);');
+
+                IF COL_LENGTH('dbo.DuLieuGiamSatTu', 'dienApAcQuy') IS NULL
+                    EXEC(N'ALTER TABLE dbo.DuLieuGiamSatTu ADD dienApAcQuy DECIMAL(5,2) NULL CONSTRAINT CK_DuLieuGiamSatTu_DienApAcQuy CHECK (dienApAcQuy >= 0);');
+                """;
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = """
+                UPDATE dbo.CauHinhCanhBao
+                SET nguongGiaTri = @nguong, ngayCapNhat = GETDATE()
+                WHERE loaiCanhBao = 'AC_QUY_SAP_CAN'
+                  AND (nguongGiaTri IS NULL OR nguongGiaTri < 5);
+                """;
+            AddDecimalParam(cmd, "@nguong", BatteryLevel.DefaultLowThresholdVolts, 10, 2);
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
     }
 
     public async Task ResetAllCabinetsOfflineAsync(CancellationToken ct)
@@ -379,6 +413,11 @@ public sealed class HesSqlRepository : IHesRepository
             var i3 = ClampDecimal(telemetry.Tu.DongDienPha3, 0m, 99999.99m, 2);
             var p = ClampDecimal(telemetry.Tu.CongSuat, 0m, 9999999.999m, 3);
             var e = ClampDecimal(telemetry.Tu.DienNang, 0m, 999999999999.999m, 3);
+            // Ắc quy: gói cũ / thiết bị không có cảm biến -> null, khi đó giữ nguyên snapshot % hiện có.
+            decimal? ubat = telemetry.Tu.DienApAcQuy.HasValue
+                ? ClampDecimal(telemetry.Tu.DienApAcQuy.Value, 0m, 999.99m, 2)
+                : null;
+            byte? batteryPercent = ubat.HasValue ? BatteryLevel.ToPercent(ubat.Value) : null;
 
             await using var cmdTuState = conn.CreateCommand();
             cmdTuState.Transaction = tx;
@@ -387,12 +426,15 @@ public sealed class HesSqlRepository : IHesRepository
                 SET trangThaiHoatDong = 1,
                     lanKetNoiCuoi = @ts,
                     nguonChinh = @nguonChinh,
-                    nguonPhu = @nguonPhu
+                    nguonPhu = @nguonPhu,
+                    dungLuongAcQuy = COALESCE(@dungLuongAcQuy, dungLuongAcQuy)
                 WHERE RTRIM(maTu) = @maTu AND daXoa = 0;
                 """;
             cmdTuState.Parameters.AddWithValue("@ts", measuredAtLocal);
             cmdTuState.Parameters.AddWithValue("@nguonChinh", nguonChinh);
             cmdTuState.Parameters.AddWithValue("@nguonPhu", nguonPhu);
+            cmdTuState.Parameters.Add("@dungLuongAcQuy", SqlDbType.TinyInt).Value =
+                batteryPercent.HasValue ? batteryPercent.Value : DBNull.Value;
             cmdTuState.Parameters.AddWithValue("@maTu", cleanTu);
             await cmdTuState.ExecuteNonQueryAsync(ct);
 
@@ -402,8 +444,8 @@ public sealed class HesSqlRepository : IHesRepository
                 IF EXISTS (SELECT 1 FROM dbo.TuChieuSang WHERE RTRIM(maTu) = @maTu AND daXoa = 0)
                 BEGIN
                     INSERT INTO dbo.DuLieuGiamSatTu
-                        (maTu, dienApPha1, dienApPha2, dienApPha3, dongDienPha1, dongDienPha2, dongDienPha3, congSuat, dienNang, thoiGianDo)
-                    SELECT TOP (1) maTu, @u1, @u2, @u3, @i1, @i2, @i3, @p, @e, @ts
+                        (maTu, dienApPha1, dienApPha2, dienApPha3, dongDienPha1, dongDienPha2, dongDienPha3, congSuat, dienNang, dienApAcQuy, thoiGianDo)
+                    SELECT TOP (1) maTu, @u1, @u2, @u3, @i1, @i2, @i3, @p, @e, @ubat, @ts
                     FROM dbo.TuChieuSang
                     WHERE RTRIM(maTu) = @maTu AND daXoa = 0;
                 END
@@ -417,6 +459,10 @@ public sealed class HesSqlRepository : IHesRepository
             AddDecimalParam(cmdInsertTu, "@i3", i3, 7, 2);
             AddDecimalParam(cmdInsertTu, "@p", p, 10, 3);
             AddDecimalParam(cmdInsertTu, "@e", e, 15, 3);
+            var ubatParam = cmdInsertTu.Parameters.Add("@ubat", SqlDbType.Decimal);
+            ubatParam.Precision = 5;
+            ubatParam.Scale = 2;
+            ubatParam.Value = ubat.HasValue ? ubat.Value : DBNull.Value;
             cmdInsertTu.Parameters.AddWithValue("@ts", measuredAtLocal);
             await cmdInsertTu.ExecuteNonQueryAsync(ct);
         }
@@ -1085,47 +1131,74 @@ public sealed class HesSqlRepository : IHesRepository
                         ct);
                 }
             }
-            else if (!nguonChinh && nguonPhu == 1)
+            else if (!nguonChinh)
             {
-                int? gridLossCfgId = null;
-                byte gridLossSeverity = 2;
-                await using (var cfgCmd = conn.CreateCommand())
-                {
-                    cfgCmd.Transaction = tx;
-                    cfgCmd.CommandText = "SELECT TOP (1) maCauHinh, mucDo FROM dbo.CauHinhCanhBao WHERE loaiCanhBao = 'MAT_DIEN_LUOI' AND dangBat = 1 ORDER BY maCauHinh ASC;";
-                    await using var r = await cfgCmd.ExecuteReaderAsync(ct);
-                    if (await r.ReadAsync(ct))
-                    {
-                        gridLossCfgId = r.GetInt32(0);
-                        gridLossSeverity = r.GetByte(1);
-                    }
-                }
-
-                await RaiseOpenAlertIfAbsentAsync(
-                    conn, tx, gridLossCfgId, gridLossSeverity, cleanTu, null, null,
-                    $"Tủ {cleanTu} mất điện lưới, đang hoạt động bằng ắc quy (1,0,1).",
-                    measuredAtLocal, ct);
-            }
-            else if (!nguonChinh && nguonPhu == 2)
-            {
+                // Ắc quy sắp cạn: thiết bị báo (1,0,2) HOẶC điện áp đo được ≤ ngưỡng AC_QUY_SAP_CAN (V).
+                // Simulator đọc cùng ngưỡng này nên 2 điều kiện luôn khớp nhau.
                 int? lowBatCfgId = null;
                 byte lowBatSeverity = 3;
+                var lowBatThreshold = BatteryLevel.DefaultLowThresholdVolts;
+                var lowBatEnabled = true;
                 await using (var cfgCmd = conn.CreateCommand())
                 {
                     cfgCmd.Transaction = tx;
-                    cfgCmd.CommandText = "SELECT TOP (1) maCauHinh, mucDo FROM dbo.CauHinhCanhBao WHERE loaiCanhBao = 'AC_QUY_SAP_CAN' AND dangBat = 1 ORDER BY maCauHinh ASC;";
+                    cfgCmd.CommandText = """
+                        SELECT TOP (1) maCauHinh, mucDo, nguongGiaTri, dangBat
+                        FROM dbo.CauHinhCanhBao
+                        WHERE loaiCanhBao = 'AC_QUY_SAP_CAN'
+                        ORDER BY CASE WHEN dangBat = 1 THEN 0 ELSE 1 END, maCauHinh ASC;
+                        """;
                     await using var r = await cfgCmd.ExecuteReaderAsync(ct);
                     if (await r.ReadAsync(ct))
                     {
-                        lowBatCfgId = r.GetInt32(0);
-                        lowBatSeverity = r.GetByte(1);
+                        lowBatEnabled = r.GetBoolean(3);
+                        if (lowBatEnabled)
+                        {
+                            lowBatCfgId = r.GetInt32(0);
+                            lowBatSeverity = r.GetByte(1);
+                        }
+                        if (!r.IsDBNull(2) && r.GetDecimal(2) > BatteryLevel.DepletedVolts)
+                        {
+                            lowBatThreshold = r.GetDecimal(2);
+                        }
                     }
                 }
 
-                await RaiseOpenAlertIfAbsentAsync(
-                    conn, tx, lowBatCfgId, lowBatSeverity, cleanTu, null, null,
-                    $"Cảnh báo khẩn: Tủ {cleanTu} mất điện lưới và ắc quy dự phòng sắp cạn (1,0,2).",
-                    measuredAtLocal, ct);
+                var ubat = telemetry.Tu.DienApAcQuy;
+                var lowByVoltage = lowBatEnabled && ubat.HasValue && ubat.Value <= lowBatThreshold;
+
+                if (nguonPhu == 2 || lowByVoltage)
+                {
+                    var batteryDetail = ubat.HasValue
+                        ? string.Create(CultureInfo.InvariantCulture,
+                            $" Điện áp {ubat.Value:0.00}V (~{BatteryLevel.ToPercent(ubat.Value)}%), ngưỡng {lowBatThreshold:0.00}V.")
+                        : string.Empty;
+                    await RaiseOpenAlertIfAbsentAsync(
+                        conn, tx, lowBatCfgId, lowBatSeverity, cleanTu, null, null,
+                        $"Cảnh báo khẩn: Tủ {cleanTu} mất điện lưới và ắc quy dự phòng sắp cạn (1,0,2).{batteryDetail}",
+                        measuredAtLocal, ct);
+                }
+                else
+                {
+                    int? gridLossCfgId = null;
+                    byte gridLossSeverity = 2;
+                    await using (var cfgCmd = conn.CreateCommand())
+                    {
+                        cfgCmd.Transaction = tx;
+                        cfgCmd.CommandText = "SELECT TOP (1) maCauHinh, mucDo FROM dbo.CauHinhCanhBao WHERE loaiCanhBao = 'MAT_DIEN_LUOI' AND dangBat = 1 ORDER BY maCauHinh ASC;";
+                        await using var r = await cfgCmd.ExecuteReaderAsync(ct);
+                        if (await r.ReadAsync(ct))
+                        {
+                            gridLossCfgId = r.GetInt32(0);
+                            gridLossSeverity = r.GetByte(1);
+                        }
+                    }
+
+                    await RaiseOpenAlertIfAbsentAsync(
+                        conn, tx, gridLossCfgId, gridLossSeverity, cleanTu, null, null,
+                        $"Tủ {cleanTu} mất điện lưới, đang hoạt động bằng ắc quy (1,0,1).",
+                        measuredAtLocal, ct);
+                }
             }
         }
 

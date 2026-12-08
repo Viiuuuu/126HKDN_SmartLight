@@ -32,6 +32,8 @@ public sealed class SimulatedCabinet
     public bool NguonChinh { get; set; } = true;
     public byte NguonPhu { get; set; } = 0; // 0: Khong hoat dong, 1: Dang hoat dong, 2: Sap can
     public decimal DienNangTichLuyKwh { get; set; }
+    /// <summary>Điện áp ắc quy dự phòng hiện tại (V). Null = engine tự khởi tạo theo trạng thái nguồn.</summary>
+    public decimal? DienApAcQuy { get; set; }
     public List<SimulatedRoute> Routes { get; } = [];
 
     public IEnumerable<SimulatedLamp> AllLamps => Routes.SelectMany(r => r.Lamps);

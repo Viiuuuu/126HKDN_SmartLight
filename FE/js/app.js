@@ -423,7 +423,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (cabs.length === 0) {
       cabinetsOverviewBody.innerHTML = `
         <tr>
-          <td colspan="6" style="text-align: center; padding: 28px; color: #64748b; font-size: 13px;">
+          <td colspan="7" style="text-align: center; padding: 28px; color: #64748b; font-size: 13px;">
             Chưa có dữ liệu tủ chiếu sáng trong hệ thống.
           </td>
         </tr>
@@ -471,6 +471,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <span>${escapeHtml(pwrText)}</span>
             </span>
           </td>
+          <td>${typeof window.getBatteryInfo === 'function' ? window.getBatteryInfo(c, reading).chipHtml : '—'}</td>
           <td class="cell-time">${escapeHtml(formatDateTime(c.lanKetNoiCuoi))}</td>
         </tr>
       `;
@@ -688,7 +689,11 @@ document.addEventListener('DOMContentLoaded', () => {
           if (techVoltage && r.dienApPha1 != null) techVoltage.textContent = `${r.dienApPha1} V`;
           if (techCurrent && r.dongDienPha1 != null) techCurrent.textContent = `${r.dongDienPha1} A`;
           if (techPower && r.congSuat != null) techPower.textContent = `${r.congSuat} kW`;
-          if (techTemp && r.dienNang != null) techTemp.textContent = `${r.dienNang} kWh`;
+          if (techTemp && r.dienNang != null) {
+            techTemp.textContent = r.dienApAcQuy != null
+              ? `${r.dienNang} kWh · Ắc quy ${Number(r.dienApAcQuy).toFixed(2)} V`
+              : `${r.dienNang} kWh`;
+          }
         }
       } catch (e) {
         console.warn('[Dashboard] Không thể tải giám sát tủ:', e);

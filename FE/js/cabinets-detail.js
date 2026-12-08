@@ -294,7 +294,31 @@ function renderAllSections() {
   document.getElementById('sectionCabLogs')?.classList.toggle('hidden', activeTab !== 'all' && activeTab !== 'alerts');
 }
 
+function applyBatteryCard(cabinet, reading) {
+  if (typeof window.getBatteryInfo !== 'function') return;
+  const bat = window.getBatteryInfo(cabinet, reading);
+  setText('dispBatteryVolts', bat.voltsText);
+  setText('dispBatteryPct', bat.pctText);
+  setText('dispBatteryNote', bat.note);
+  const icon = document.getElementById('dispBatteryIcon');
+  if (icon) {
+    icon.textContent = bat.icon;
+    icon.style.color = bat.color;
+  }
+  const bar = document.getElementById('dispBatteryBar');
+  if (bar) {
+    bar.style.width = `${bat.pct ?? 0}%`;
+    bar.style.background = bat.color;
+  }
+  const card = document.getElementById('dispBatteryCard');
+  if (card) {
+    card.classList.toggle('battery-stale', bat.stale);
+    card.title = bat.title;
+  }
+}
+
 function applyTelemetry(reading) {
+  applyBatteryCard(cabState.cabinet, reading);
   if (!reading) {
     ['dispL1V', 'dispL1A', 'dispL2V', 'dispL2A', 'dispL3V', 'dispL3A'].forEach((id) => setText(id, '--'));
     setText('dispTotalP', '—');

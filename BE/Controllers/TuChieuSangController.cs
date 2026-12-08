@@ -312,6 +312,7 @@ public class TuChieuSangController : ControllerBase
             item.TrangThaiHoatDong = false;
             item.NguonChinh = true;
             item.NguonPhu = 0;
+            item.DungLuongAcQuy = null; // Thiết bị mới: chờ HES cập nhật từ gói TELEMETRY đầu tiên
         }
         item.NgayCapNhat = DateTime.Now;
         await _context.SaveChangesAsync();
