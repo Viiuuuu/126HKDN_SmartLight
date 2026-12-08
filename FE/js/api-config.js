@@ -1585,6 +1585,59 @@ function getCabinetStateInfo(cab) {
   return { isOnline, gridOn, auxState, canRunLoads, code, connText: isOnline ? 'Online' : 'Offline', powerShort, powerDetail, tone, powerTone };
 }
 
+/**
+ * Thông tin ắc quy dự phòng của tủ.
+ * - % lấy từ snapshot TuChieuSang.dungLuongAcQuy (HES tự tính từ điện áp, không nhập tay).
+ * - V lấy từ bản ghi DuLieuGiamSatTu gần nhất (dienApAcQuy), có thể không truyền.
+ * Khi tủ Offline, giá trị chỉ là lần đo cuối cùng -> stale = true để giao diện làm mờ.
+ */
+function getBatteryInfo(cab, reading) {
+  const rawPct = cab?.dungLuongAcQuy ?? cab?.DungLuongAcQuy;
+  const pctNum = rawPct === null || rawPct === undefined || rawPct === '' ? NaN : Number(rawPct);
+  const pct = Number.isFinite(pctNum) ? Math.max(0, Math.min(100, Math.round(pctNum))) : null;
+
+  const rawVolts = reading?.dienApAcQuy ?? reading?.DienApAcQuy;
+  const voltsNum = rawVolts === null || rawVolts === undefined || rawVolts === '' ? NaN : Number(rawVolts);
+  const volts = Number.isFinite(voltsNum) ? voltsNum : null;
+
+  const isOnline = Boolean(cab?.trangThaiHoatDong ?? cab?.TrangThaiHoatDong);
+  const lastSeen = cab?.lanKetNoiCuoi ?? cab?.LanKetNoiCuoi ?? null;
+
+  let level = 'unknown';
+  let label = 'Chưa có dữ liệu';
+  let color = '#94a3b8';
+  let icon = 'battery_unknown';
+  if (pct !== null) {
+    if (pct >= 50) { level = 'good'; label = 'Tốt'; color = '#16a34a'; icon = pct >= 90 ? 'battery_full' : 'battery_5_bar'; }
+    else if (pct >= 20) { level = 'warning'; label = 'Trung bình'; color = '#f59e0b'; icon = 'battery_3_bar'; }
+    else { level = 'danger'; label = 'Sắp cạn'; color = '#dc2626'; icon = pct <= 5 ? 'battery_alert' : 'battery_1_bar'; }
+  }
+
+  const stale = pct !== null && !isOnline;
+  const pctText = pct === null ? '—' : `${pct}%`;
+  const voltsText = volts === null ? '—' : `${volts.toFixed(2)} V`;
+  let lastSeenText = '';
+  if (lastSeen) {
+    const d = new Date(lastSeen);
+    if (!Number.isNaN(d.getTime())) {
+      lastSeenText = d.toLocaleString('vi-VN', { hour12: false });
+    }
+  }
+  const note = pct === null
+    ? 'Chưa nhận dữ liệu ắc quy từ tủ'
+    : stale
+      ? `Tủ Offline – giá trị đo cuối${lastSeenText ? ` lúc ${lastSeenText}` : ''}`
+      : label;
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const title = `Ắc quy dự phòng: ${pctText}${volts !== null ? ` (${voltsText})` : ''} – ${note}`;
+  const chipHtml = `<span class="battery-chip battery-${level}${stale ? ' battery-stale' : ''}" title="${esc(title)}">`
+    + `<span class="battery-chip-bar"><span style="width:${pct ?? 0}%;background:${color}"></span></span>`
+    + `<span class="battery-chip-text">${esc(pctText)}</span></span>`;
+
+  return { pct, volts, level, label, color, icon, stale, isOnline, lastSeen, pctText, voltsText, note, title, chipHtml };
+}
+
 function getLoadStatusInfo(rawStatus) {
   const st = Number(rawStatus);
   if (st === 1) return { code: 1, label: 'Hoạt động', tone: 'on' };
@@ -1596,6 +1649,7 @@ function getLoadStatusInfo(rawStatus) {
 window.api = api;
 window.API_CONFIG = API_CONFIG;
 window.getCabinetStateInfo = getCabinetStateInfo;
+window.getBatteryInfo = getBatteryInfo;
 window.getLoadStatusInfo = getLoadStatusInfo;
 window.RBAC_ROLES = RBAC_ROLES;
 window.getCurrentRbacSession = getCurrentRbacSession;

@@ -38,6 +38,8 @@ CREATE TABLE TuChieuSang (
     nguonChinh BIT NOT NULL DEFAULT 1,        -- 0: Mat dien luoi, 1: Dang cap dien luoi
     nguonPhu TINYINT NOT NULL DEFAULT 0
         CHECK (nguonPhu IN (0,1,2)),          -- 0: Khong hoat dong, 1: Dang hoat dong, 2: Sap can
+    dungLuongAcQuy TINYINT NULL
+        CHECK (dungLuongAcQuy BETWEEN 0 AND 100), -- % ac quy con lai (snapshot moi nhat do HES tinh tu dienApAcQuy, khong nhap tay)
     lanKetNoiCuoi DATETIME,
     cheDoVanHanh TINYINT NOT NULL DEFAULT 0
         CHECK (cheDoVanHanh IN (0,1,2)), -- 0: Chua xac dinh, 1: Thu cong, 2: Tu dong
@@ -74,6 +76,7 @@ CREATE TABLE DuLieuGiamSatTu (
     dongDienPha3 DECIMAL(7,2) CHECK (dongDienPha3 >= 0),
     congSuat DECIMAL(10,3) CHECK (congSuat >= 0), -- kW
     dienNang DECIMAL(15,3) CHECK (dienNang >= 0), -- kWh, chi so tich luy
+    dienApAcQuy DECIMAL(5,2) NULL CHECK (dienApAcQuy >= 0), -- V, dien ap ac quy du phong tai thoi diem do
     thoiGianDo DATETIME NOT NULL DEFAULT GETDATE(),
     maTu CHAR(10) NOT NULL FOREIGN KEY REFERENCES TuChieuSang(maTu)
 );
@@ -302,6 +305,7 @@ CREATE TABLE CauHinhCanhBao (
         CHECK (loaiCanhBao IN ('MAT_KET_NOI', 'KHONG_PHAN_HOI', 'QUA_NHIET', 'MAT_DIEN_LUOI', 'AC_QUY_SAP_CAN', 'SUT_AP')),
     nguongGiaTri DECIMAL(10,2) CHECK (nguongGiaTri > 0),
     -- MAT_KET_NOI/KHONG_PHAN_HOI: so giay; QUA_NHIET: do C; SUT_AP: dien ap toi thieu (V)
+    -- AC_QUY_SAP_CAN: dien ap ac quy toi thieu (V), mac dinh 11.50V
     mucDo TINYINT NOT NULL DEFAULT 1 CHECK (mucDo IN (1,2,3)),
     dangBat BIT NOT NULL DEFAULT 1,--ĐANG BẬT
     ngayTao DATETIME NOT NULL DEFAULT GETDATE(),
@@ -481,7 +485,7 @@ FROM (VALUES
  (N'Thiết bị không phản hồi sau 30 giây','KHONG_PHAN_HOI',30.00,2),
  (N'Nhiệt độ LED vượt 75 độ C','QUA_NHIET',75.00,3),
  (N'Mất điện lưới - Tủ chuyển sang ắc quy','MAT_DIEN_LUOI',1.00,2),
- (N'Ắc quy dự phòng của tủ sắp cạn','AC_QUY_SAP_CAN',1.00,3),
+ (N'Ắc quy dự phòng của tủ sắp cạn','AC_QUY_SAP_CAN',11.50,3),
  (N'Điện áp cấp cho tủ xuống thấp dưới 185V (Sụt áp)','SUT_AP',185.00,2)
 ) v(ten,loai,nguong,mucDo)
 WHERE NOT EXISTS (SELECT 1 FROM CauHinhCanhBao c WHERE c.tenCanhBao=v.ten);

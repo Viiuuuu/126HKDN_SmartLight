@@ -1,6 +1,7 @@
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
+using SmartLight.Battery;
 using SmartLight.DeviceSimulator.Protocol;
 using SmartLight.Mqtt;
 using SmartLight.Security;
@@ -176,7 +177,17 @@ public sealed class HesTcpClientWorker
         var topic = MqttTopics.ForDevice(_engine.MaIMEI, "telemetry");
         await PublishEncryptedJsonAsync(topic, packet, qos: 1, cancellationToken);
         var lampCodes = string.Join(", ", packet.Den.Select(d => d.MaDen));
-        _log($"[MQTT TELEMETRY -> HES] {DeviceTag} | P={packet.Tu.CongSuat:F3}kW | E={packet.Tu.DienNang:F3}kWh | Đèn={packet.Den.Count} ({lampCodes})");
+        var ubat = packet.Tu.DienApAcQuy ?? 0m;
+        var stateTuple = $"(1,{(packet.Tu.NguonChinh ? 1 : 0)},{packet.Tu.NguonPhu})";
+        _log($"[MQTT TELEMETRY -> HES] {DeviceTag} {stateTuple} | P={packet.Tu.CongSuat:F3}kW | E={packet.Tu.DienNang:F3}kWh | Ubat={ubat:F2}V (~{BatteryLevel.ToPercent(ubat)}%) | Đèn={packet.Den.Count} ({lampCodes})");
+
+        if (_engine.TryConsumeBatteryDepleted())
+        {
+            // Ắc quy xả cạn kiệt -> tủ sập nguồn, không thể gửi thêm gói nào (HES sẽ ghi nhận Offline (0,0,2)).
+            _manualOffline = true;
+            _log($"[BATTERY] [{DeviceTag}] Ắc quy cạn kiệt ({ubat:F2}V) -> tủ sập nguồn, ngắt MQTT (0,0,2). Chọn [A] để cấp lại điện lưới.");
+            CancelActiveSession();
+        }
         return true;
     }
 

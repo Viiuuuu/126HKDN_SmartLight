@@ -177,8 +177,24 @@ async function loadCabinetTelemetry(cabinetId) {
     voltage: avg(voltages),
     current: avg(currents),
     powerKw: apiField(latest, 'congSuat', 'CongSuat'),
-    energyKwh: apiField(latest, 'dienNang', 'DienNang')
+    energyKwh: apiField(latest, 'dienNang', 'DienNang'),
+    raw: latest
   };
+}
+
+/** Hiển thị % (và V nếu có) ắc quy dự phòng của tủ; làm mờ khi tủ Offline. */
+function renderCabinetBattery(cabinet, reading) {
+  const el = document.getElementById('specBattery');
+  if (!el) return;
+  if (!cabinet || typeof window.getBatteryInfo !== 'function') {
+    el.textContent = '—';
+    return;
+  }
+  const bat = window.getBatteryInfo(cabinet, reading);
+  el.innerHTML = `${bat.chipHtml}`
+    + (bat.volts !== null ? ` <span class="spec-muted">· ${bat.voltsText}</span>` : '')
+    + ` <span class="spec-muted">· ${bat.note}</span>`;
+  el.title = bat.title;
 }
 
 async function loadLampTelemetry(lampId) {
@@ -326,6 +342,7 @@ async function loadDeviceFromApi() {
 
     deviceDataSource = 'Backend';
     renderDevice();
+    renderCabinetBattery(cabinet, isCabinet ? telemetry?.raw : null);
     if (telemetry?.current !== null && telemetry?.current !== undefined) {
       const currentEl = document.getElementById('telemetryCurrent');
       if (currentEl) currentEl.innerHTML = `${Number(telemetry.current).toFixed(2)} <small>A</small>`;

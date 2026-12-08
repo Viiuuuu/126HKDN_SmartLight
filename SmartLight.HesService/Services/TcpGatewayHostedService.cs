@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
+using SmartLight.Battery;
 using SmartLight.HesService.Data;
 using SmartLight.HesService.Options;
 using SmartLight.HesService.Protocol;
@@ -816,6 +818,11 @@ public sealed class TcpGatewayHostedService : BackgroundService
             : msg.Tu.NguonChinh
                 ? $"Lưới(1,0) P={msg.Tu.CongSuat:0.000}kW"
                 : $"Ắc quy(0,{msg.Tu.NguonPhu}) P={msg.Tu.CongSuat:0.000}kW";
+        if (msg.Tu?.DienApAcQuy is decimal ubat)
+        {
+            powerText += string.Create(CultureInfo.InvariantCulture,
+                $" Ubat={ubat:0.00}V ({BatteryLevel.ToPercent(ubat)}%)");
+        }
         _frameBuffer.Record("RX", HesMessageTypes.Telemetry, maTu, maIMEI, session.RemoteEndPoint,
             $"MQTT TELEMETRY {maTu}: {powerText}, {msg.Tuyen.Count} tuyến, {msg.Den.Count} đèn",
             rawWirePayload, topic, cryptoOutcome.DecryptedJson, cryptoOutcome.WasEncrypted, cryptoOutcome.CryptoStatus);

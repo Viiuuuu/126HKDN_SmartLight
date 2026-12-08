@@ -311,12 +311,13 @@
                         <th style="min-width: 180px;">KHU VỰC QUẢN LÝ</th>
                         <th style="width: 150px;">TRẠNG THÁI HOẠT ĐỘNG</th>
                         <th style="width: 220px;">NGUỒN CẤP (CHÍNH / PHỤ)</th>
+                        <th style="width: 140px;">ẮC QUY DỰ PHÒNG</th>
                         <th style="width: 165px;">LẦN KẾT NỐI CUỐI</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td colspan="6" style="text-align: center; color: #94A3B8; padding: 24px;">Đang tải trạng thái tủ chiếu sáng từ HES...</td>
+                        <td colspan="7" style="text-align: center; color: #94A3B8; padding: 24px;">Đang tải trạng thái tủ chiếu sáng từ HES...</td>
                     </tr>
                 </tbody>
             </table>

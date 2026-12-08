@@ -86,7 +86,8 @@ public sealed record CabinetTelemetryData(
     decimal DongDienPha2,
     decimal DongDienPha3,
     decimal CongSuat,
-    decimal DienNang);
+    decimal DienNang,
+    decimal? DienApAcQuy = null); // V, điện áp ắc quy dự phòng
 
 /// <summary>
 /// Trạng thái hiện tại của từng tuyến trực thuộc tủ.

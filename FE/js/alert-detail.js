@@ -360,9 +360,9 @@ function renderConfigCard() {
     if (cfg && cfg.nguongGiaTri !== null && cfg.nguongGiaTri !== undefined) {
       const unit = cfg.loaiCanhBao === 'QUA_NHIET'
         ? '°C'
-        : (cfg.loaiCanhBao === 'SUT_AP'
+        : (cfg.loaiCanhBao === 'SUT_AP' || cfg.loaiCanhBao === 'AC_QUY_SAP_CAN'
           ? 'V'
-          : (cfg.loaiCanhBao === 'MAT_DIEN_LUOI' || cfg.loaiCanhBao === 'AC_QUY_SAP_CAN' ? '' : 'giây'));
+          : (cfg.loaiCanhBao === 'MAT_DIEN_LUOI' ? '' : 'giây'));
       elNguong.textContent = `${cfg.nguongGiaTri} ${unit}`.trim();
     } else {
       elNguong.textContent = 'Không áp dụng';

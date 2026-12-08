@@ -37,6 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const attrPower = $('#attrPower');
   const attrTemp = $('#attrTemp');
   const attrLastSeen = $('#attrLastSeen');
+  const attrBattery = $('#attrBattery');
   const gaugePercentText = $('#gaugePercentText');
   const gaugeFillBar = $('#gaugeFillBar');
 
@@ -374,6 +375,9 @@ document.addEventListener('DOMContentLoaded', () => {
         : (cabInfo.tone === 'danger' ? 'badge-fault' : (cabInfo.tone === 'warning' ? 'badge-warn' : 'badge-off'));
       const badgeTxt = cabInfo.isOnline ? (cabInfo.canRunLoads ? 'LƯỚI (1,1,0)' : (cabInfo.auxState === 2 ? 'ẮC QUY CẠN' : 'ẮC QUY')) : 'OFFLINE';
       const faultHtml = hasFault ? '<span class="hes-tree-badge badge-fault">SỰ CỐ</span>' : '';
+      const batteryHtml = typeof window.getBatteryInfo === 'function'
+        ? window.getBatteryInfo(c, stateData.cabReadings.get(maTu) || null).chipHtml
+        : '';
       const isSelTu = selected && selected.type === 'TU' && selected.code === maTu;
 
       const routeHtml = cRoutes.map((r, rIdx) => {
@@ -436,6 +440,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <span>Tủ ${esc(maTu + ': ' + tenTu)}</span>
             </div>
             <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+              ${batteryHtml}
               ${faultHtml}
               <span class="hes-tree-badge ${badgeCls}">${badgeTxt}</span>
             </div>
@@ -478,6 +483,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const ownerCab = stateData.cabinets.find((c) => strOf(c, 'maTu', 'MaTu') === selected.ownerMaTu);
     const cabInfo = ownerCab ? window.getCabinetStateInfo(ownerCab) : { canRunLoads: false, isOnline: false, powerDetail: '' };
+
+    if (attrBattery) {
+      if (ownerCab && typeof window.getBatteryInfo === 'function') {
+        const bat = window.getBatteryInfo(ownerCab, stateData.cabReadings.get(selected.ownerMaTu) || null);
+        attrBattery.innerHTML = `${bat.chipHtml}${bat.volts !== null ? ` <span style="color:#64748B;font-weight:500;">${esc(bat.voltsText)}</span>` : ''}`;
+        attrBattery.title = bat.title;
+      } else {
+        attrBattery.textContent = '--';
+        attrBattery.removeAttribute('title');
+      }
+    }
     const allowPowerControl = selected.type !== 'TU' && cabInfo.canRunLoads;
     const allowDimControl = cabInfo.canRunLoads;
 

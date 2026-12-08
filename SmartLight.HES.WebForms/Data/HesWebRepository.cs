@@ -186,6 +186,7 @@ namespace SmartLight.HES.WebForms.Data
                     CAST(t.nguonPhu AS INT) AS nguonPhu,
                     t.cheDoVanHanh,
                     t.lanKetNoiCuoi,
+                    CAST(t.dungLuongAcQuy AS INT) AS dungLuongAcQuy,
                     ({CabinetFaultSql}) AS coSuCo,
                     dl.dienApPha1,
                     dl.dienApPha2,
@@ -195,6 +196,7 @@ namespace SmartLight.HES.WebForms.Data
                     dl.dongDienPha3,
                     dl.congSuat,
                     dl.dienNang,
+                    dl.dienApAcQuy,
                     dl.thoiGianDo
                 FROM dbo.TuChieuSang t
                 LEFT JOIN dbo.KhuVuc kv ON t.maKhuVuc = kv.maKhuVuc
@@ -202,7 +204,7 @@ namespace SmartLight.HES.WebForms.Data
                     SELECT TOP (1)
                         dienApPha1, dienApPha2, dienApPha3,
                         dongDienPha1, dongDienPha2, dongDienPha3,
-                        congSuat, dienNang, thoiGianDo
+                        congSuat, dienNang, dienApAcQuy, thoiGianDo
                     FROM dbo.DuLieuGiamSatTu
                     WHERE maTu = t.maTu
                     ORDER BY maDuLieu DESC
@@ -319,7 +321,8 @@ namespace SmartLight.HES.WebForms.Data
                 SELECT RTRIM(t.maTu) AS code, t.tenTu AS name, ISNULL(kv.tenPhuongXa, '') AS area,
                        CAST(t.trangThaiHoatDong AS INT) AS online,
                        CAST(t.nguonChinh AS INT) AS nguonChinh,
-                       CAST(t.nguonPhu AS INT) AS nguonPhu
+                       CAST(t.nguonPhu AS INT) AS nguonPhu,
+                       CAST(t.dungLuongAcQuy AS INT) AS dungLuongAcQuy
                 FROM dbo.TuChieuSang t
                 LEFT JOIN dbo.KhuVuc kv ON t.maKhuVuc = kv.maKhuVuc
                 WHERE t.daXoa = 0
@@ -376,7 +379,7 @@ namespace SmartLight.HES.WebForms.Data
 
                     history = totalRecords > 0 ? QueryRows(@"
                         SELECT maDuLieu, RTRIM(maTu) AS maTu, dienApPha1, dienApPha2, dienApPha3,
-                               dongDienPha1, dongDienPha2, dongDienPha3, congSuat, dienNang, thoiGianDo
+                               dongDienPha1, dongDienPha2, dongDienPha3, congSuat, dienNang, dienApAcQuy, thoiGianDo
                         FROM dbo.DuLieuGiamSatTu
                         WHERE RTRIM(maTu) = @code
                         ORDER BY maDuLieu DESC
@@ -538,19 +541,19 @@ namespace SmartLight.HES.WebForms.Data
             }
             else
             {
-                sb.AppendLine("MaDuLieu,MaTu,ThoiGianDo,Ua_V,Ub_V,Uc_V,Ia_A,Ib_A,Ic_A,CongSuat_kW,DienNang_kWh");
+                sb.AppendLine("MaDuLieu,MaTu,ThoiGianDo,Ua_V,Ub_V,Uc_V,Ia_A,Ib_A,Ic_A,CongSuat_kW,DienNang_kWh,AcQuy_V");
                 var rows = QueryRows(@"
                     SELECT TOP (200) maDuLieu, RTRIM(maTu) AS maTu, thoiGianDo, dienApPha1, dienApPha2, dienApPha3,
-                           dongDienPha1, dongDienPha2, dongDienPha3, congSuat, dienNang
+                           dongDienPha1, dongDienPha2, dongDienPha3, congSuat, dienNang, dienApAcQuy
                     FROM dbo.DuLieuGiamSatTu
                     WHERE (@code IS NULL OR RTRIM(maTu) = @code)
                     ORDER BY maDuLieu DESC;",
                     c => c.Parameters.AddWithValue("@code", string.IsNullOrWhiteSpace(code) ? (object)DBNull.Value : code.Trim()));
                 foreach (var r in rows)
                 {
-                    sb.AppendFormat("{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10}\r\n",
+                    sb.AppendFormat("{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10},{11}\r\n",
                         r["maDuLieu"], r["maTu"], r["thoiGianDo"], r["dienApPha1"], r["dienApPha2"], r["dienApPha3"],
-                        r["dongDienPha1"], r["dongDienPha2"], r["dongDienPha3"], r["congSuat"], r["dienNang"]);
+                        r["dongDienPha1"], r["dongDienPha2"], r["dongDienPha3"], r["congSuat"], r["dienNang"], r["dienApAcQuy"]);
                 }
             }
             return sb.ToString();
@@ -564,11 +567,12 @@ namespace SmartLight.HES.WebForms.Data
                        CAST(t.nguonChinh AS INT) AS nguonChinh,
                        CAST(t.nguonPhu AS INT) AS nguonPhu,
                        t.lanKetNoiCuoi,
+                       CAST(t.dungLuongAcQuy AS INT) AS dungLuongAcQuy,
                        ({CabinetFaultSql}) AS coSuCo,
-                       dl.congSuat, dl.dienApPha1
+                       dl.congSuat, dl.dienApPha1, dl.dienApAcQuy
                 FROM dbo.TuChieuSang t
                 OUTER APPLY (
-                    SELECT TOP (1) congSuat, dienApPha1
+                    SELECT TOP (1) congSuat, dienApPha1, dienApAcQuy
                     FROM dbo.DuLieuGiamSatTu WHERE maTu = t.maTu ORDER BY maDuLieu DESC
                 ) dl
                 WHERE t.daXoa = 0
@@ -779,9 +783,11 @@ namespace SmartLight.HES.WebForms.Data
                     CAST(t.trangThaiHoatDong AS INT) AS trangThaiHoatDong,
                     CAST(t.nguonChinh AS INT) AS nguonChinh,
                     CAST(t.nguonPhu AS INT) AS nguonPhu,
+                    CAST(t.dungLuongAcQuy AS INT) AS dungLuongAcQuy,
+                    t.lanKetNoiCuoi,
                     dl.dienApPha1, dl.dienApPha2, dl.dienApPha3,
                     dl.dongDienPha1, dl.dongDienPha2, dl.dongDienPha3,
-                    dl.congSuat, dl.dienNang, dl.thoiGianDo
+                    dl.congSuat, dl.dienNang, dl.dienApAcQuy, dl.thoiGianDo
                 FROM dbo.TuChieuSang t
                 OUTER APPLY (
                     SELECT TOP (1) * FROM dbo.DuLieuGiamSatTu WHERE maTu = t.maTu ORDER BY maDuLieu DESC

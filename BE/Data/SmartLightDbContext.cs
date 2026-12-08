@@ -53,6 +53,7 @@ public class SmartLightDbContext : DbContext
             entity.Property(e => e.DongDienPha3).HasPrecision(7, 2);
             entity.Property(e => e.CongSuat).HasPrecision(10, 3);
             entity.Property(e => e.DienNang).HasPrecision(15, 3);
+            entity.Property(e => e.DienApAcQuy).HasPrecision(5, 2);
         });
 
         modelBuilder.Entity<DiemDen>(entity =>

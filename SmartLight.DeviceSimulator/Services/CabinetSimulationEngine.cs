@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using SmartLight.Battery;
 using SmartLight.DeviceSimulator.Models;
 using SmartLight.DeviceSimulator.Protocol;
 
@@ -17,11 +18,41 @@ public enum CommandResponseMode
 /// </summary>
 public sealed class CabinetSimulationEngine
 {
+    // Điện áp sạc nổi khi có điện lưới (1,1,0)
+    private const decimal FloatChargeVolts = 13.40m;
+    // Điện áp ắc quy đầy khi vừa mất điện lưới và bắt đầu xả (1,0,1)
+    private const decimal FullRestVolts = 12.60m;
+
+    private static readonly object ThresholdSync = new();
+    private static decimal _lowBatteryThresholdVolts = BatteryLevel.DefaultLowThresholdVolts;
+
+    /// <summary>
+    /// Ngưỡng "sắp cạn" (V), đọc từ CauHinhCanhBao.AC_QUY_SAP_CAN để khớp với ngưỡng HES dùng sinh cảnh báo.
+    /// </summary>
+    public static decimal LowBatteryThresholdVolts
+    {
+        get { lock (ThresholdSync) return _lowBatteryThresholdVolts; }
+        set
+        {
+            // Chỉ nhận ngưỡng hợp lệ nằm giữa mức cạn kiệt và mức đầy.
+            if (value <= BatteryLevel.DepletedVolts || value >= FullRestVolts) return;
+            lock (ThresholdSync) _lowBatteryThresholdVolts = value;
+        }
+    }
+
     private readonly object _sync = new();
     private readonly SimulatedCabinet _cabinet;
     private readonly Random _random;
     private DateTime _lastEnergySampleUtc = DateTime.UtcNow;
     private bool _faultInjectionEnabled;
+    private decimal _batteryVolts;
+    private bool _batteryDepletedPending;
+
+    /// <summary>Tốc độ sụt áp ắc quy khi xả (V/giây). Mặc định 0.01 V/s để demo: ~2 phút từ đầy xuống sắp cạn.</summary>
+    public decimal BatteryDrainVoltsPerSecond { get; set; } = 0.01m;
+
+    /// <summary>Tốc độ hồi áp khi có điện lưới sạc lại (V/giây).</summary>
+    public decimal BatteryChargeVoltsPerSecond { get; set; } = 0.02m;
 
     public CommandResponseMode ResponseMode { get; set; } = CommandResponseMode.Normal;
     public bool FaultInjectionEnabled
@@ -54,7 +85,26 @@ public sealed class CabinetSimulationEngine
     {
         _cabinet = cabinet;
         _random = randomSeed.HasValue ? new Random(randomSeed.Value) : Random.Shared;
+        _batteryVolts = cabinet.DienApAcQuy ?? InitialBatteryVoltsForState();
         RefreshElectricalReadings(TimeSpan.Zero);
+    }
+
+    public decimal BatteryVolts
+    {
+        get { lock (_sync) return Round2(_batteryVolts); }
+    }
+
+    /// <summary>
+    /// Trả về true đúng 1 lần khi ắc quy vừa xả cạn kiệt (≤ 10.5V): worker sẽ ngắt kết nối để mô phỏng tủ sập nguồn (0,0,2).
+    /// </summary>
+    public bool TryConsumeBatteryDepleted()
+    {
+        lock (_sync)
+        {
+            if (!_batteryDepletedPending) return false;
+            _batteryDepletedPending = false;
+            return true;
+        }
     }
 
     public HelloMessage CreateHelloMessage()
@@ -278,6 +328,9 @@ public sealed class CabinetSimulationEngine
             sb.AppendLine($"=== TRẠNG THÁI TỦ {_cabinet.MaTu} ({_cabinet.TenTu}) | {_cabinet.MaIMEI} ===");
             sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
                 $"Nguồn: {powerLabel} | U=({telemetry.DienApPha1:F2}, {telemetry.DienApPha2:F2}, {telemetry.DienApPha3:F2})V | I=({telemetry.DongDienPha1:F2}, {telemetry.DongDienPha2:F2}, {telemetry.DongDienPha3:F2})A | P={telemetry.CongSuat:F3}kW | E={telemetry.DienNang:F3}kWh"));
+            var ubat = telemetry.DienApAcQuy ?? 0m;
+            sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                $"Ắc quy: {ubat:F2}V (~{BatteryLevel.ToPercent(ubat)}%) | Ngưỡng sắp cạn={LowBatteryThresholdVolts:F2}V | Cạn kiệt={BatteryLevel.DepletedVolts:F2}V"));
 
             foreach (var route in _cabinet.Routes)
             {
@@ -339,6 +392,7 @@ public sealed class CabinetSimulationEngine
         {
             _cabinet.NguonChinh = nguonChinh;
             _cabinet.NguonPhu = nguonChinh ? (byte)0 : (nguonPhu == 2 ? (byte)2 : (byte)1);
+            AlignBatteryVoltsToPreset();
 
             if (!_cabinet.NguonChinh)
             {
@@ -379,6 +433,7 @@ public sealed class CabinetSimulationEngine
                 _cabinet.NguonChinh = true;
                 _cabinet.NguonPhu = 0;
             }
+            AlignBatteryVoltsToPreset();
 
             if (!_cabinet.NguonChinh)
             {
@@ -504,8 +559,79 @@ public sealed class CabinetSimulationEngine
         }
     }
 
+    private decimal InitialBatteryVoltsForState()
+    {
+        if (_cabinet.NguonChinh) return FloatChargeVolts;
+        return _cabinet.NguonPhu == 2
+            ? LowBatteryThresholdVolts - 0.05m
+            : FullRestVolts;
+    }
+
+    /// <summary>
+    /// Khi chọn nhanh trạng thái nguồn, đưa điện áp ắc quy về vùng khớp với trạng thái đó.
+    /// Điện lưới (1,1,0): giữ nguyên, ắc quy sẽ được sạc dần lên mức sạc nổi.
+    /// </summary>
+    private void AlignBatteryVoltsToPreset()
+    {
+        _batteryDepletedPending = false;
+        if (_cabinet.NguonChinh) return;
+
+        var threshold = LowBatteryThresholdVolts;
+        if (_cabinet.NguonPhu == 1)
+        {
+            // (1,0,1): ắc quy phải còn trên ngưỡng sắp cạn; nếu đang sạc nổi thì về mức nghỉ 12.6V.
+            if (_batteryVolts > FullRestVolts || _batteryVolts <= threshold)
+            {
+                _batteryVolts = FullRestVolts;
+            }
+        }
+        else if (_batteryVolts >= threshold || _batteryVolts <= BatteryLevel.DepletedVolts + 0.20m)
+        {
+            // (1,0,2): đưa vào vùng sắp cạn, ngay dưới ngưỡng cấu hình.
+            _batteryVolts = threshold - 0.05m;
+        }
+    }
+
+    /// <summary>
+    /// Mô phỏng điện áp ắc quy theo thời gian thực: sạc khi có điện lưới, xả dần khi mất điện lưới.
+    /// Tự chuyển (1,0,1) -> (1,0,2) khi chạm ngưỡng và báo cạn kiệt khi xuống 10.5V.
+    /// </summary>
+    private decimal UpdateBatteryVolts(TimeSpan elapsed)
+    {
+        var seconds = (decimal)Math.Max(0d, elapsed.TotalSeconds);
+        var gridActive = _cabinet.NguonChinh && _cabinet.NguonPhu == 0;
+
+        if (gridActive)
+        {
+            _batteryVolts = seconds > 0m
+                ? MoveToward(_batteryVolts, FloatChargeVolts, BatteryChargeVoltsPerSecond * seconds)
+                : _batteryVolts;
+            return _batteryVolts >= FloatChargeVolts - 0.10m
+                ? Round2(_batteryVolts + Jitter(-0.10m, 0.10m))
+                : Round2(_batteryVolts);
+        }
+
+        if (seconds > 0m)
+        {
+            _batteryVolts = Math.Max(BatteryLevel.DepletedVolts, _batteryVolts - BatteryDrainVoltsPerSecond * seconds);
+        }
+
+        if (_cabinet.NguonPhu == 1 && _batteryVolts <= LowBatteryThresholdVolts)
+        {
+            _cabinet.NguonPhu = 2; // Tự chuyển sang (1,0,2) – ắc quy sắp cạn
+        }
+
+        if (seconds > 0m && _batteryVolts <= BatteryLevel.DepletedVolts)
+        {
+            _batteryDepletedPending = true;
+        }
+
+        return Round2(_batteryVolts);
+    }
+
     private CabinetTelemetryData RefreshElectricalReadings(TimeSpan elapsed)
     {
+        var batteryVolts = UpdateBatteryVolts(elapsed);
         var gridActive = _cabinet.NguonChinh && _cabinet.NguonPhu == 0;
         var basePhase1 = gridActive ? Round2(222.0m + Jitter(-2.5m, 2.5m)) : 0.00m;
         var basePhase2 = gridActive ? (FaultInjectionEnabled ? Round2(174.5m + Jitter(-1.5m, 1.5m)) : Round2(223.0m + Jitter(-2.5m, 2.5m))) : 0.00m;
@@ -594,7 +720,8 @@ public sealed class CabinetSimulationEngine
             i2,
             i3,
             totalKw,
-            _cabinet.DienNangTichLuyKwh);
+            _cabinet.DienNangTichLuyKwh,
+            batteryVolts);
     }
 
     private decimal Jitter(decimal min, decimal max)

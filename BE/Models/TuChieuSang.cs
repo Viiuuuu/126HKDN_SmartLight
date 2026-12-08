@@ -35,6 +35,14 @@ public class TuChieuSang
     [Column("nguonPhu")]
     public byte NguonPhu { get; set; } = 0;
 
+    /// <summary>
+    /// % ắc quy dự phòng còn lại (0-100), snapshot mới nhất do HES tự tính từ điện áp ắc quy.
+    /// Chỉ đọc: không có trong DTO tạo/sửa tủ.
+    /// </summary>
+    [Range(0, 100)]
+    [Column("dungLuongAcQuy")]
+    public byte? DungLuongAcQuy { get; set; }
+
     [Column("lanKetNoiCuoi")]
     public DateTime? LanKetNoiCuoi { get; set; }
 
