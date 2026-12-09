@@ -27,7 +27,24 @@ public class LenhDieuKhienController : ControllerBase
         [FromQuery] byte? trangThaiLenh,
         [FromQuery] int? limit)
     {
+        var caller = await RbacHelper.ResolveCallerAsync(_context, Request);
+        if (caller.ErrorResult != null) return caller.ErrorResult;
+
         var query = _context.LenhDieuKhien.AsNoTracking().AsQueryable();
+        var scopedArea = RbacHelper.GetScopedAreaId(caller);
+        if (scopedArea != null)
+        {
+            query = query.Where(x =>
+                (x.MaTu != null && _context.TuChieuSang.Any(c => c.MaTu == x.MaTu && !c.DaXoa && c.MaKhuVuc == scopedArea)) ||
+                (x.MaTuyen != null && _context.TuyenChieuSang.Any(tr =>
+                    tr.MaTuyen == x.MaTuyen && !tr.DaXoa &&
+                    _context.TuChieuSang.Any(c => c.MaTu == tr.MaTu && !c.DaXoa && c.MaKhuVuc == scopedArea))) ||
+                (x.MaDen != null && _context.DiemDen.Any(d =>
+                    d.MaDen == x.MaDen && !d.DaXoa &&
+                    _context.TuyenChieuSang.Any(tr =>
+                        tr.MaTuyen == d.MaTuyen && !tr.DaXoa &&
+                        _context.TuChieuSang.Any(c => c.MaTu == tr.MaTu && !c.DaXoa && c.MaKhuVuc == scopedArea)))));
+        }
 
         if (!string.IsNullOrEmpty(maTu))
         {
@@ -63,11 +80,22 @@ public class LenhDieuKhienController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<LenhDieuKhien>> GetById(long id)
     {
+        var caller = await RbacHelper.ResolveCallerAsync(_context, Request);
+        if (caller.ErrorResult != null) return caller.ErrorResult;
+
         var item = await _context.LenhDieuKhien.AsNoTracking().FirstOrDefaultAsync(x => x.MaLenh == id);
         if (item == null)
         {
             return NotFound(new { message = $"Không tìm thấy lệnh điều khiển với mã: {id}" });
         }
+
+        if (RbacHelper.GetScopedAreaId(caller) != null)
+        {
+            var targetArea = await RbacHelper.ResolveTargetAreaAsync(_context, item.MaTu, item.MaTuyen, item.MaDen);
+            var areaForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, targetArea, $"lệnh điều khiển #{id}");
+            if (areaForbidden != null) return areaForbidden;
+        }
+
         return Ok(item);
     }
 
@@ -177,6 +205,9 @@ public class LenhDieuKhienController : ControllerBase
         {
             return BadRequest(new { message = "Không xác định được tủ chiếu sáng chủ quản của thiết bị." });
         }
+
+        var areaForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, ownerCabinet.MaKhuVuc, $"điều khiển tủ {ownerCabinet.MaTu}");
+        if (areaForbidden != null) return areaForbidden;
 
         if (!ownerCabinet.TrangThaiHoatDong || !ownerCabinet.NguonChinh || ownerCabinet.NguonPhu != 0)
         {

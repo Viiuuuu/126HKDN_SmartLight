@@ -72,6 +72,10 @@ function updateSummaryStats() {
 }
 
 function openAreaModal(area = null) {
+  if (!canEditAreas()) {
+    showToast('Vai trò của bạn chỉ có quyền xem khu vực, không được thêm hoặc chỉnh sửa.', 'error');
+    return;
+  }
   const modal = document.getElementById('modalAddArea');
   const form = document.getElementById('formAddArea');
   const title = document.getElementById('areaModalTitle');
@@ -295,6 +299,10 @@ async function loadAreasFromApi() {
 }
 
 async function deleteSelectedAreas() {
+  if (!canEditAreas()) {
+    showToast('Vai trò của bạn chỉ có quyền xem khu vực, không được xóa.', 'error');
+    return;
+  }
   const ids = [...selectedAreaIds];
   if (!ids.length) {
     showToast('Vui lòng chọn ít nhất một khu vực để xóa.', 'error');
@@ -353,9 +361,16 @@ function updateClock() {
 
 document.addEventListener('DOMContentLoaded', () => {
   const addBtn = document.getElementById('btnOpenAddAreaModal');
-  if (addBtn && !canEditAreas()) addBtn.style.display = 'none';
+  if (addBtn && !canEditAreas()) {
+    addBtn.disabled = true;
+    addBtn.classList.add('rbac-action-disabled');
+    addBtn.title = 'Vai trò của bạn chỉ có quyền xem khu vực';
+  }
   const bulkDeleteBtn = document.getElementById('btnBulkDeleteAreas');
-  if (bulkDeleteBtn && !canEditAreas()) bulkDeleteBtn.style.display = 'none';
+  if (bulkDeleteBtn && !canEditAreas()) {
+    bulkDeleteBtn.disabled = true;
+    bulkDeleteBtn.classList.add('rbac-action-disabled');
+  }
 
   addBtn?.addEventListener('click', () => openAreaModal());
   bulkDeleteBtn?.addEventListener('click', deleteSelectedAreas);
@@ -374,6 +389,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('formAddArea')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!canEditAreas()) {
+      showToast('Vai trò của bạn chỉ có quyền xem khu vực, không được chỉnh sửa.', 'error');
+      return;
+    }
     const submitBtn = document.getElementById('areaSubmitButton');
     const id = document.getElementById('areaCodeInput').value.trim() || generateNextAreaCode();
     const name = document.getElementById('areaNameInput').value.trim();

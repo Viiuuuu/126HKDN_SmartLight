@@ -16,6 +16,7 @@ const ROLE_META = {
 const DB_SEED_DEFAULTS = {
   2: {
     view: [
+      "Quản lý khu vực",
       "Quản lý tủ chiếu sáng",
       "Quản lý tuyến chiếu sáng",
       "Quản lý điểm đèn",
@@ -396,26 +397,27 @@ document.addEventListener("DOMContentLoaded", () => {
           .join("");
 
         return `
-          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors" data-user-id="${escapeHtml(uid)}">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="relative shrink-0">
+          <div class="flex flex-col gap-2.5 p-3 rounded-xl bg-surface-container-low border border-surface-container-high/60 hover:bg-surface-container/60 transition-colors" data-user-id="${escapeHtml(uid)}">
+            <div class="flex items-start gap-3 min-w-0">
+              <div class="relative shrink-0 mt-0.5">
                 <div class="w-9 h-9 rounded-full ${avatarCls} flex items-center justify-center font-bold text-xs ring-2 ring-white shadow-xs">
                   ${escapeHtml(initials)}
                 </div>
                 <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ${dotClass} ring-2 ring-white"></span>
               </div>
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="text-xs font-bold text-on-surface truncate leading-tight">${escapeHtml(hoTen)}</span>
-                  <span class="px-1.5 py-0.2 rounded ${statusBadgeClass} text-[10px] leading-tight">${escapeHtml(statusText)}</span>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-on-surface truncate leading-tight" title="${escapeHtml(hoTen)}">${escapeHtml(hoTen)}</span>
+                  <span class="px-2 py-0.5 rounded-md ${statusBadgeClass} text-[10px] leading-none whitespace-nowrap shrink-0">${escapeHtml(statusText)}</span>
                 </div>
-                <span class="text-[11px] text-primary font-mono font-semibold truncate block mt-0.5">${escapeHtml(username)} (${escapeHtml(uid)})</span>
-                <span class="text-[11px] text-outline truncate block">${escapeHtml(email)}</span>
+                <span class="text-[11px] text-primary font-mono font-semibold truncate block mt-1" title="${escapeHtml(username)} (${escapeHtml(uid)})">${escapeHtml(username)} (${escapeHtml(uid)})</span>
+                ${email ? `<span class="text-[11px] text-outline truncate block mt-0.5" title="${escapeHtml(email)}">${escapeHtml(email)}</span>` : ""}
               </div>
             </div>
-            <div class="shrink-0">
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-surface-container-high/60">
+              <span class="text-[11px] font-medium text-outline whitespace-nowrap shrink-0">Vai trò</span>
               <select
-                class="js-user-role-select h-8 px-2 rounded-lg border border-surface-container-high bg-white text-[11px] font-semibold text-on-surface ${disableRoleSelect ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}"
+                class="js-user-role-select min-w-0 max-w-full rounded-lg border border-surface-container-high bg-white text-[11px] font-semibold text-on-surface ${disableRoleSelect ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}"
                 data-user-id="${escapeHtml(uid)}"
                 title="${isSelfAdmin ? "Không thể tự hạ vai trò tài khoản đang đăng nhập" : disableRoleSelect ? "Chế độ Chỉ xem — Không có quyền đổi vai trò" : "Đổi vai trò trong CSDL"}"
                 ${disableRoleSelect ? "disabled" : ""}

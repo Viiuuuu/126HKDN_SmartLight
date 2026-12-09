@@ -57,6 +57,7 @@ public class VaiTroQuyenHanController : ControllerBase
     public async Task<ActionResult<object>> GetMatrix()
     {
         await RbacHelper.EnsureControlPermissionSeededAsync(_context);
+        await RbacHelper.EnsureOperatorAreaViewPermissionSeededAsync(_context);
 
         var roles = await _context.VaiTro.AsNoTracking().Where(r => !r.DaXoa).OrderBy(r => r.MaVaiTro).ToListAsync();
         var permissions = await _context.QuyenHan.AsNoTracking().Where(q => !q.DaXoa).OrderBy(q => q.MaQuyenHan).ToListAsync();

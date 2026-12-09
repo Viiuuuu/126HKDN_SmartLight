@@ -535,18 +535,18 @@
           <!-- RIGHT COLUMN: ROLE DETAILS PANEL & ACTION CARDS -->
           <div class="lg:col-span-4 flex flex-col gap-5">
             <!-- Role Details Card -->
-            <div class="bg-surface-container-lowest rounded-2xl p-6 shadow-sm border border-surface-container-high/80 flex flex-col gap-5">
-              <div class="flex items-center justify-between border-b border-surface-container-high/60 pb-4">
-                <div class="flex items-center gap-3">
-                  <div class="w-10 h-10 rounded-xl bg-primary-fixed text-primary flex items-center justify-center">
+            <div class="bg-surface-container-lowest rounded-2xl p-5 shadow-sm border border-surface-container-high/80 flex flex-col gap-5">
+              <div class="flex items-center justify-between gap-2 border-b border-surface-container-high/60 pb-4">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-primary-fixed text-primary flex items-center justify-center shrink-0">
                     <span class="material-symbols-outlined text-[22px]">badge</span>
                   </div>
-                  <div>
+                  <div class="min-w-0">
                     <h3 class="text-sm font-bold text-on-surface leading-tight">Thông tin vai trò</h3>
                     <span id="detailRoleLevel" class="text-xs text-outline">Cấp tác nghiệp</span>
                   </div>
                 </div>
-                <span id="detailRoleBadge" class="px-2.5 py-1 rounded-full bg-primary-fixed text-primary font-bold text-xs">Nhân viên vận hành</span>
+                <span id="detailRoleBadge" class="px-2.5 py-1 rounded-full bg-primary-fixed text-primary font-bold text-[11px] whitespace-nowrap shrink-0">Nhân viên vận hành</span>
               </div>
 
               <!-- Role Description -->
@@ -557,18 +557,18 @@
               <!-- 3 Stat Metrics -->
               <div class="flex flex-col gap-2">
                 <span class="text-[11px] font-bold text-outline uppercase tracking-wider">Chỉ số quyền hạn</span>
-                <div class="grid grid-cols-3 gap-2.5">
-                  <div class="p-3 rounded-xl bg-surface-container-low border border-surface-container-high/50 flex flex-col items-center justify-center text-center">
+                <div class="grid grid-cols-3 gap-2">
+                  <div class="p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high/50 flex flex-col items-center justify-center text-center">
                     <span id="statGranted" class="text-xl font-extrabold text-primary">--</span>
-                    <span class="text-[11px] font-semibold text-outline mt-0.5">Đã cấp quyền</span>
+                    <span class="text-[10.5px] font-semibold text-outline mt-0.5 whitespace-nowrap">Đã cấp quyền</span>
                   </div>
-                  <div class="p-3 rounded-xl bg-surface-container-low border border-surface-container-high/50 flex flex-col items-center justify-center text-center">
+                  <div class="p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high/50 flex flex-col items-center justify-center text-center">
                     <span id="statRevoked" class="text-xl font-extrabold text-on-surface-variant">--</span>
-                    <span class="text-[11px] font-semibold text-outline mt-0.5">Chưa cấp</span>
+                    <span class="text-[10.5px] font-semibold text-outline mt-0.5 whitespace-nowrap">Chưa cấp</span>
                   </div>
-                  <div class="p-3 rounded-xl bg-surface-container-low border border-surface-container-high/50 flex flex-col items-center justify-center text-center">
+                  <div class="p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high/50 flex flex-col items-center justify-center text-center">
                     <span id="statTotal" class="text-xl font-extrabold text-on-surface">--</span>
-                    <span class="text-[11px] font-semibold text-outline mt-0.5">Tổng quyền</span>
+                    <span class="text-[10.5px] font-semibold text-outline mt-0.5 whitespace-nowrap">Tổng quyền</span>
                   </div>
                 </div>
               </div>
@@ -593,12 +593,12 @@
               </div>
 
               <!-- Action Buttons -->
-              <div class="pt-4 border-t border-surface-container-high/60 flex items-center gap-3">
-                <button id="btnResetChanges" class="flex-1 px-4 py-2.5 rounded-xl border border-outline-variant bg-white text-on-surface-variant hover:bg-surface-container-low text-xs font-bold flex items-center justify-center gap-2 transition-all" type="button">
+              <div class="pt-4 border-t border-surface-container-high/60 flex items-center gap-2.5">
+                <button id="btnResetChanges" class="shrink-0 px-3.5 py-2.5 rounded-xl border border-outline-variant bg-white text-on-surface-variant hover:bg-surface-container-low text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all" type="button">
                   <span class="material-symbols-outlined text-[18px]">replay</span>
                   <span>Khôi phục</span>
                 </button>
-                <button id="btnSaveChanges" class="flex-1 px-4 py-2.5 rounded-xl bg-primary-container text-white hover:bg-primary font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-primary-container/20 transition-all" type="button">
+                <button id="btnSaveChanges" class="flex-1 px-4 py-2.5 rounded-xl bg-primary-container text-white hover:bg-primary font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shadow-md shadow-primary-container/20 transition-all" type="button">
                   <span class="material-symbols-outlined text-[18px]">save</span>
                   <span>Lưu thay đổi</span>
                 </button>

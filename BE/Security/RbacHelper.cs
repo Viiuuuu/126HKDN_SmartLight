@@ -264,12 +264,75 @@ public static class RbacHelper
         }
     }
 
+    private static readonly SemaphoreSlim OperatorAreaSeedLock = new(1, 1);
+
+    /// <summary>
+    /// Đảm bảo vai trò Nhân viên vận hành được cấp quyền Xem "Quản lý khu vực" (chỉ xem, không cập nhật)
+    /// nếu CSDL được khởi tạo từ seed cũ trước khi bổ sung quyền này.
+    /// Chỉ seed 1 lần duy nhất và tôn trọng thay đổi của Quản trị viên về sau.
+    /// </summary>
+    public static async Task EnsureOperatorAreaViewPermissionSeededAsync(SmartLightDbContext db)
+    {
+        var areaPerm = await db.QuyenHan.AsNoTracking()
+            .FirstOrDefaultAsync(q => q.TenQuyenHan == PERM_AREAS && !q.DaXoa);
+        if (areaPerm == null) return;
+
+        var alreadyMapped = await db.VaiTroQuyenHan.AsNoTracking()
+            .AnyAsync(vq => vq.MaVaiTro == ROLE_OPERATOR && vq.MaQuyenHan == areaPerm.MaQuyenHan);
+        if (alreadyMapped) return;
+
+        if (await db.NhatKyHeThong.AsNoTracking().AnyAsync(n => n.HanhDong == "SEED_OPERATOR_AREA_VIEW"))
+        {
+            return;
+        }
+
+        await OperatorAreaSeedLock.WaitAsync();
+        try
+        {
+            if (await db.VaiTroQuyenHan.AsNoTracking()
+                    .AnyAsync(vq => vq.MaVaiTro == ROLE_OPERATOR && vq.MaQuyenHan == areaPerm.MaQuyenHan))
+            {
+                return;
+            }
+
+            if (await db.NhatKyHeThong.AsNoTracking().AnyAsync(n => n.HanhDong == "SEED_OPERATOR_AREA_VIEW"))
+            {
+                return;
+            }
+
+            var operatorExists = await db.VaiTro.AsNoTracking()
+                .AnyAsync(r => r.MaVaiTro == ROLE_OPERATOR && !r.DaXoa);
+            if (!operatorExists) return;
+
+            db.VaiTroQuyenHan.Add(new VaiTroQuyenHan
+            {
+                MaVaiTro = ROLE_OPERATOR,
+                MaQuyenHan = areaPerm.MaQuyenHan,
+                DuocCapNhat = false
+            });
+            await db.SaveChangesAsync();
+
+            await LogActivityAsync(
+                db,
+                null,
+                "SEED_OPERATOR_AREA_VIEW",
+                "VaiTro_QuyenHan",
+                ROLE_OPERATOR.ToString(),
+                "Tự động bổ sung quyền xem (chỉ đọc) Quản lý khu vực cho Nhân viên vận hành.");
+        }
+        finally
+        {
+            OperatorAreaSeedLock.Release();
+        }
+    }
+
     /// <summary>
     /// Lấy danh sách quyền thực tế của một vai trò từ CSDL (Quản trị viên luôn có toàn quyền).
     /// </summary>
     public static async Task<List<RolePermissionRecord>> GetRolePermissionsAsync(SmartLightDbContext db, int maVaiTro)
     {
         await EnsureControlPermissionSeededAsync(db);
+        await EnsureOperatorAreaViewPermissionSeededAsync(db);
 
         if (maVaiTro == ROLE_ADMIN)
         {
@@ -318,6 +381,10 @@ public static class RbacHelper
         if (string.Equals(permissionName, PERM_CONTROL, StringComparison.OrdinalIgnoreCase))
         {
             await EnsureControlPermissionSeededAsync(db);
+        }
+        else if (string.Equals(permissionName, PERM_AREAS, StringComparison.OrdinalIgnoreCase))
+        {
+            await EnsureOperatorAreaViewPermissionSeededAsync(db);
         }
 
         var mapping = await (
@@ -378,6 +445,124 @@ public static class RbacHelper
         }
 
         return (caller, null);
+    }
+
+    /// <summary>
+    /// Trả về mã khu vực phụ trách đối với Nhân viên vận hành / Nhân viên kỹ thuật có gán khu vực;
+    /// trả về null nếu là Quản trị viên hoặc tài khoản toàn hệ thống.
+    /// </summary>
+    public static string? GetScopedAreaId(CallerContext caller)
+    {
+        if (caller.User == null || caller.IsAdmin) return null;
+        var area = caller.User.MaKhuVuc?.Trim();
+        return string.IsNullOrWhiteSpace(area) ? null : area;
+    }
+
+    public static async Task<string?> ResolveTargetAreaAsync(
+        SmartLightDbContext db,
+        string? maTu,
+        string? maTuyen = null,
+        string? maDen = null)
+    {
+        if (!string.IsNullOrWhiteSpace(maTu))
+        {
+            var tuId = maTu.Trim();
+            return await db.TuChieuSang.AsNoTracking()
+                .Where(t => t.MaTu == tuId)
+                .Select(t => t.MaKhuVuc)
+                .FirstOrDefaultAsync();
+        }
+
+        if (!string.IsNullOrWhiteSpace(maTuyen))
+        {
+            var tuyenId = maTuyen.Trim();
+            return await (
+                from tr in db.TuyenChieuSang.AsNoTracking()
+                join cab in db.TuChieuSang.AsNoTracking() on tr.MaTu equals cab.MaTu
+                where tr.MaTuyen == tuyenId
+                select cab.MaKhuVuc
+            ).FirstOrDefaultAsync();
+        }
+
+        if (!string.IsNullOrWhiteSpace(maDen))
+        {
+            var denId = maDen.Trim();
+            return await (
+                from l in db.DiemDen.AsNoTracking()
+                join tr in db.TuyenChieuSang.AsNoTracking() on l.MaTuyen equals tr.MaTuyen
+                join cab in db.TuChieuSang.AsNoTracking() on tr.MaTu equals cab.MaTu
+                where l.MaDen == denId
+                select cab.MaKhuVuc
+            ).FirstOrDefaultAsync();
+        }
+
+        return null;
+    }
+
+    public static async Task<ActionResult?> EnsureAreaAccessAsync(
+        SmartLightDbContext db,
+        CallerContext caller,
+        string? targetAreaId,
+        string resourceDescription)
+    {
+        var scopedArea = GetScopedAreaId(caller);
+        if (scopedArea == null) return null;
+
+        var normalizedTarget = string.IsNullOrWhiteSpace(targetAreaId) ? null : targetAreaId.Trim();
+        if (string.Equals(scopedArea, normalizedTarget, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        await LogActivityAsync(
+            db,
+            caller.User?.MaNguoiDung,
+            "TRUY_CAP_TRAI_PHEP",
+            resourceDescription,
+            normalizedTarget ?? caller.User?.MaNguoiDung,
+            $"Từ chối truy cập {resourceDescription} thuộc khu vực [{normalizedTarget ?? "Trống"}] ngoài phạm vi phụ trách [{scopedArea}].",
+            0);
+
+        return new ObjectResult(new
+        {
+            message = $"Tài khoản [{caller.User?.TenDangNhap ?? caller.RoleName}] chỉ phụ trách khu vực [{scopedArea}], không có quyền truy cập hoặc tác động {resourceDescription} thuộc khu vực [{normalizedTarget ?? "Khác"}]."
+        })
+        {
+            StatusCode = StatusCodes.Status403Forbidden
+        };
+    }
+
+    public static async Task<ActionResult?> EnsureCabinetAccessAsync(
+        SmartLightDbContext db,
+        CallerContext caller,
+        string? maTu,
+        string resourceDescription)
+    {
+        if (GetScopedAreaId(caller) == null) return null;
+        var areaId = await ResolveTargetAreaAsync(db, maTu);
+        return await EnsureAreaAccessAsync(db, caller, areaId, resourceDescription);
+    }
+
+    public static async Task<ActionResult?> EnsureRouteAccessAsync(
+        SmartLightDbContext db,
+        CallerContext caller,
+        string? maTuyen,
+        string resourceDescription)
+    {
+        if (GetScopedAreaId(caller) == null) return null;
+        var areaId = await ResolveTargetAreaAsync(db, null, maTuyen);
+        return await EnsureAreaAccessAsync(db, caller, areaId, resourceDescription);
+    }
+
+    public static async Task<ActionResult?> EnsureLampAccessAsync(
+        SmartLightDbContext db,
+        CallerContext caller,
+        string? maDen,
+        string resourceDescription)
+    {
+        if (GetScopedAreaId(caller) == null) return null;
+        var areaId = await ResolveTargetAreaAsync(db, null, null, maDen);
+        return await EnsureAreaAccessAsync(db, caller, areaId, resourceDescription);
     }
 
     /// <summary>

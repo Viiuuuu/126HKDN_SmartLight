@@ -61,7 +61,16 @@ public class TuChieuSangController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IEnumerable<TuChieuSang>>> GetAll([FromQuery] string? maKhuVuc)
     {
+        var caller = await RbacHelper.ResolveCallerAsync(_context, Request);
+        if (caller.ErrorResult != null) return caller.ErrorResult;
+
         var query = _context.TuChieuSang.AsNoTracking().Where(x => !x.DaXoa);
+        var scopedArea = RbacHelper.GetScopedAreaId(caller);
+        if (scopedArea != null)
+        {
+            query = query.Where(x => x.MaKhuVuc == scopedArea);
+        }
+
         if (!string.IsNullOrEmpty(maKhuVuc))
         {
             query = query.Where(x => x.MaKhuVuc == maKhuVuc);
@@ -109,11 +118,18 @@ public class TuChieuSangController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<TuChieuSang>> GetById(string id)
     {
+        var caller = await RbacHelper.ResolveCallerAsync(_context, Request);
+        if (caller.ErrorResult != null) return caller.ErrorResult;
+
         var item = await _context.TuChieuSang.AsNoTracking().FirstOrDefaultAsync(x => x.MaTu == id && !x.DaXoa);
         if (item == null)
         {
             return NotFound(new { message = $"Không tìm thấy tủ chiếu sáng với mã: {id}" });
         }
+
+        var areaForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, item.MaKhuVuc, $"tủ chiếu sáng {id}");
+        if (areaForbidden != null) return areaForbidden;
+
         return Ok(item);
     }
 
@@ -150,6 +166,9 @@ public class TuChieuSangController : ControllerBase
         {
             return BadRequest(new { message = "Mã khu vực không được để trống." });
         }
+
+        var areaForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, req.MaKhuVuc, "tạo mới tủ chiếu sáng");
+        if (areaForbidden != null) return areaForbidden;
 
         if (string.IsNullOrWhiteSpace(req.TenTu) || string.IsNullOrWhiteSpace(req.DiaChi))
         {
@@ -229,11 +248,17 @@ public class TuChieuSangController : ControllerBase
             return NotFound(new { message = $"Không tìm thấy tủ chiếu sáng với mã: {id}" });
         }
 
+        var areaForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, item.MaKhuVuc, $"cập nhật tủ chiếu sáng {id}");
+        if (areaForbidden != null) return areaForbidden;
+
         if (!string.IsNullOrWhiteSpace(model.TenTu)) item.TenTu = model.TenTu.Trim();
         if (!string.IsNullOrWhiteSpace(model.DiaChi)) item.DiaChi = model.DiaChi.Trim();
         if (!string.IsNullOrWhiteSpace(model.MaKhuVuc))
         {
             var areaCode = model.MaKhuVuc.Trim();
+            var targetAreaForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, areaCode, $"chuyển khu vực tủ {id}");
+            if (targetAreaForbidden != null) return targetAreaForbidden;
+
             var areaExists = await _context.KhuVuc.AnyAsync(x => x.MaKhuVuc == areaCode);
             if (areaExists)
             {
@@ -293,6 +318,9 @@ public class TuChieuSangController : ControllerBase
         {
             return NotFound(new { message = $"Không tìm thấy tủ chiếu sáng với mã: {id}" });
         }
+
+        var areaForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, item.MaKhuVuc, $"thay thiết bị tủ chiếu sáng {id}");
+        if (areaForbidden != null) return areaForbidden;
 
         var newImei = (request.MaIMEIMoi ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(newImei))
@@ -401,6 +429,12 @@ public class TuChieuSangController : ControllerBase
             return NotFound(new { message = "Không tìm thấy tủ chiếu sáng hợp lệ để xóa." });
         }
 
+        foreach (var cab in cabinets)
+        {
+            var areaForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, cab.MaKhuVuc, $"xóa tủ chiếu sáng {cab.MaTu}");
+            if (areaForbidden != null) return areaForbidden;
+        }
+
         var (routeCount, lampCount) = await SoftDeleteCabinetsCascadeAsync(cabinets);
         var deletedCodes = cabinets.Select(c => c.MaTu.Trim()).ToList();
 
@@ -430,6 +464,9 @@ public class TuChieuSangController : ControllerBase
         {
             return NotFound(new { message = $"Không tìm thấy tủ chiếu sáng với mã: {id}" });
         }
+
+        var areaForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, item.MaKhuVuc, $"xóa tủ chiếu sáng {id}");
+        if (areaForbidden != null) return areaForbidden;
 
         var (routeCount, lampCount) = await SoftDeleteCabinetsCascadeAsync(new List<TuChieuSang> { item });
 

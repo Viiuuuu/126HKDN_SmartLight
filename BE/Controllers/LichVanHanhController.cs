@@ -26,7 +26,24 @@ public class LichVanHanhController : ControllerBase
         [FromQuery] string? maDen,
         [FromQuery] bool? dangApDung)
     {
+        var caller = await RbacHelper.ResolveCallerAsync(_context, Request);
+        if (caller.ErrorResult != null) return caller.ErrorResult;
+
         var query = _context.LichVanHanh.AsNoTracking().AsQueryable();
+        var scopedArea = RbacHelper.GetScopedAreaId(caller);
+        if (scopedArea != null)
+        {
+            query = query.Where(x =>
+                (x.MaTu != null && _context.TuChieuSang.Any(c => c.MaTu == x.MaTu && !c.DaXoa && c.MaKhuVuc == scopedArea)) ||
+                (x.MaTuyen != null && _context.TuyenChieuSang.Any(tr =>
+                    tr.MaTuyen == x.MaTuyen && !tr.DaXoa &&
+                    _context.TuChieuSang.Any(c => c.MaTu == tr.MaTu && !c.DaXoa && c.MaKhuVuc == scopedArea))) ||
+                (x.MaDen != null && _context.DiemDen.Any(d =>
+                    d.MaDen == x.MaDen && !d.DaXoa &&
+                    _context.TuyenChieuSang.Any(tr =>
+                        tr.MaTuyen == d.MaTuyen && !tr.DaXoa &&
+                        _context.TuChieuSang.Any(c => c.MaTu == tr.MaTu && !c.DaXoa && c.MaKhuVuc == scopedArea)))));
+        }
 
         if (!string.IsNullOrEmpty(maTu))
         {
@@ -55,11 +72,22 @@ public class LichVanHanhController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<LichVanHanh>> GetById(int id)
     {
+        var caller = await RbacHelper.ResolveCallerAsync(_context, Request);
+        if (caller.ErrorResult != null) return caller.ErrorResult;
+
         var item = await _context.LichVanHanh.AsNoTracking().FirstOrDefaultAsync(x => x.MaLich == id);
         if (item == null)
         {
             return NotFound(new { message = $"Không tìm thấy lịch vận hành với mã: {id}" });
         }
+
+        if (RbacHelper.GetScopedAreaId(caller) != null)
+        {
+            var targetArea = await RbacHelper.ResolveTargetAreaAsync(_context, item.MaTu, item.MaTuyen, item.MaDen);
+            var areaForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, targetArea, $"lịch vận hành #{id}");
+            if (areaForbidden != null) return areaForbidden;
+        }
+
         return Ok(item);
     }
 
@@ -74,6 +102,13 @@ public class LichVanHanhController : ControllerBase
         NormalizeTargets(request);
         var error = await ValidateRequest(request);
         if (error is not null) return BadRequest(new { message = error });
+
+        if (RbacHelper.GetScopedAreaId(caller) != null)
+        {
+            var targetArea = await RbacHelper.ResolveTargetAreaAsync(_context, request.MaTu, request.MaTuyen, request.MaDen);
+            var areaForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, targetArea, "tạo lịch vận hành");
+            if (areaForbidden != null) return areaForbidden;
+        }
 
         var conflicts = await FindConflictingActiveSchedulesAsync(request, excludeMaLich: null);
         if (conflicts.Count > 0 && !request.ThayTheLichCu)
@@ -128,9 +163,23 @@ public class LichVanHanhController : ControllerBase
             return NotFound(new { message = $"Không tìm thấy lịch vận hành với mã: {id}" });
         }
 
+        if (RbacHelper.GetScopedAreaId(caller) != null)
+        {
+            var existingArea = await RbacHelper.ResolveTargetAreaAsync(_context, schedule.MaTu, schedule.MaTuyen, schedule.MaDen);
+            var existingForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, existingArea, $"cập nhật lịch vận hành #{id}");
+            if (existingForbidden != null) return existingForbidden;
+        }
+
         NormalizeTargets(request);
         var error = await ValidateRequest(request);
         if (error is not null) return BadRequest(new { message = error });
+
+        if (RbacHelper.GetScopedAreaId(caller) != null)
+        {
+            var targetArea = await RbacHelper.ResolveTargetAreaAsync(_context, request.MaTu, request.MaTuyen, request.MaDen);
+            var targetForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, targetArea, $"cập nhật lịch vận hành #{id}");
+            if (targetForbidden != null) return targetForbidden;
+        }
 
         var conflicts = await FindConflictingActiveSchedulesAsync(request, excludeMaLich: id);
         if (conflicts.Count > 0 && !request.ThayTheLichCu)
@@ -179,6 +228,13 @@ public class LichVanHanhController : ControllerBase
         if (schedule is null)
         {
             return NotFound(new { message = $"Không tìm thấy lịch vận hành với mã: {id}" });
+        }
+
+        if (RbacHelper.GetScopedAreaId(caller) != null)
+        {
+            var targetArea = await RbacHelper.ResolveTargetAreaAsync(_context, schedule.MaTu, schedule.MaTuyen, schedule.MaDen);
+            var areaForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, targetArea, $"xóa lịch vận hành #{id}");
+            if (areaForbidden != null) return areaForbidden;
         }
 
         if (await _context.LenhDieuKhien.AnyAsync(command => command.MaLich == id))
