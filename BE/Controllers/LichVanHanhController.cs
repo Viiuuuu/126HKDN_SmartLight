@@ -71,8 +71,15 @@ public class LichVanHanhController : ControllerBase
             _context, Request, RbacHelper.PERM_SCHEDULES, requireUpdate: true, "Thiết lập lịch vận hành tự động");
         if (forbidden != null) return forbidden;
 
+        NormalizeTargets(request);
         var error = await ValidateRequest(request);
         if (error is not null) return BadRequest(new { message = error });
+
+        var conflicts = await FindConflictingActiveSchedulesAsync(request, excludeMaLich: null);
+        if (conflicts.Count > 0 && !request.ThayTheLichCu)
+        {
+            return BuildScheduleConflictResult(conflicts);
+        }
 
         var schedule = new LichVanHanh
         {
@@ -87,12 +94,22 @@ public class LichVanHanhController : ControllerBase
             NgayTao = DateTime.Now
         };
 
+        var replacedIds = new List<int>();
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        if (conflicts.Count > 0 && request.ThayTheLichCu)
+        {
+            replacedIds = DeactivateConflictingSchedules(conflicts);
+        }
         _context.LichVanHanh.Add(schedule);
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
+        var replaceNote = replacedIds.Count > 0
+            ? $" (đã tạm dừng thay thế lịch cũ #{string.Join(", #", replacedIds)})"
+            : string.Empty;
         await RbacHelper.LogActivityAsync(
             _context, caller.User?.MaNguoiDung, "THEM_LICH_VAN_HANH", "LichVanHanh", schedule.MaLich.ToString(),
-            $"Thiết lập lịch vận hành: {schedule.TenLich}.");
+            $"Thiết lập lịch vận hành: {schedule.TenLich}{replaceNote}.");
 
         return CreatedAtAction(nameof(GetById), new { id = schedule.MaLich }, schedule);
     }
@@ -111,8 +128,22 @@ public class LichVanHanhController : ControllerBase
             return NotFound(new { message = $"Không tìm thấy lịch vận hành với mã: {id}" });
         }
 
+        NormalizeTargets(request);
         var error = await ValidateRequest(request);
         if (error is not null) return BadRequest(new { message = error });
+
+        var conflicts = await FindConflictingActiveSchedulesAsync(request, excludeMaLich: id);
+        if (conflicts.Count > 0 && !request.ThayTheLichCu)
+        {
+            return BuildScheduleConflictResult(conflicts);
+        }
+
+        var replacedIds = new List<int>();
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        if (conflicts.Count > 0 && request.ThayTheLichCu)
+        {
+            replacedIds = DeactivateConflictingSchedules(conflicts);
+        }
 
         schedule.TenLich = request.TenLich.Trim();
         schedule.NgayBatDau = request.NgayBatDau;
@@ -124,10 +155,14 @@ public class LichVanHanhController : ControllerBase
         schedule.NgayCapNhat = DateTime.Now;
 
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
+        var replaceNote = replacedIds.Count > 0
+            ? $" (đã tạm dừng thay thế lịch cũ #{string.Join(", #", replacedIds)})"
+            : string.Empty;
         await RbacHelper.LogActivityAsync(
             _context, caller.User?.MaNguoiDung, "CAP_NHAT_LICH_VAN_HANH", "LichVanHanh", id.ToString(),
-            $"Cập nhật lịch vận hành: {schedule.TenLich}.");
+            $"Cập nhật lịch vận hành: {schedule.TenLich}{replaceNote}.");
 
         return NoContent();
     }
@@ -210,6 +245,84 @@ public class LichVanHanhController : ControllerBase
 
         return null;
     }
+
+    private static void NormalizeTargets(SaveLichVanHanhRequest request)
+    {
+        request.MaTu = string.IsNullOrWhiteSpace(request.MaTu) ? null : request.MaTu.Trim();
+        request.MaTuyen = string.IsNullOrWhiteSpace(request.MaTuyen) ? null : request.MaTuyen.Trim();
+        request.MaDen = string.IsNullOrWhiteSpace(request.MaDen) ? null : request.MaDen.Trim();
+        request.MaNguoiTao = string.IsNullOrWhiteSpace(request.MaNguoiTao) ? null : request.MaNguoiTao.Trim();
+    }
+
+    private async Task<List<LichVanHanh>> FindConflictingActiveSchedulesAsync(
+        SaveLichVanHanhRequest request,
+        int? excludeMaLich)
+    {
+        if (!request.DangApDung) return new List<LichVanHanh>();
+
+        var query = _context.LichVanHanh.Where(x => x.DangApDung);
+
+        if (excludeMaLich.HasValue)
+        {
+            query = query.Where(x => x.MaLich != excludeMaLich.Value);
+        }
+
+        if (!string.IsNullOrEmpty(request.MaTuyen))
+        {
+            var tuyen = request.MaTuyen;
+            query = query.Where(x => x.MaTuyen != null && x.MaTuyen.Trim() == tuyen);
+        }
+        else if (!string.IsNullOrEmpty(request.MaDen))
+        {
+            var den = request.MaDen;
+            query = query.Where(x => x.MaDen != null && x.MaDen.Trim() == den);
+        }
+        else
+        {
+            return new List<LichVanHanh>();
+        }
+
+        if (request.NgayKetThuc.HasValue)
+        {
+            var end = request.NgayKetThuc.Value;
+            query = query.Where(x => x.NgayBatDau <= end);
+        }
+
+        var start = request.NgayBatDau;
+        query = query.Where(x => x.NgayKetThuc == null || x.NgayKetThuc.Value >= start);
+
+        return await query.OrderBy(x => x.MaLich).ToListAsync();
+    }
+
+    private static List<int> DeactivateConflictingSchedules(List<LichVanHanh> conflicts)
+    {
+        var now = DateTime.Now;
+        var ids = new List<int>(conflicts.Count);
+        foreach (var oldSchedule in conflicts)
+        {
+            oldSchedule.DangApDung = false;
+            oldSchedule.NgayCapNhat = now;
+            ids.Add(oldSchedule.MaLich);
+        }
+        return ids;
+    }
+
+    private ConflictObjectResult BuildScheduleConflictResult(List<LichVanHanh> conflicts)
+    {
+        var summary = string.Join(", ", conflicts.Select(c => $"#{c.MaLich}: {c.TenLich}"));
+        return Conflict(new
+        {
+            requiresReplacement = true,
+            message = $"Thiết bị đã có lịch đang áp dụng trùng thời gian ({summary}). Không thể áp dụng cùng lúc 2 lịch; vui lòng tạm dừng lịch cũ hoặc chọn thay thế lịch cũ.",
+            conflicts = conflicts.Select(c => new
+            {
+                maLich = c.MaLich,
+                tenLich = c.TenLich,
+                ngayBatDau = c.NgayBatDau.ToString("yyyy-MM-dd"),
+                ngayKetThuc = c.NgayKetThuc?.ToString("yyyy-MM-dd")
+            }).ToList()
+        });
+    }
 }
 
 public sealed class SaveLichVanHanhRequest
@@ -225,4 +338,5 @@ public sealed class SaveLichVanHanhRequest
     public string? MaTuyen { get; set; }
     public string? MaDen { get; set; }
     public string? MaNguoiTao { get; set; }
+    public bool ThayTheLichCu { get; set; }
 }

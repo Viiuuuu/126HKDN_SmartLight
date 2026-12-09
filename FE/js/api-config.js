@@ -1247,12 +1247,13 @@ async function apiFetch(endpoint, options = {}) {
 
       if (!response.ok) {
         let errorMessage = `Yêu cầu thất bại với mã trạng thái ${response.status}`;
+        let errorData = null;
         const responseText = await response.text();
         const contentType = response.headers.get('content-type') || '';
 
         if (responseText && contentType.includes('application/json')) {
           try {
-            const errorData = JSON.parse(responseText);
+            errorData = JSON.parse(responseText);
             errorMessage = errorData.message || errorData.title || errorData.detail || errorMessage;
           } catch (_) {
             // Keep the HTTP status message if the server returned invalid JSON.
@@ -1262,6 +1263,7 @@ async function apiFetch(endpoint, options = {}) {
         }
         const err = new Error(errorMessage);
         err.status = response.status;
+        err.data = errorData;
         throw err;
       }
 
