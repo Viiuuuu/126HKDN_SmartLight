@@ -297,26 +297,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // -------------------------------------------------------------------------
-  // 6. Xử lý nút chọn nhanh vai trò (Admin / Vận hành / Kỹ thuật)
-  // -------------------------------------------------------------------------
-  document.querySelectorAll('.btn-role-quick').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const u = btn.getAttribute('data-user');
-      const p = btn.getAttribute('data-pass');
-      usernameInput.value = u;
-      passwordInput.value = p;
-      usernameInput.classList.remove('is-invalid');
-      passwordInput.classList.remove('is-invalid');
-      hideAlert();
-      passwordInput.focus();
-
-      // Hiệu ứng phản hồi trực quan khi bấm nút
-      document.querySelectorAll('.btn-role-quick').forEach(b => b.style.outline = 'none');
-      btn.style.outline = '2px solid #38bdf8';
-    });
-  });
-
   // Xóa cảnh báo khi người dùng gõ lại
   usernameInput.addEventListener('input', () => {
     usernameInput.classList.remove('is-invalid');

@@ -11,9 +11,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const container = $('#toastContainer');
     if (!container) return;
     const item = document.createElement('div');
-    item.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold ${
-      type === 'success' ? 'bg-slate-900 text-white border-slate-800' : 'bg-rose-900 text-white border-rose-800'
-    }`;
+    item.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold ${type === 'success' ? 'bg-slate-900 text-white border-slate-800' : 'bg-rose-900 text-white border-rose-800'
+      }`;
     item.textContent = message;
     container.append(item);
     setTimeout(() => item.remove(), 4000);
@@ -306,7 +305,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderStages();
   };
 
-  const fullPayload = (item, active = value(item, 'DangApDung', 'dangApDung')) => ({
+  const fullPayload = (item, active = value(item, 'DangApDung', 'dangApDung'), replaceOld = false) => ({
     tenLich: value(item, 'TenLich', 'tenLich'),
     ngayBatDau: dateValue(value(item, 'NgayBatDau', 'ngayBatDau')),
     ngayKetThuc: dateValue(value(item, 'NgayKetThuc', 'ngayKetThuc')) || null,
@@ -314,8 +313,34 @@ document.addEventListener('DOMContentLoaded', () => {
     maTu: value(item, 'MaTu', 'maTu') || null,
     maTuyen: value(item, 'MaTuyen', 'maTuyen') || null,
     maDen: value(item, 'MaDen', 'maDen') || null,
-    maNguoiTao: value(item, 'MaNguoiTao', 'maNguoiTao') || null
+    maNguoiTao: value(item, 'MaNguoiTao', 'maNguoiTao') || null,
+    thayTheLichCu: Boolean(replaceOld)
   });
+
+  const formatConflictConfirm = (conflicts = []) => {
+    const lines = (Array.isArray(conflicts) ? conflicts : []).map((c) => {
+      const start = formatDateVi(c.ngayBatDau);
+      const end = c.ngayKetThuc ? formatDateVi(c.ngayKetThuc) : 'Vô thời hạn';
+      return `- #${c.maLich}: ${c.tenLich} (${start} – ${end})`;
+    }).join('\n');
+    return `Thiết bị này đã có lịch đang áp dụng trùng thời gian:\n${lines || '- Lịch khác đang hoạt động'}\n\nKhông thể áp dụng cùng lúc 2 lịch. Bạn có muốn TẠM DỪNG lịch cũ và ÁP DỤNG lịch này thay thế không?`;
+  };
+
+  const putScheduleWithReplacePrompt = async (payload) => {
+    try {
+      await api.put(`/LichVanHanh/${scheduleId}`, payload);
+      return { saved: true, replaced: false };
+    } catch (error) {
+      if (payload.dangApDung && error.status === 409 && error.data?.requiresReplacement) {
+        if (!confirm(formatConflictConfirm(error.data.conflicts))) {
+          return { saved: false, cancelled: true };
+        }
+        await api.put(`/LichVanHanh/${scheduleId}`, { ...payload, thayTheLichCu: true });
+        return { saved: true, replaced: true };
+      }
+      throw error;
+    }
+  };
 
   const loadLogs = async () => {
     const container = $('#executionLogs');
@@ -489,12 +514,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const submit = event.currentTarget.querySelector('[type="submit"]');
     submit.disabled = true;
     try {
-      await api.put(`/LichVanHanh/${scheduleId}`, {
+      const saveOutcome = await putScheduleWithReplacePrompt({
         ...fullPayload(schedule, $('#editScheduleActive').checked),
         tenLich: $('#editScheduleName').value.trim(),
         ngayBatDau: startDate,
         ngayKetThuc: endDate
       });
+      if (!saveOutcome.saved) {
+        toast('Đã giữ nguyên lịch cũ (có thể bỏ tick kích hoạt nếu chỉ muốn sửa thông tin).', 'error');
+        return;
+      }
 
       const existing = new Map(events.map((item) => [Number(value(item, 'MaChiTiet', 'maChiTiet')), item]));
       const retained = new Set(newEvents.filter((item) => item.id).map((item) => item.id));
@@ -525,7 +554,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (failed.length) {
         toast(`Đã cập nhật lịch, nhưng ${failed.length} thao tác mốc lỗi: ${failed[0].reason.message}`, 'error');
       } else {
-        toast('Đã lưu thay đổi lịch và các mốc vận hành.');
+        toast(saveOutcome.replaced ? 'Đã lưu thay đổi và tạm dừng thay thế lịch cũ.' : 'Đã lưu thay đổi lịch và các mốc vận hành.');
       }
       setModal(modalEdit, false);
       await loadSchedule();
@@ -539,8 +568,13 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#btnPauseSchedule')?.addEventListener('click', async () => {
     if (!schedule) return;
     try {
-      await api.put(`/LichVanHanh/${scheduleId}`, fullPayload(schedule, !Boolean(value(schedule, 'DangApDung', 'dangApDung'))));
-      toast('Đã cập nhật trạng thái áp dụng lịch.');
+      const nextActive = !Boolean(value(schedule, 'DangApDung', 'dangApDung'));
+      const saveOutcome = await putScheduleWithReplacePrompt(fullPayload(schedule, nextActive));
+      if (!saveOutcome.saved) {
+        toast('Đã giữ nguyên lịch cũ.', 'error');
+        return;
+      }
+      toast(saveOutcome.replaced ? 'Đã kích hoạt lịch này và tạm dừng thay thế lịch cũ.' : 'Đã cập nhật trạng thái áp dụng lịch.');
       await loadSchedule();
     } catch (error) {
       toast(`Không thể đổi trạng thái lịch: ${error.message}`, 'error');
