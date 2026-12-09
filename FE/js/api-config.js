@@ -92,6 +92,8 @@ const RBAC_ROLES = {
       'schedule.html',
       'alerts.html',
       'alert-detail.html',
+      'areas.html',
+      'area-detail.html',
       'cabinets.html',
       'cabinets-detail.html',
       'cabinet-detail.html',
@@ -106,9 +108,7 @@ const RBAC_ROLES = {
     ],
     hiddenNavHrefs: [
       'users.html',
-      'roles.html',
-      'areas.html',
-      'area-detail.html'
+      'roles.html'
     ],
     canWriteDevices: true,
     canWriteAreas: false,
@@ -343,11 +343,12 @@ function hasPermission(permissionCode) {
   }
 
   switch (permissionCode) {
+    case 'areas.view':
+      return policy.key === 'operator';
     case 'users.view':
     case 'users.manage':
     case 'roles.view':
     case 'roles.manage':
-    case 'areas.view':
     case 'areas.manage':
     case 'logs.system':
       return false;
@@ -920,6 +921,7 @@ function applyActionButtonsRbac() {
   setRbacElementsLocked(
     [
       '#btnOpenAddAreaModal',
+      '#btnBulkDeleteAreas',
       '#btnEditArea',
       '#areaFormModal button[type="submit"]',
       '[data-action="add-area"]',
@@ -1387,6 +1389,7 @@ async function syncHeaderProfileFromDb() {
       fullName: dbUser.hoTen || rbac.session.fullName,
       email: dbUser.email || rbac.session.email,
       maVaiTro: dbUser.maVaiTro ?? rbac.session.maVaiTro,
+      maKhuVuc: dbUser.maKhuVuc !== undefined ? dbUser.maKhuVuc : (rbac.session.maKhuVuc ?? null),
       role: dbUser.tenVaiTro ? formatRoleName(dbUser.tenVaiTro) : rbac.session.role,
       danhSachQuyen: Array.isArray(dbUser.danhSachQuyen) ? dbUser.danhSachQuyen : rbac.session.danhSachQuyen
     };

@@ -22,7 +22,25 @@ public class ChiTietLichVanHanhController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IEnumerable<ChiTietLichVanHanh>>> GetAll([FromQuery] int? maLich)
     {
+        var caller = await RbacHelper.ResolveCallerAsync(_context, Request);
+        if (caller.ErrorResult != null) return caller.ErrorResult;
+
         var query = _context.ChiTietLichVanHanh.AsNoTracking().AsQueryable();
+        var scopedArea = RbacHelper.GetScopedAreaId(caller);
+        if (scopedArea != null)
+        {
+            query = query.Where(ct => _context.LichVanHanh.Any(l =>
+                l.MaLich == ct.MaLich && (
+                    (l.MaTu != null && _context.TuChieuSang.Any(c => c.MaTu == l.MaTu && !c.DaXoa && c.MaKhuVuc == scopedArea)) ||
+                    (l.MaTuyen != null && _context.TuyenChieuSang.Any(tr =>
+                        tr.MaTuyen == l.MaTuyen && !tr.DaXoa &&
+                        _context.TuChieuSang.Any(c => c.MaTu == tr.MaTu && !c.DaXoa && c.MaKhuVuc == scopedArea))) ||
+                    (l.MaDen != null && _context.DiemDen.Any(d =>
+                        d.MaDen == l.MaDen && !d.DaXoa &&
+                        _context.TuyenChieuSang.Any(tr =>
+                            tr.MaTuyen == d.MaTuyen && !tr.DaXoa &&
+                            _context.TuChieuSang.Any(c => c.MaTu == tr.MaTu && !c.DaXoa && c.MaKhuVuc == scopedArea)))))));
+        }
 
         if (maLich.HasValue)
         {
@@ -36,11 +54,23 @@ public class ChiTietLichVanHanhController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<ChiTietLichVanHanh>> GetById(int id)
     {
+        var caller = await RbacHelper.ResolveCallerAsync(_context, Request);
+        if (caller.ErrorResult != null) return caller.ErrorResult;
+
         var item = await _context.ChiTietLichVanHanh.AsNoTracking().FirstOrDefaultAsync(x => x.MaChiTiet == id);
         if (item == null)
         {
             return NotFound(new { message = $"Không tìm thấy chi tiết lịch với mã: {id}" });
         }
+
+        if (RbacHelper.GetScopedAreaId(caller) != null)
+        {
+            var parent = await _context.LichVanHanh.AsNoTracking().FirstOrDefaultAsync(x => x.MaLich == item.MaLich);
+            var area = parent == null ? null : await RbacHelper.ResolveTargetAreaAsync(_context, parent.MaTu, parent.MaTuyen, parent.MaDen);
+            var areaForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, area, $"chi tiết lịch #{id}");
+            if (areaForbidden != null) return areaForbidden;
+        }
+
         return Ok(item);
     }
 
@@ -48,12 +78,20 @@ public class ChiTietLichVanHanhController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ChiTietLichVanHanh>> Create([FromBody] SaveChiTietLichVanHanhRequest request)
     {
-        var (_, forbidden) = await RbacHelper.EnforcePermissionAsync(
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
             _context, Request, RbacHelper.PERM_SCHEDULES, requireUpdate: true, "Thêm chi tiết lịch vận hành");
         if (forbidden != null) return forbidden;
 
         var error = await ValidateRequest(request);
         if (error is not null) return BadRequest(new { message = error });
+
+        if (RbacHelper.GetScopedAreaId(caller) != null)
+        {
+            var parent = await _context.LichVanHanh.AsNoTracking().FirstOrDefaultAsync(x => x.MaLich == request.MaLich);
+            var area = parent == null ? null : await RbacHelper.ResolveTargetAreaAsync(_context, parent.MaTu, parent.MaTuyen, parent.MaDen);
+            var areaForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, area, $"thêm chi tiết lịch #{request.MaLich}");
+            if (areaForbidden != null) return areaForbidden;
+        }
 
         var detail = new ChiTietLichVanHanh
         {
@@ -72,7 +110,7 @@ public class ChiTietLichVanHanhController : ControllerBase
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, [FromBody] SaveChiTietLichVanHanhRequest request)
     {
-        var (_, forbidden) = await RbacHelper.EnforcePermissionAsync(
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
             _context, Request, RbacHelper.PERM_SCHEDULES, requireUpdate: true, "Cập nhật chi tiết lịch vận hành");
         if (forbidden != null) return forbidden;
 
@@ -84,6 +122,19 @@ public class ChiTietLichVanHanhController : ControllerBase
 
         var error = await ValidateRequest(request);
         if (error is not null) return BadRequest(new { message = error });
+
+        if (RbacHelper.GetScopedAreaId(caller) != null)
+        {
+            var oldParent = await _context.LichVanHanh.AsNoTracking().FirstOrDefaultAsync(x => x.MaLich == detail.MaLich);
+            var oldArea = oldParent == null ? null : await RbacHelper.ResolveTargetAreaAsync(_context, oldParent.MaTu, oldParent.MaTuyen, oldParent.MaDen);
+            var oldForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, oldArea, $"cập nhật chi tiết lịch #{id}");
+            if (oldForbidden != null) return oldForbidden;
+
+            var newParent = await _context.LichVanHanh.AsNoTracking().FirstOrDefaultAsync(x => x.MaLich == request.MaLich);
+            var newArea = newParent == null ? null : await RbacHelper.ResolveTargetAreaAsync(_context, newParent.MaTu, newParent.MaTuyen, newParent.MaDen);
+            var newForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, newArea, $"chuyển chi tiết lịch sang #{request.MaLich}");
+            if (newForbidden != null) return newForbidden;
+        }
 
         detail.MaLich = request.MaLich;
         detail.ThuTrongTuan = request.ThuTrongTuan;
@@ -98,7 +149,7 @@ public class ChiTietLichVanHanhController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var (_, forbidden) = await RbacHelper.EnforcePermissionAsync(
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
             _context, Request, RbacHelper.PERM_SCHEDULES, requireUpdate: true, "Xóa chi tiết lịch vận hành");
         if (forbidden != null) return forbidden;
 
@@ -106,6 +157,14 @@ public class ChiTietLichVanHanhController : ControllerBase
         if (detail is null)
         {
             return NotFound(new { message = $"Không tìm thấy chi tiết lịch với mã: {id}" });
+        }
+
+        if (RbacHelper.GetScopedAreaId(caller) != null)
+        {
+            var parent = await _context.LichVanHanh.AsNoTracking().FirstOrDefaultAsync(x => x.MaLich == detail.MaLich);
+            var area = parent == null ? null : await RbacHelper.ResolveTargetAreaAsync(_context, parent.MaTu, parent.MaTuyen, parent.MaDen);
+            var areaForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, area, $"xóa chi tiết lịch #{id}");
+            if (areaForbidden != null) return areaForbidden;
         }
 
         _context.ChiTietLichVanHanh.Remove(detail);

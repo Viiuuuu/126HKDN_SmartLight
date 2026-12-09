@@ -61,9 +61,17 @@ public class KhuVucController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IEnumerable<KhuVuc>>> GetAll()
     {
-        return await _context.KhuVuc.AsNoTracking()
-            .Where(x => !x.DaXoa)
-            .ToListAsync();
+        var caller = await RbacHelper.ResolveCallerAsync(_context, Request);
+        if (caller.ErrorResult != null) return caller.ErrorResult;
+
+        var query = _context.KhuVuc.AsNoTracking().Where(x => !x.DaXoa);
+        var scopedArea = RbacHelper.GetScopedAreaId(caller);
+        if (scopedArea != null)
+        {
+            query = query.Where(x => x.MaKhuVuc == scopedArea);
+        }
+
+        return await query.ToListAsync();
     }
 
     // GET: api/KhuVuc/next-code
@@ -78,6 +86,13 @@ public class KhuVucController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<KhuVuc>> GetById(string id)
     {
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(
+            _context, Request, RbacHelper.PERM_AREAS, requireUpdate: false, $"Xem chi tiết khu vực {id}");
+        if (forbidden != null) return forbidden;
+
+        var areaForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, id, $"khu vực {id}");
+        if (areaForbidden != null) return areaForbidden;
+
         var item = await _context.KhuVuc.AsNoTracking().FirstOrDefaultAsync(x => x.MaKhuVuc == id && !x.DaXoa);
         if (item == null)
         {

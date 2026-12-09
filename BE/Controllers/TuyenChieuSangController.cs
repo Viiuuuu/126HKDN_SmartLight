@@ -50,7 +50,16 @@ public class TuyenChieuSangController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IEnumerable<TuyenChieuSang>>> GetAll([FromQuery] string? maTu)
     {
+        var caller = await RbacHelper.ResolveCallerAsync(_context, Request);
+        if (caller.ErrorResult != null) return caller.ErrorResult;
+
         var query = _context.TuyenChieuSang.AsNoTracking().Where(x => !x.DaXoa);
+        var scopedArea = RbacHelper.GetScopedAreaId(caller);
+        if (scopedArea != null)
+        {
+            query = query.Where(x => _context.TuChieuSang.Any(c => c.MaTu == x.MaTu && !c.DaXoa && c.MaKhuVuc == scopedArea));
+        }
+
         if (!string.IsNullOrEmpty(maTu))
         {
             query = query.Where(x => x.MaTu == maTu);
@@ -70,11 +79,18 @@ public class TuyenChieuSangController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<TuyenChieuSang>> GetById(string id)
     {
+        var caller = await RbacHelper.ResolveCallerAsync(_context, Request);
+        if (caller.ErrorResult != null) return caller.ErrorResult;
+
         var item = await _context.TuyenChieuSang.AsNoTracking().FirstOrDefaultAsync(x => x.MaTuyen == id && !x.DaXoa);
         if (item == null)
         {
             return NotFound(new { message = $"Không tìm thấy tuyến chiếu sáng với mã: {id}" });
         }
+
+        var areaForbidden = await RbacHelper.EnsureCabinetAccessAsync(_context, caller, item.MaTu, $"tuyến chiếu sáng {id}");
+        if (areaForbidden != null) return areaForbidden;
+
         return Ok(item);
     }
 
@@ -227,6 +243,9 @@ public class TuyenChieuSangController : ControllerBase
             return BadRequest(new { message = $"Không tìm thấy tủ chiếu sáng: {model.MaTu}" });
         }
 
+        var areaForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, ownerCabinet.MaKhuVuc, $"tạo tuyến chiếu sáng thuộc tủ {model.MaTu}");
+        if (areaForbidden != null) return areaForbidden;
+
         _context.TuyenChieuSang.Add(model);
         await _context.SaveChangesAsync();
 
@@ -251,6 +270,9 @@ public class TuyenChieuSangController : ControllerBase
             return NotFound(new { message = $"Không tìm thấy tuyến chiếu sáng với mã: {id}" });
         }
 
+        var areaForbidden = await RbacHelper.EnsureCabinetAccessAsync(_context, caller, item.MaTu, $"cập nhật tuyến chiếu sáng {id}");
+        if (areaForbidden != null) return areaForbidden;
+
         if (!string.IsNullOrWhiteSpace(model.TenTuyen)) item.TenTuyen = model.TenTuyen.Trim();
         if (!string.IsNullOrWhiteSpace(model.ViTri)) item.ViTri = model.ViTri.Trim();
         if (model.HinhDangGeoJson != null)
@@ -266,6 +288,9 @@ public class TuyenChieuSangController : ControllerBase
         if (!string.IsNullOrWhiteSpace(model.MaTu))
         {
             var cabCode = model.MaTu.Trim();
+            var targetAreaForbidden = await RbacHelper.EnsureCabinetAccessAsync(_context, caller, cabCode, $"chuyển tuyến {id} sang tủ {cabCode}");
+            if (targetAreaForbidden != null) return targetAreaForbidden;
+
             var cabExists = await _context.TuChieuSang.AnyAsync(x => x.MaTu == cabCode);
             if (cabExists)
             {
@@ -359,6 +384,12 @@ public class TuyenChieuSangController : ControllerBase
             return NotFound(new { message = "Không tìm thấy tuyến chiếu sáng hợp lệ để xóa." });
         }
 
+        foreach (var route in routes)
+        {
+            var areaForbidden = await RbacHelper.EnsureCabinetAccessAsync(_context, caller, route.MaTu, $"xóa tuyến chiếu sáng {route.MaTuyen}");
+            if (areaForbidden != null) return areaForbidden;
+        }
+
         var deletedLampsCount = await SoftDeleteRoutesAndLampsAsync(routes);
         var deletedRouteCodes = routes.Select(r => r.MaTuyen.Trim()).ToList();
 
@@ -389,6 +420,9 @@ public class TuyenChieuSangController : ControllerBase
         {
             return NotFound(new { message = $"Không tìm thấy tuyến chiếu sáng với mã: {id}" });
         }
+
+        var areaForbidden = await RbacHelper.EnsureCabinetAccessAsync(_context, caller, item.MaTu, $"xóa tuyến chiếu sáng {id}");
+        if (areaForbidden != null) return areaForbidden;
 
         var deletedLampsCount = await SoftDeleteRoutesAndLampsAsync(new List<TuyenChieuSang> { item });
 

@@ -60,7 +60,18 @@ public class DiemDenController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IEnumerable<DiemDen>>> GetAll([FromQuery] string? maTuyen)
     {
+        var caller = await RbacHelper.ResolveCallerAsync(_context, Request);
+        if (caller.ErrorResult != null) return caller.ErrorResult;
+
         var query = _context.DiemDen.AsNoTracking().Where(x => !x.DaXoa);
+        var scopedArea = RbacHelper.GetScopedAreaId(caller);
+        if (scopedArea != null)
+        {
+            query = query.Where(x => _context.TuyenChieuSang.Any(tr =>
+                tr.MaTuyen == x.MaTuyen && !tr.DaXoa &&
+                _context.TuChieuSang.Any(c => c.MaTu == tr.MaTu && !c.DaXoa && c.MaKhuVuc == scopedArea)));
+        }
+
         if (!string.IsNullOrEmpty(maTuyen))
         {
             query = query.Where(x => x.MaTuyen == maTuyen);
@@ -75,10 +86,20 @@ public class DiemDenController : ControllerBase
         [FromQuery] string? maTuyen,
         [FromQuery] string? maDen)
     {
+        var caller = await RbacHelper.ResolveCallerAsync(_context, Request);
+        if (caller.ErrorResult != null) return caller.ErrorResult;
+
         var targetCount = new[] { maTu, maTuyen, maDen }.Count(value => !string.IsNullOrWhiteSpace(value));
         if (targetCount != 1)
         {
             return BadRequest(new { message = "Cần chọn đúng một tủ, tuyến hoặc điểm đèn để tải dữ liệu điều khiển." });
+        }
+
+        if (RbacHelper.GetScopedAreaId(caller) != null)
+        {
+            var targetArea = await RbacHelper.ResolveTargetAreaAsync(_context, maTu, maTuyen, maDen);
+            var areaForbidden = await RbacHelper.EnsureAreaAccessAsync(_context, caller, targetArea, "dữ liệu điều khiển thiết bị");
+            if (areaForbidden != null) return areaForbidden;
         }
 
         var query = _context.DiemDen.AsNoTracking().Where(light => !light.DaXoa);
@@ -135,11 +156,18 @@ public class DiemDenController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<DiemDen>> GetById(string id)
     {
+        var caller = await RbacHelper.ResolveCallerAsync(_context, Request);
+        if (caller.ErrorResult != null) return caller.ErrorResult;
+
         var item = await _context.DiemDen.AsNoTracking().FirstOrDefaultAsync(x => x.MaDen == id && !x.DaXoa);
         if (item == null)
         {
             return NotFound(new { message = $"Không tìm thấy điểm đèn với mã: {id}" });
         }
+
+        var areaForbidden = await RbacHelper.EnsureRouteAccessAsync(_context, caller, item.MaTuyen, $"điểm đèn {id}");
+        if (areaForbidden != null) return areaForbidden;
+
         return Ok(item);
     }
 
@@ -280,6 +308,9 @@ public class DiemDenController : ControllerBase
             return BadRequest(new { message = $"Không tìm thấy tuyến chiếu sáng: {model.MaTuyen}" });
         }
 
+        var areaForbidden = await RbacHelper.EnsureRouteAccessAsync(_context, caller, model.MaTuyen, $"tạo điểm đèn thuộc tuyến {model.MaTuyen}");
+        if (areaForbidden != null) return areaForbidden;
+
         _context.DiemDen.Add(model);
         await _context.SaveChangesAsync();
 
@@ -304,12 +335,18 @@ public class DiemDenController : ControllerBase
             return NotFound(new { message = $"Không tìm thấy điểm đèn với mã: {id}" });
         }
 
+        var areaForbidden = await RbacHelper.EnsureRouteAccessAsync(_context, caller, item.MaTuyen, $"cập nhật điểm đèn {id}");
+        if (areaForbidden != null) return areaForbidden;
+
         if (!string.IsNullOrWhiteSpace(model.TenDen)) item.TenDen = model.TenDen.Trim();
         if (!string.IsNullOrWhiteSpace(model.LoaiBongDen)) item.LoaiBongDen = model.LoaiBongDen.Trim();
         if (!string.IsNullOrWhiteSpace(model.ViTri)) item.ViTri = model.ViTri.Trim();
         if (!string.IsNullOrWhiteSpace(model.MaTuyen))
         {
             var routeCode = model.MaTuyen.Trim();
+            var targetAreaForbidden = await RbacHelper.EnsureRouteAccessAsync(_context, caller, routeCode, $"chuyển điểm đèn {id} sang tuyến {routeCode}");
+            if (targetAreaForbidden != null) return targetAreaForbidden;
+
             var routeExists = await _context.TuyenChieuSang.AnyAsync(x => x.MaTuyen == routeCode);
             if (routeExists)
             {
@@ -376,6 +413,9 @@ public class DiemDenController : ControllerBase
         {
             return NotFound(new { message = $"Không tìm thấy điểm đèn với mã: {id}" });
         }
+
+        var areaForbidden = await RbacHelper.EnsureRouteAccessAsync(_context, caller, item.MaTuyen, $"thay thiết bị điểm đèn {id}");
+        if (areaForbidden != null) return areaForbidden;
 
         var newImei = (request.MaIMEIMoi ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(newImei))
@@ -451,6 +491,12 @@ public class DiemDenController : ControllerBase
             return NotFound(new { message = "Không tìm thấy điểm đèn hợp lệ để xóa." });
         }
 
+        foreach (var lamp in lamps)
+        {
+            var areaForbidden = await RbacHelper.EnsureRouteAccessAsync(_context, caller, lamp.MaTuyen, $"xóa điểm đèn {lamp.MaDen}");
+            if (areaForbidden != null) return areaForbidden;
+        }
+
         await SoftDeleteLampsAsync(lamps);
         var deletedCodes = lamps.Select(l => l.MaDen.Trim()).ToList();
 
@@ -478,6 +524,9 @@ public class DiemDenController : ControllerBase
         {
             return NotFound(new { message = $"Không tìm thấy điểm đèn với mã: {id}" });
         }
+
+        var areaForbidden = await RbacHelper.EnsureRouteAccessAsync(_context, caller, item.MaTuyen, $"xóa điểm đèn {id}");
+        if (areaForbidden != null) return areaForbidden;
 
         await SoftDeleteLampsAsync(new[] { item });
 

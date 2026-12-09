@@ -451,7 +451,7 @@ FROM VaiTro r CROSS JOIN QuyenHan q
 WHERE (
  (r.tenVaiTro=N'Quản trị viên')
  OR (r.tenVaiTro=N'Nhân viên vận hành' AND q.tenQuyenHan IN
-  (N'Quản lý tủ chiếu sáng',N'Quản lý tuyến chiếu sáng',N'Quản lý điểm đèn',N'Giám sát và cảnh báo',N'Lịch vận hành',N'Báo cáo thống kê',N'Điều khiển thiết bị'))
+  (N'Quản lý khu vực',N'Quản lý tủ chiếu sáng',N'Quản lý tuyến chiếu sáng',N'Quản lý điểm đèn',N'Giám sát và cảnh báo',N'Lịch vận hành',N'Báo cáo thống kê',N'Điều khiển thiết bị'))
  OR (r.tenVaiTro=N'Nhân viên kỹ thuật' AND q.tenQuyenHan IN
   (N'Quản lý tủ chiếu sáng',N'Quản lý tuyến chiếu sáng',N'Quản lý điểm đèn',N'Giám sát và cảnh báo'))
 )

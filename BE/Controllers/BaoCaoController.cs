@@ -175,11 +175,20 @@ public class BaoCaoController : ControllerBase
     [HttpGet("tong-quan")]
     public async Task<ActionResult> TongQuan([FromQuery] DateTime? tuNgay, [FromQuery] DateTime? denNgay, [FromQuery] string? maKhuVuc)
     {
-        var (_, forbidden) = await RbacHelper.EnforcePermissionAsync(_context, Request, RbacHelper.PERM_REPORTS, requireUpdate: false, "Xem báo cáo thống kê");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(_context, Request, RbacHelper.PERM_REPORTS, requireUpdate: false, "Xem báo cáo thống kê");
         if (forbidden != null) return forbidden;
 
         var (from, to) = NormalizeRange(tuNgay, denNgay);
         var area = CleanArea(maKhuVuc);
+        var scopedArea = RbacHelper.GetScopedAreaId(caller);
+        if (scopedArea != null)
+        {
+            if (area != null && !string.Equals(area, scopedArea, StringComparison.OrdinalIgnoreCase))
+            {
+                return (await RbacHelper.EnsureAreaAccessAsync(_context, caller, area, "báo cáo tổng quan"))!;
+            }
+            area = scopedArea;
+        }
         var span = to - from;
         var prevTo = from.AddTicks(-1);
         var prevFrom = prevTo - span;
@@ -252,10 +261,14 @@ public class BaoCaoController : ControllerBase
             }).ToList();
 
         // Số báo cáo đã tạo trong kỳ
-        int soBaoCao = await _context.NhatKyHeThong.AsNoTracking()
-            .CountAsync(x => x.HanhDong == ACTION_TAO_BAO_CAO && x.KetQua == 1 && x.ThoiGian >= from && x.ThoiGian <= to);
-        int soBaoCaoTruoc = await _context.NhatKyHeThong.AsNoTracking()
-            .CountAsync(x => x.HanhDong == ACTION_TAO_BAO_CAO && x.KetQua == 1 && x.ThoiGian >= prevFrom && x.ThoiGian <= prevTo);
+        var reportCountQuery = _context.NhatKyHeThong.AsNoTracking()
+            .Where(x => x.HanhDong == ACTION_TAO_BAO_CAO && x.KetQua == 1);
+        if (scopedArea != null)
+        {
+            reportCountQuery = reportCountQuery.Where(x => x.MaDoiTuong == scopedArea);
+        }
+        int soBaoCao = await reportCountQuery.CountAsync(x => x.ThoiGian >= from && x.ThoiGian <= to);
+        int soBaoCaoTruoc = await reportCountQuery.CountAsync(x => x.ThoiGian >= prevFrom && x.ThoiGian <= prevTo);
 
         // Tỷ lệ hoạt động kỳ trước không có lịch sử trạng thái => so sánh bằng 0 điểm
         return Ok(new
@@ -284,8 +297,16 @@ public class BaoCaoController : ControllerBase
         [FromQuery] DateTime? tuNgay, [FromQuery] DateTime? denNgay,
         [FromQuery] string? tuKhoa, [FromQuery] int page = 1, [FromQuery] int pageSize = 4)
     {
-        var (_, forbidden) = await RbacHelper.EnforcePermissionAsync(_context, Request, RbacHelper.PERM_REPORTS, requireUpdate: false, "Xem danh sách báo cáo");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(_context, Request, RbacHelper.PERM_REPORTS, requireUpdate: false, "Xem danh sách báo cáo");
         if (forbidden != null) return forbidden;
+
+        var scopedArea = RbacHelper.GetScopedAreaId(caller);
+        if (scopedArea != null && !string.IsNullOrWhiteSpace(maKhuVuc) &&
+            !string.Equals(maKhuVuc.Trim(), scopedArea, StringComparison.OrdinalIgnoreCase))
+        {
+            return (await RbacHelper.EnsureAreaAccessAsync(_context, caller, maKhuVuc.Trim(), "danh sách báo cáo"))!;
+        }
+        if (scopedArea != null) maKhuVuc = scopedArea;
 
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -360,6 +381,15 @@ public class BaoCaoController : ControllerBase
             return BadRequest(new { message = "Định dạng báo cáo chỉ hỗ trợ PDF, XLSX hoặc CSV." });
 
         var area = CleanArea(req.MaKhuVuc);
+        var scopedArea = RbacHelper.GetScopedAreaId(caller);
+        if (scopedArea != null)
+        {
+            if (area != null && !string.Equals(area, scopedArea, StringComparison.OrdinalIgnoreCase))
+            {
+                return (await RbacHelper.EnsureAreaAccessAsync(_context, caller, area, "tạo báo cáo"))!;
+            }
+            area = scopedArea;
+        }
         string? tenKv = null;
         if (area != null)
         {
@@ -405,7 +435,7 @@ public class BaoCaoController : ControllerBase
         [FromQuery] string? maKhuVuc,
         [FromQuery] string? format = null)
     {
-        var (_, forbidden) = await RbacHelper.EnforcePermissionAsync(_context, Request, RbacHelper.PERM_REPORTS, requireUpdate: false, "Xuất báo cáo thống kê");
+        var (caller, forbidden) = await RbacHelper.EnforcePermissionAsync(_context, Request, RbacHelper.PERM_REPORTS, requireUpdate: false, "Xuất báo cáo thống kê");
         if (forbidden != null) return forbidden;
 
         loai = string.IsNullOrWhiteSpace(loai) ? LoaiBaoCao[0] : loai.Trim();
@@ -413,6 +443,15 @@ public class BaoCaoController : ControllerBase
 
         var (from, to) = NormalizeRange(tuNgay, denNgay);
         var area = CleanArea(maKhuVuc);
+        var scopedArea = RbacHelper.GetScopedAreaId(caller);
+        if (scopedArea != null)
+        {
+            if (area != null && !string.Equals(area, scopedArea, StringComparison.OrdinalIgnoreCase))
+            {
+                return (await RbacHelper.EnsureAreaAccessAsync(_context, caller, area, "xuất báo cáo"))!;
+            }
+            area = scopedArea;
+        }
         var areaLabel = area;
         var cabinets = await GetCabinetIdsAsync(area);
         var tuToKv = (await _context.TuChieuSang.AsNoTracking().Where(t => !t.DaXoa)

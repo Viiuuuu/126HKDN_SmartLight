@@ -342,8 +342,12 @@ async function loadAreaDetails() {
       return;
     }
 
+    const requestedAreaId = currentAreaId;
     if (!currentAreaId || !areas.some((a) => String(apiField(a, 'maKhuVuc', 'MaKhuVuc') || '').trim() === currentAreaId)) {
       currentAreaId = String(apiField(areas[0], 'maKhuVuc', 'MaKhuVuc') || '').trim();
+      if (requestedAreaId && requestedAreaId !== currentAreaId) {
+        showToast(`Không có quyền truy cập khu vực ${requestedAreaId}; đang hiển thị khu vực phụ trách ${currentAreaId}.`, 'error');
+      }
     }
 
     const area = areas.find((a) => String(apiField(a, 'maKhuVuc', 'MaKhuVuc') || '').trim() === currentAreaId);
@@ -448,7 +452,9 @@ function updateClock() {
 document.addEventListener('DOMContentLoaded', () => {
   const editBtn = document.getElementById('btnEditArea');
   if (editBtn && !canEditAreas()) {
-    editBtn.style.display = 'none';
+    editBtn.disabled = true;
+    editBtn.classList.add('rbac-action-disabled');
+    editBtn.title = 'Vai trò của bạn chỉ có quyền xem khu vực';
   }
 
   document.getElementById('quickAreaSelect')?.addEventListener('change', (e) => {
@@ -460,6 +466,10 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnRefreshAreaDetail')?.addEventListener('click', loadAreaDetails);
 
   editBtn?.addEventListener('click', () => {
+    if (!canEditAreas()) {
+      showToast('Vai trò của bạn chỉ có quyền xem khu vực, không được chỉnh sửa.', 'error');
+      return;
+    }
     window.location.href = `areas.html?edit=${encodeURIComponent(currentAreaId)}`;
   });
 
