@@ -352,7 +352,7 @@ public class PhienDangNhapController : ControllerBase
             activeSession.ThoiGianDangXuat = now;
         }
 
-        var auditUserId = activeSession?.MaNguoiDung ?? resolvedMaNguoiDung;
+        var auditUserId = (activeSession?.MaNguoiDung ?? resolvedMaNguoiDung)?.Trim();
         if (!string.IsNullOrEmpty(auditUserId) && auditUserId.Length <= 6)
         {
             var exists = await _context.NguoiDung.AnyAsync(u => u.MaNguoiDung == auditUserId);

@@ -1099,7 +1099,7 @@ function applyActionButtonsRbac() {
   ];
 
   document.querySelectorAll('button, a.btn').forEach(btn => {
-    if (btn.id === 'linkLogout' || btn.classList.contains('logout-link')) return;
+    if (btn.id === 'linkLogout' || btn.id === 'btnLogout' || btn.classList.contains('logout-link')) return;
     const text = (btn.textContent || '').trim().toLowerCase();
     if (!pageAllowWrite && forbiddenKeywords.some(kw => text.includes(kw))) {
       setElementRbacDisabled(btn, true, roleLabel, 'rbacTextLocked');
@@ -1147,6 +1147,12 @@ function getAuthHeaders() {
       }
       if (session.maNguoiDung || session.username) {
         headers['X-User-Id'] = session.maNguoiDung || session.username;
+      }
+    } else if (typeof getCurrentRbacSession === 'function') {
+      const rbac = getCurrentRbacSession();
+      const fallbackUser = rbac?.session?.maNguoiDung || rbac?.session?.username;
+      if (fallbackUser) {
+        headers['X-User-Id'] = fallbackUser;
       }
     }
   } catch (err) {
@@ -1447,7 +1453,7 @@ async function handleLogout(e) {
 }
 
 function attachLogoutListeners() {
-  document.querySelectorAll('#linkLogout, .logout-link, [data-action="logout"]').forEach(el => {
+  document.querySelectorAll('#linkLogout, #btnLogout, .logout-link, [data-action="logout"]').forEach(el => {
     el.removeEventListener('click', handleLogout);
     el.addEventListener('click', handleLogout);
   });
@@ -1515,7 +1521,7 @@ if (document.readyState === 'loading') {
       return;
     }
 
-    const logout = target.closest('#linkLogout, .logout-link, [data-action="logout"]');
+    const logout = target.closest('#linkLogout, #btnLogout, .logout-link, [data-action="logout"]');
     if (logout) {
       e.preventDefault();
       e.stopImmediatePropagation();
