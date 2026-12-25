@@ -213,7 +213,7 @@ public sealed class TcpGatewayHostedService : BackgroundService
     {
         if (!TryGetSession(cmd.OwnerMaTu, out var session) || session is null || !session.Client.Connected)
         {
-            return new CommandDispatchOutcome(false, DateTime.Now,
+            return new CommandDispatchOutcome(false, _options.LocalNow(),
                 $"Tủ {cmd.OwnerMaTu} ({cmd.OwnerMaIMEI}) chưa kết nối MQTT với HES.");
         }
 
@@ -280,12 +280,12 @@ public sealed class TcpGatewayHostedService : BackgroundService
             _logger.LogInformation("[MQTT TX CMD] #{MaLenh} -> {Topic} ({Action} {Dim}, {Crypto})",
                 cmd.MaLenh, topic, cmd.HanhDong, cmd.MucSang, cryptoStatus);
 
-            return new CommandDispatchOutcome(true, DateTime.Now, null);
+            return new CommandDispatchOutcome(true, _options.LocalNow(), null);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(ex, "Failed to publish MQTT command #{MaLenh} to {MaTu}", cmd.MaLenh, cmd.OwnerMaTu);
-            return new CommandDispatchOutcome(false, DateTime.Now, $"Lỗi truyền MQTT xuống tủ {cmd.OwnerMaTu}: {ex.Message}");
+            return new CommandDispatchOutcome(false, _options.LocalNow(), $"Lỗi truyền MQTT xuống tủ {cmd.OwnerMaTu}: {ex.Message}");
         }
     }
 
@@ -491,7 +491,7 @@ public sealed class TcpGatewayHostedService : BackgroundService
                 try
                 {
                     var raiseAlert = !stoppingToken.IsCancellationRequested;
-                    await _repository.SetCabinetConnectionStateAsync(session.MaTu, false, DateTime.Now, CancellationToken.None, raiseAlert);
+                    await _repository.SetCabinetConnectionStateAsync(session.MaTu, false, _options.LocalNow(), CancellationToken.None, raiseAlert);
                     _logger.LogInformation("Cabinet offline: {MaTu} ({MaIMEI}) (raiseAlert={RaiseAlert})", session.MaTu, session.MaIMEI, raiseAlert);
                 }
                 catch (Exception ex)
@@ -689,7 +689,7 @@ public sealed class TcpGatewayHostedService : BackgroundService
 
             try
             {
-                await _repository.SetCabinetConnectionStateAsync(maTu, true, DateTime.Now, ct);
+                await _repository.SetCabinetConnectionStateAsync(maTu, true, _options.LocalNow(), ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -734,7 +734,7 @@ public sealed class TcpGatewayHostedService : BackgroundService
         {
             try
             {
-                await _repository.SetCabinetConnectionStateAsync(maTu, true, DateTime.Now, ct);
+                await _repository.SetCabinetConnectionStateAsync(maTu, true, _options.LocalNow(), ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -768,7 +768,7 @@ public sealed class TcpGatewayHostedService : BackgroundService
         try
         {
             await _dispatchCoordinator.WaitIfDispatchingAsync(ack.MaLenh, ct);
-            var applied = await _repository.ApplyCommandAckAsync(ack.MaLenh, ack.Success, ack.Message, DateTime.Now, ct);
+            var applied = await _repository.ApplyCommandAckAsync(ack.MaLenh, ack.Success, ack.Message, _options.LocalNow(), ct);
             if (applied)
             {
                 if (ack.Success) _frameBuffer.IncrementCommandSuccess();
@@ -829,11 +829,7 @@ public sealed class TcpGatewayHostedService : BackgroundService
 
         if (string.IsNullOrEmpty(maTu)) return;
 
-        var measuredAtLocal = msg.ThoiGianDo == default
-            ? DateTime.Now
-            : msg.ThoiGianDo.Kind == DateTimeKind.Utc
-                ? msg.ThoiGianDo.ToLocalTime()
-                : msg.ThoiGianDo;
+        var measuredAtLocal = _options.ToLocalTime(msg.ThoiGianDo);
 
         try
         {
@@ -904,7 +900,7 @@ public sealed class TcpGatewayHostedService : BackgroundService
                     .Where(kv => kv.Value.Client.Connected)
                     .Select(kv => kv.Key)
                     .ToList();
-                await _repository.ReconcileDisconnectedCabinetsAsync(activeMaTus, DateTime.Now, stoppingToken);
+                await _repository.ReconcileDisconnectedCabinetsAsync(activeMaTus, _options.LocalNow(), stoppingToken);
             }
             catch (OperationCanceledException)
             {

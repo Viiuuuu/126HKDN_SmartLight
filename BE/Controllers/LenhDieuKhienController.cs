@@ -223,7 +223,7 @@ public class LenhDieuKhienController : ControllerBase
             MucSang = request.MucSang,
             NguonLenh = 1,
             TrangThaiLenh = 0, // 0: Cho SmartLight.HesService gui qua TCP xuong thiet bi
-            ThoiGianTao = DateTime.Now,
+            ThoiGianTao = RbacHelper.VietnamNow,
             ThoiGianGui = null,
             MaNguoiDung = userId
         };

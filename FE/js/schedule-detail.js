@@ -497,11 +497,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (action === 'DIM' && (brightness === '' || Number(brightness) < 0 || Number(brightness) > 100)) {
           throw new Error('Mức dimming phải từ 0 đến 100%.');
         }
+        const timeRaw = String(row.querySelector('.edit-stage-time').value || '').trim().slice(0, 5);
+        if (!timeRaw) {
+          throw new Error('Vui lòng nhập đầy đủ giờ thực hiện cho tất cả các mốc.');
+        }
         return {
           id: row.dataset.eventId ? Number(row.dataset.eventId) : null,
           maLich: scheduleId,
           thuTrongTuan: dayVal === '' ? null : Number(dayVal),
-          gioThucHien: `${row.querySelector('.edit-stage-time').value}:00`,
+          gioThucHien: `${timeRaw}:00`,
           hanhDong: action,
           mucSang: action === 'DIM' ? Number(brightness) : null
         };

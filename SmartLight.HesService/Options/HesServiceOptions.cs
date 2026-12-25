@@ -16,9 +16,47 @@ public sealed class HesServiceOptions
     private int _commandTimeoutSeconds = 15;
     private int _heartbeatTimeoutSeconds = 45;
     private int _ringBufferCapacity = 4096;
+    private string _timeZoneId = "SE Asia Standard Time";
 
     public string ConnectionString { get; set; } = string.Empty;
     public HesSecurityOptions Security { get; set; } = new();
+
+    public string TimeZoneId
+    {
+        get { lock (_sync) return _timeZoneId; }
+        set { lock (_sync) _timeZoneId = string.IsNullOrWhiteSpace(value) ? "SE Asia Standard Time" : value.Trim(); }
+    }
+
+    public DateTime LocalNow() => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ResolveTimeZone(TimeZoneId));
+
+    public DateTime ToLocalTime(DateTime value)
+    {
+        if (value == default) return LocalNow();
+        var tz = ResolveTimeZone(TimeZoneId);
+        return value.Kind switch
+        {
+            DateTimeKind.Utc => TimeZoneInfo.ConvertTimeFromUtc(value, tz),
+            DateTimeKind.Local => TimeZoneInfo.ConvertTime(value, tz),
+            _ => value
+        };
+    }
+
+    public static TimeZoneInfo ResolveTimeZone(string? preferredId)
+    {
+        foreach (var candidate in new[] { preferredId, "SE Asia Standard Time", "Asia/Ho_Chi_Minh" })
+        {
+            if (string.IsNullOrWhiteSpace(candidate)) continue;
+            try
+            {
+                return TimeZoneInfo.FindSystemTimeZoneById(candidate.Trim());
+            }
+            catch
+            {
+                // Try next identifier across Windows/Linux hosts
+            }
+        }
+        return TimeZoneInfo.CreateCustomTimeZone("ICT", TimeSpan.FromHours(7), "Vietnam (UTC+7)", "Vietnam Standard Time");
+    }
 
     public int TcpPort
     {
@@ -72,6 +110,7 @@ public sealed class HesServiceOptions
         if (int.TryParse(section["CommandTimeoutSeconds"], out var cmdTimeout)) opts.CommandTimeoutSeconds = cmdTimeout;
         if (int.TryParse(section["HeartbeatTimeoutSeconds"], out var hbTimeout)) opts.HeartbeatTimeoutSeconds = hbTimeout;
         if (int.TryParse(section["RingBufferCapacity"], out var cap)) opts.RingBufferCapacity = cap;
+        if (!string.IsNullOrWhiteSpace(section["TimeZoneId"])) opts.TimeZoneId = section["TimeZoneId"]!;
 
         var secSection = section.GetSection("Security");
         if (secSection.Exists())

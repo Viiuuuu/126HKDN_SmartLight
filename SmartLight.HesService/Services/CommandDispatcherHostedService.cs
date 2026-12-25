@@ -93,7 +93,7 @@ public sealed class CommandDispatcherHostedService : BackgroundService
     {
         try
         {
-            var timedOut = await _repository.TimeoutExpiredCommandsAsync(_options.CommandTimeoutSeconds, DateTime.Now, ct);
+            var timedOut = await _repository.TimeoutExpiredCommandsAsync(_options.CommandTimeoutSeconds, _options.LocalNow(), ct);
             if (timedOut > 0)
             {
                 _frameBuffer.IncrementCommandTimeout(timedOut);

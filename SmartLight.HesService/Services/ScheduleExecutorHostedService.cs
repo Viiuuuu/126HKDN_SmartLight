@@ -1,4 +1,5 @@
 using SmartLight.HesService.Data;
+using SmartLight.HesService.Options;
 
 namespace SmartLight.HesService.Services;
 
@@ -11,19 +12,27 @@ public sealed class ScheduleExecutorHostedService : BackgroundService
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
 
     private readonly IHesRepository _repository;
+    private readonly HesServiceOptions _options;
     private readonly ILogger<ScheduleExecutorHostedService> _logger;
 
     public ScheduleExecutorHostedService(
         IHesRepository repository,
+        HesServiceOptions options,
         ILogger<ScheduleExecutorHostedService> logger)
     {
         _repository = repository;
+        _options = options;
         _logger = logger;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("HES Schedule Executor started (poll={PollSeconds}s).", PollInterval.TotalSeconds);
+        var now = _options.LocalNow();
+        _logger.LogInformation(
+            "HES Schedule Executor started (poll={PollSeconds}s, tz={TimeZone}, localNow={LocalNow:yyyy-MM-dd HH:mm:ss}).",
+            PollInterval.TotalSeconds,
+            _options.TimeZoneId,
+            now);
 
         try
         {
@@ -38,7 +47,7 @@ public sealed class ScheduleExecutorHostedService : BackgroundService
         {
             try
             {
-                var queued = await _repository.DispatchDueScheduleEventsAsync(DateTime.Now, stoppingToken);
+                var queued = await _repository.DispatchDueScheduleEventsAsync(_options.LocalNow(), stoppingToken);
                 if (queued > 0)
                 {
                     _logger.LogInformation("[SCHEDULE] Queued {Count} scheduled command(s) into LenhDieuKhien.", queued);

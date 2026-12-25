@@ -29,6 +29,19 @@ public static class RbacHelper
     public const string PERM_CONTROL = "Điều khiển thiết bị";
 
     private static readonly SemaphoreSlim ControlSeedLock = new(1, 1);
+    private static readonly TimeZoneInfo VietnamTimeZone = ResolveVietnamTimeZone();
+
+    public static DateTime VietnamNow => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, VietnamTimeZone);
+
+    private static TimeZoneInfo ResolveVietnamTimeZone()
+    {
+        foreach (var id in new[] { "SE Asia Standard Time", "Asia/Ho_Chi_Minh" })
+        {
+            try { return TimeZoneInfo.FindSystemTimeZoneById(id); }
+            catch { }
+        }
+        return TimeZoneInfo.CreateCustomTimeZone("ICT", TimeSpan.FromHours(7), "Vietnam (UTC+7)", "Vietnam Standard Time");
+    }
 
     public sealed class RolePermissionRecord
     {
@@ -595,7 +608,7 @@ public static class RbacHelper
                 MaDoiTuong = maDoiTuong != null && maDoiTuong.Length > 20 ? maDoiTuong.Substring(0, 20) : maDoiTuong,
                 NoiDung = noiDung.Length > 500 ? noiDung.Substring(0, 500) : noiDung,
                 KetQua = ketQua,
-                ThoiGian = DateTime.Now
+                ThoiGian = VietnamNow
             });
             await db.SaveChangesAsync();
         }

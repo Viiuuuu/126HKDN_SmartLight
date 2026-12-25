@@ -650,17 +650,17 @@ public sealed class HesSqlRepository : IHesRepository
             CommandDispatchOutcome outcome;
             if (cmdInfo.TargetType == "TU" && cmdInfo.HanhDong != "DIM")
             {
-                outcome = new CommandDispatchOutcome(false, DateTime.Now,
+                outcome = new CommandDispatchOutcome(false, _options.LocalNow(),
                     $"Không được phép bật/tắt nguồn tủ {cmdInfo.TargetCode} trên phần mềm (tủ vận hành 24/7).");
             }
             else if (!cmdInfo.TargetValid || string.IsNullOrEmpty(cmdInfo.OwnerMaTu))
             {
-                outcome = new CommandDispatchOutcome(false, DateTime.Now,
+                outcome = new CommandDispatchOutcome(false, _options.LocalNow(),
                     $"Không tìm thấy thiết bị đích ({cmdInfo.TargetType}: {cmdInfo.TargetCode}) hoặc thiết bị đã bị xóa.");
             }
             else if (!cmdInfo.OwnerOnline || !cmdInfo.OwnerNguonChinh || cmdInfo.OwnerNguonPhu != 0)
             {
-                outcome = new CommandDispatchOutcome(false, DateTime.Now,
+                outcome = new CommandDispatchOutcome(false, _options.LocalNow(),
                     $"Tủ {cmdInfo.OwnerMaTu} không ở trạng thái Online điện lưới (1,1,0) nên {cmdInfo.TargetType} {cmdInfo.TargetCode} không thể vận hành.");
             }
             else
@@ -783,18 +783,23 @@ public sealed class HesSqlRepository : IHesRepository
 
     public async Task<int> DispatchDueScheduleEventsAsync(DateTime nowLocal, CancellationToken ct)
     {
-        var today = nowLocal.Date;
-        var minuteStart = new DateTime(nowLocal.Year, nowLocal.Month, nowLocal.Day, nowLocal.Hour, nowLocal.Minute, 0);
-        var minuteEnd = minuteStart.AddMinutes(1);
-        byte sqlDayOfWeek = nowLocal.DayOfWeek == DayOfWeek.Sunday ? (byte)7 : (byte)nowLocal.DayOfWeek;
+        var currentMinute = new DateTime(nowLocal.Year, nowLocal.Month, nowLocal.Day, nowLocal.Hour, nowLocal.Minute, 0);
+        var dedupWindowEnd = currentMinute.AddMinutes(1);
 
         await using var conn = await OpenConnectionAsync(ct);
         await using var tx = (SqlTransaction)await conn.BeginTransactionAsync(ct);
 
         var dueList = new List<(int MaLich, string? MaTu, string? MaTuyen, string? MaDen, string HanhDong, byte? MucSang)>();
 
-        await using (var selectCmd = conn.CreateCommand())
+        // Đánh giá cửa sổ [now - 2 phút .. now] theo thứ tự cũ -> mới để không bị lỡ mốc nếu tủ vừa kết nối lại hoặc poll lệch giây
+        for (int offset = 2; offset >= 0; offset--)
         {
+            var slot = currentMinute.AddMinutes(-offset);
+            var slotDate = slot.Date;
+            var slotEnd = slot.AddMinutes(1);
+            byte sqlDayOfWeek = slot.DayOfWeek == DayOfWeek.Sunday ? (byte)7 : (byte)slot.DayOfWeek;
+
+            await using var selectCmd = conn.CreateCommand();
             selectCmd.Transaction = tx;
             selectCmd.CommandText = """
                 SELECT DISTINCT
@@ -812,6 +817,7 @@ public sealed class HesSqlRepository : IHesRepository
                   AND (ct.thuTrongTuan IS NULL OR ct.thuTrongTuan = @dayOfWeek)
                   AND DATEPART(HOUR, ct.gioThucHien) = @hour
                   AND DATEPART(MINUTE, ct.gioThucHien) = @minute
+                  AND (@isCatchUp = 0 OR ISNULL(l.ngayCapNhat, l.ngayTao) < @slotEnd)
                   AND (
                         (l.maTuyen IS NOT NULL AND EXISTS (
                             SELECT 1 FROM dbo.TuyenChieuSang ty
@@ -835,16 +841,18 @@ public sealed class HesSqlRepository : IHesRepository
                                 (existing.mucSang IS NULL AND ct.mucSang IS NULL)
                              OR (existing.mucSang = ct.mucSang)
                           )
-                          AND existing.thoiGianTao >= @minuteStart
-                          AND existing.thoiGianTao < @minuteEnd
+                          AND existing.thoiGianTao >= @slotStart
+                          AND existing.thoiGianTao < @dedupWindowEnd
                   );
                 """;
-            selectCmd.Parameters.AddWithValue("@today", today);
+            selectCmd.Parameters.AddWithValue("@today", slotDate);
             selectCmd.Parameters.AddWithValue("@dayOfWeek", sqlDayOfWeek);
-            selectCmd.Parameters.AddWithValue("@hour", nowLocal.Hour);
-            selectCmd.Parameters.AddWithValue("@minute", nowLocal.Minute);
-            selectCmd.Parameters.AddWithValue("@minuteStart", minuteStart);
-            selectCmd.Parameters.AddWithValue("@minuteEnd", minuteEnd);
+            selectCmd.Parameters.AddWithValue("@hour", slot.Hour);
+            selectCmd.Parameters.AddWithValue("@minute", slot.Minute);
+            selectCmd.Parameters.AddWithValue("@isCatchUp", offset > 0 ? 1 : 0);
+            selectCmd.Parameters.AddWithValue("@slotStart", slot);
+            selectCmd.Parameters.AddWithValue("@slotEnd", slotEnd);
+            selectCmd.Parameters.AddWithValue("@dedupWindowEnd", dedupWindowEnd);
 
             await using var reader = await selectCmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
@@ -855,7 +863,11 @@ public sealed class HesSqlRepository : IHesRepository
                 var maDen = await reader.IsDBNullAsync(3, ct) ? null : reader.GetString(3);
                 var hanhDong = reader.GetString(4);
                 byte? mucSang = await reader.IsDBNullAsync(5, ct) ? null : reader.GetByte(5);
-                dueList.Add((maLich, maTu, maTuyen, maDen, hanhDong, mucSang));
+
+                if (!dueList.Any(x => x.MaLich == maLich && x.HanhDong == hanhDong && x.MucSang == mucSang))
+                {
+                    dueList.Add((maLich, maTu, maTuyen, maDen, hanhDong, mucSang));
+                }
             }
         }
 
@@ -949,7 +961,7 @@ public sealed class HesSqlRepository : IHesRepository
         cmd.Parameters.AddWithValue("@hanhDong", normalizedAction);
         cmd.Parameters.AddWithValue("@mucSang", effectiveDim.HasValue ? effectiveDim.Value : DBNull.Value);
         cmd.Parameters.AddWithValue("@nguonLenh", nguonLenh);
-        cmd.Parameters.AddWithValue("@now", DateTime.Now);
+        cmd.Parameters.AddWithValue("@now", _options.LocalNow());
         cmd.Parameters.AddWithValue("@maNguoiDung", string.IsNullOrWhiteSpace(maNguoiDung) ? DBNull.Value : maNguoiDung.Trim());
 
         var obj = await cmd.ExecuteScalarAsync(ct);

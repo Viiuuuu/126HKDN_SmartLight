@@ -126,7 +126,7 @@ public class LichVanHanhController : ControllerBase
             MaTuyen = request.MaTuyen,
             MaDen = request.MaDen,
             MaNguoiTao = request.MaNguoiTao ?? caller.User?.MaNguoiDung,
-            NgayTao = DateTime.Now
+            NgayTao = RbacHelper.VietnamNow
         };
 
         var replacedIds = new List<int>();
@@ -201,7 +201,7 @@ public class LichVanHanhController : ControllerBase
         schedule.MaTu = request.MaTu;
         schedule.MaTuyen = request.MaTuyen;
         schedule.MaDen = request.MaDen;
-        schedule.NgayCapNhat = DateTime.Now;
+        schedule.NgayCapNhat = RbacHelper.VietnamNow;
 
         await _context.SaveChangesAsync();
         await transaction.CommitAsync();
@@ -352,7 +352,7 @@ public class LichVanHanhController : ControllerBase
 
     private static List<int> DeactivateConflictingSchedules(List<LichVanHanh> conflicts)
     {
-        var now = DateTime.Now;
+        var now = RbacHelper.VietnamNow;
         var ids = new List<int>(conflicts.Count);
         foreach (var oldSchedule in conflicts)
         {

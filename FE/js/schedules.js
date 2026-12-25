@@ -363,6 +363,20 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.', 'error');
       return;
     }
+    const startTime = String($('#newScheduleStart').value || '').trim().slice(0, 5);
+    const endTime = String($('#newScheduleEnd').value || '').trim().slice(0, 5);
+    if (!startTime || !endTime) {
+      showToast('Vui lòng nhập đầy đủ giờ bật và giờ tắt.', 'error');
+      return;
+    }
+    if (startTime === endTime) {
+      showToast('Giờ bật và giờ tắt không được trùng nhau.', 'error');
+      return;
+    }
+    if (endDate && startDate && endDate === startDate && endTime <= startTime) {
+      showToast(`Lịch qua đêm (${startTime} → ${endTime}) sẽ tắt vào sáng hôm sau; hãy chọn Ngày kết thúc từ ngày hôm sau hoặc để trống.`, 'error');
+      return;
+    }
     const newSchedule = {
       tenLich: $('#newScheduleName').value.trim(),
       ngayBatDau: startDate,
@@ -395,12 +409,30 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const scheduleId = value(created, 'MaLich', 'maLich');
       if (!scheduleId) throw new Error('Lịch đã gửi nhưng máy chủ không trả về mã lịch; chưa thể lưu các mốc bật/tắt.');
-      const startTime = $('#newScheduleStart').value;
-      const endTime = $('#newScheduleEnd').value;
-      const events = selectedDays.flatMap((day) => [
-        { maLich: scheduleId, thuTrongTuan: day, gioThucHien: `${startTime}:00`, hanhDong: 'BAT', mucSang: null },
-        { maLich: scheduleId, thuTrongTuan: day, gioThucHien: `${endTime}:00`, hanhDong: 'TAT', mucSang: null }
-      ]);
+      const startTimeHms = `${startTime}:00`;
+      const endTimeHms = `${endTime}:00`;
+      let events;
+      if (selectedDays.length === 7) {
+        events = [
+          { maLich: scheduleId, thuTrongTuan: null, gioThucHien: startTimeHms, hanhDong: 'BAT', mucSang: null },
+          { maLich: scheduleId, thuTrongTuan: null, gioThucHien: endTimeHms, hanhDong: 'TAT', mucSang: null }
+        ];
+      } else {
+        const isOvernight = endTime <= startTime;
+        const eventMap = new Map();
+        selectedDays.forEach((day) => {
+          const offDay = isOvernight ? (day === 7 ? 1 : day + 1) : day;
+          const onKey = `${day}|${startTimeHms}|BAT`;
+          const offKey = `${offDay}|${endTimeHms}|TAT`;
+          if (!eventMap.has(onKey)) {
+            eventMap.set(onKey, { maLich: scheduleId, thuTrongTuan: day, gioThucHien: startTimeHms, hanhDong: 'BAT', mucSang: null });
+          }
+          if (!eventMap.has(offKey)) {
+            eventMap.set(offKey, { maLich: scheduleId, thuTrongTuan: offDay, gioThucHien: endTimeHms, hanhDong: 'TAT', mucSang: null });
+          }
+        });
+        events = [...eventMap.values()];
+      }
       const results = await Promise.allSettled(events.map((detail) => api.post('/ChiTietLichVanHanh', detail)));
       const failed = results.filter((result) => result.status === 'rejected');
       if (failed.length) {
